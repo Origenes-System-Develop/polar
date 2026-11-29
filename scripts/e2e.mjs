@@ -6,6 +6,7 @@
 import { spawn, spawnSync, execSync } from "node:child_process";
 import { createRequire } from "node:module";
 import net from "node:net";
+import tls from "node:tls";
 import { readFileSync, mkdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { writeFileSync, rmSync } from "node:fs";
@@ -425,38 +426,55 @@ await caso("T41", "RNF09", "Limite de tentativas por endereço", "Errar 21 vezes
 });
 
 // E-mail real: a API sobe de novo apontando para um servidor SMTP local que só guarda as mensagens.
+// O servidor oferece STARTTLS com um certificado gerado agora (openssl), e a API confia nele por
+// NODE_EXTRA_CA_CERTS: como na porta 587 de um provedor real, a API exige TLS (requireTLS).
+const certTls = path.join(saida, "smtp-teste.crt"), chaveTls = path.join(saida, "smtp-teste.key");
+const geracao = spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-keyout", chaveTls, "-out", certTls,
+  "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1"], { encoding: "utf8" });
+if (geracao.status !== 0) throw new Error("openssl falhou ao gerar o certificado do SMTP de teste: " + (geracao.stderr || geracao.error));
+const credenciaisTls = { key: readFileSync(chaveTls), cert: readFileSync(certTls) };
 const recebidas = [];
-const smtp = net.createServer(sock => {
-  let dados = false, buf = "", msg = { para: [], corpo: "" };
-  sock.write("220 smtp-teste\r\n");
-  sock.on("data", d => {
+function atenderSmtp(canal, comTls) {
+  let dados = false, buf = "", msg = { para: [], corpo: "", tls: comTls };
+  const ouvir = d => {
     buf += d.toString("utf8");
     let i;
     while ((i = buf.indexOf("\r\n")) >= 0) {
       const linha = buf.slice(0, i); buf = buf.slice(i + 2);
       if (dados) {
-        if (linha === ".") { dados = false; recebidas.push(msg); msg = { para: [], corpo: "" }; sock.write("250 ok\r\n"); }
+        if (linha === ".") { dados = false; recebidas.push(msg); msg = { para: [], corpo: "", tls: comTls }; canal.write("250 ok\r\n"); }
         else msg.corpo += linha + "\n";
         continue;
       }
       const cmd = linha.toUpperCase();
-      if (cmd.startsWith("EHLO")) sock.write("250-smtp-teste\r\n250 AUTH PLAIN LOGIN\r\n");
-      else if (cmd.startsWith("AUTH")) sock.write("235 ok\r\n");
-      else if (cmd.startsWith("RCPT")) { msg.para.push(linha.slice(8).replace(/[<>]/g, "")); sock.write("250 ok\r\n"); }
-      else if (cmd.startsWith("DATA")) { dados = true; sock.write("354 fim com .\r\n"); }
-      else if (cmd.startsWith("QUIT")) { sock.write("221 tchau\r\n"); sock.end(); }
-      else sock.write("250 ok\r\n");
+      if (cmd.startsWith("EHLO")) canal.write(comTls ? "250-smtp-teste\r\n250 AUTH PLAIN LOGIN\r\n" : "250-smtp-teste\r\n250-STARTTLS\r\n250 AUTH PLAIN LOGIN\r\n");
+      else if (cmd === "STARTTLS" && !comTls) {
+        canal.off("data", ouvir);
+        canal.write("220 pronto para TLS\r\n", () => atenderSmtp(new tls.TLSSocket(canal, { isServer: true, ...credenciaisTls }), true));
+        return;
+      }
+      else if (cmd.startsWith("AUTH")) canal.write("235 ok\r\n");
+      else if (cmd.startsWith("RCPT")) { msg.para.push(linha.slice(8).replace(/[<>]/g, "")); canal.write("250 ok\r\n"); }
+      else if (cmd.startsWith("DATA")) { dados = true; canal.write("354 fim com .\r\n"); }
+      else if (cmd.startsWith("QUIT")) { canal.write("221 tchau\r\n"); canal.end(); }
+      else canal.write("250 ok\r\n");
     }
-  });
+  };
+  canal.on("data", ouvir);
+  canal.on("error", () => {});
+}
+const smtp = net.createServer(sock => {
+  sock.write("220 smtp-teste\r\n");
+  atenderSmtp(sock, false);
 });
 await new Promise(r => smtp.listen(2526, "127.0.0.1", r));
 await descer();
-await subir({ SMTP_HOST: "127.0.0.1", SMTP_PORT: "2526", SMTP_USER: "teste", SMTP_PASS: "teste", SMTP_FROM: "polar@escola.polar" });
+await subir({ SMTP_HOST: "127.0.0.1", SMTP_PORT: "2526", SMTP_USER: "teste", SMTP_PASS: "teste", SMTP_FROM: "polar@escola.polar", NODE_EXTRA_CA_CERTS: certTls });
 t.ADM = (await entrar(contas.ADM, senhaSeed)).j.token;
 t.PROF = (await entrar(contas.PROF, senhaSeed)).j.token;
 t.COORD = (await entrar(contas.COORD, senhaSeed)).j.token;
 
-await caso("T42", "RF13 RN14 RN22", "Envio real dos avisos por e-mail", "Com um servidor SMTP de teste, registrar ocorrência para aluno com e-mail do responsável e conferir as mensagens recebidas.", "Avisos à coordenação, à direção e ao responsável marcados como enviados; a mensagem ao responsável traz o link de ciência e não traz a descrição.", async () => {
+await caso("T42", "RF13 RN14 RN22", "Envio real dos avisos por e-mail", "Com um servidor SMTP de teste, registrar ocorrência para aluno com e-mail do responsável e conferir as mensagens recebidas.", "Avisos à coordenação, à direção e ao responsável marcados como enviados, todos por TLS; a mensagem ao responsável traz o link de ciência e não traz a descrição.", async () => {
   const al = await api("POST", "/alunos", { token: t.ADM, body: { nome: "Aluno Aviso Teste", matricula: `MAIL-${sufixo}`, turmaId: aluno.turmaId, responsavelNome: "Mãe Teste", responsavelEmail: "mae.teste@exemplo.com" } });
   const descricao = "Descrição sigilosa que não pode ir ao responsável " + sufixo;
   const o = await nova(t.PROF, { alunoId: al.j.data.id, descricao });
@@ -466,7 +484,8 @@ await caso("T42", "RF13 RN14 RN22", "Envio real dos avisos por e-mail", "Com um 
   const decod = resp ? resp.corpo.replace(/=\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : "";
   const temLink = /\/ciencia\//.test(decod);
   const vazou = decod.includes(sufixo) && decod.includes("sigilosa");
-  return { ok: o.s === 201 && n.length >= 3 && n.every(x => x.resultado === "ENVIADO") && !!resp && temLink && !vazou, obtido: `registro ${o.s}; ${recebidas.length} mensagens recebidas pelo SMTP de teste; avisos: ${n.map(x => `${x.destinatario} ${x.resultado}`).join(", ")}; link de ciência na mensagem ao responsável: ${temLink ? "sim" : "não"}; descrição na mensagem: ${vazou ? "sim" : "não"}` };
+  const todasComTls = recebidas.length > 0 && recebidas.every(m => m.tls);
+  return { ok: o.s === 201 && n.length >= 3 && n.every(x => x.resultado === "ENVIADO") && !!resp && temLink && !vazou && todasComTls, obtido: `registro ${o.s}; ${recebidas.length} mensagens recebidas pelo SMTP de teste, ${todasComTls ? "todas por TLS (STARTTLS)" : "nem todas por TLS"}; avisos: ${n.map(x => `${x.destinatario} ${x.resultado}`).join(", ")}; link de ciência na mensagem ao responsável: ${temLink ? "sim" : "não"}; descrição na mensagem: ${vazou ? "sim" : "não"}` };
 });
 smtp.close();
 

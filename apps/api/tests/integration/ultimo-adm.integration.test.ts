@@ -32,6 +32,25 @@ describe("ultimo administrador ativo", () => {
       .expect(409);
   });
 
+  // Item 15 do relatorio: a auditoria guarda o identificador, nao o e-mail.
+  it("USUARIO_CRIADO nao grava o e-mail na auditoria", async () => {
+    const { app } = await buildTestContext();
+    const auth = await tokens(app);
+
+    const criado = await request(app)
+      .post("/api/usuarios")
+      .set("Authorization", `Bearer ${auth.adm}`)
+      .send({ nome: "Pessoa Auditada", email: "auditada@pola.test", papel: "PROFESSOR" })
+      .expect(201);
+
+    const auditoria = await request(app).get("/api/auditoria").set("Authorization", `Bearer ${auth.adm}`).expect(200);
+    const registro = (auditoria.body.data as Array<{ acao: string; entidadeId: string; metadata: Record<string, unknown> }>).find(
+      (r) => r.acao === "USUARIO_CRIADO" && r.entidadeId === criado.body.data.id
+    );
+    expect(registro?.metadata).toEqual({ papel: "PROFESSOR" });
+    expect(JSON.stringify(registro)).not.toContain("auditada@pola.test");
+  });
+
   it("com dois ADMs ativos, desativar um deles funciona", async () => {
     const { app, ids } = await buildTestContext();
     const auth = await tokens(app);

@@ -53,7 +53,8 @@ export class UsersService {
       acao: "USUARIO_CRIADO",
       entidade: "usuarios",
       entidadeId: usuario.id,
-      metadata: { email: usuario.email, papel: usuario.papel },
+      // So o identificador (entidadeId) e o papel: o e-mail nao e necessario na auditoria (LGPD, art. 6o, III).
+      metadata: { papel: usuario.papel },
       criadoEm: now
     });
 
