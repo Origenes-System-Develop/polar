@@ -65,3 +65,19 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # Os 42 casos ponta a ponta citados no TCC, contra a API compilada, nos dois bancos.
+      # O script termina com erro se algum caso nao for aprovado.
+      - name: End-to-end (banco em arquivo)
+        run: node scripts/e2e.mjs "$GITHUB_WORKSPACE"
+
+      - name: End-to-end (PostgreSQL)
+        run: node scripts/e2e.mjs "$GITHUB_WORKSPACE" postgresql://polar:polar@localhost:5432/polar_e2e
+
+      - name: Guardar resultados do end-to-end
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-resultados
+          path: e2e-saida/*.json
+          if-no-files-found: ignore
