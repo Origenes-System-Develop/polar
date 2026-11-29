@@ -130,6 +130,11 @@
   color: var(--color-danger);
 }
 
+.ui-field__dica {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
 .ui-badge {
   display: inline-flex;
   align-items: center;

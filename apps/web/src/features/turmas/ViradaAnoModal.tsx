@@ -159,7 +159,10 @@ export function ViradaAnoModal({ open, onClose, onConcluida }: Props) {
                       {turma.ativa ? "" : " · inativa"}
                     </span>
                   </div>
-                  <Input label="Nome da turma nova" value={nomes[turma.id] ?? ""} onChange={(e) => setNomes((n) => ({ ...n, [turma.id]: e.target.value }))} />
+                  <Input
+                    label={`Nome da turma nova para ${turma.nome}`}
+                    name={`nome-turma-${turma.id}`}
+                    value={nomes[turma.id] ?? ""} onChange={(e) => setNomes((n) => ({ ...n, [turma.id]: e.target.value }))} />
                   <details className="virada__alunos">
                     <summary>
                       {escolhidos.length} de {doGrupo.length + trazidos.length} alunos seguem

@@ -20,7 +20,10 @@ import { ApiError } from "../../services/api";
 import { BuscaAluno } from "./BuscaAluno";
 import { createOcorrencia, getOcorrencia, updateOcorrencia } from "./ocorrencias.service";
 
-const camposEditaveis = ["categoria", "prioridade", "descricao", "local", "testemunhas"] as const;
+export const DICA_DESCRICAO =
+  "Descreva só o que foi dito ou feito. Não inclua diagnóstico, laudo, religião, origem ou orientação sexual, nem dados de outras pessoas, salvo se indispensáveis.";
+
+const camposEditaveis =["categoria", "prioridade", "descricao", "local", "testemunhas"] as const;
 
 // Prioridade e bimestre nao tem valor inicial: quem registra escolhe. Um padrao
 // ("Media", "1º bimestre") seria aceito sem ninguem conferir e entraria errado no dado.
@@ -181,7 +184,7 @@ export function NovaOcorrenciaPage() {
     <>
       <PageHeader
         title={editando ? "Editar ocorrência" : "Registrar ocorrência"}
-        description={editando ? undefined : "Leva cerca de um minuto. Os campos com * são obrigatórios."}
+        description={editando ? undefined : "Os campos com * são obrigatórios."}
         breadcrumb={[{ label: "Início", to: "/" }, { label: "Ocorrências", to: "/ocorrencias" }, { label: editando ? "Editar" : "Nova" }]}
       />
       {apiError ? (
@@ -212,8 +215,20 @@ export function NovaOcorrenciaPage() {
               Descrição
               <i className="ui-field__obrigatorio" aria-hidden="true"> *</i>
             </span>
-            <textarea id="descricao" required value={form.descricao} onChange={(event) => setField("descricao", event.target.value)} aria-invalid={Boolean(errors.descricao) || Boolean(moderacao)} placeholder="Conte o que foi dito ou feito, sem opinião." />
-            {errors.descricao ? <small className="ui-field__error">{errors.descricao}</small> : null}
+            <textarea
+              id="descricao"
+              required
+              value={form.descricao}
+              onChange={(event) => setField("descricao", event.target.value)}
+              aria-invalid={Boolean(errors.descricao) || Boolean(moderacao)}
+              aria-describedby={errors.descricao ? "descricao-dica descricao-erro" : "descricao-dica"}
+              placeholder="Conte o que foi dito ou feito, sem opinião."
+            />
+            {/* Orientacao fixa (LGPD, dados sensiveis): o placeholder some ao digitar. */}
+            <small className="ui-field__dica" id="descricao-dica">
+              {DICA_DESCRICAO}
+            </small>
+            {errors.descricao ? <small className="ui-field__error" id="descricao-erro">{errors.descricao}</small> : null}
           </label>
           {moderacao ? (
             <div className="moderation-notice" role="alert">
@@ -241,7 +256,7 @@ export function NovaOcorrenciaPage() {
         </section>
 
         <section className="form-bloco">
-          <h2 className="form-bloco__titulo">Gravidade e período</h2>
+          <h2 className="form-bloco__titulo">Prioridade e período</h2>
           <div className="form-grid">
             <Escolha
               legend="Prioridade"
@@ -260,7 +275,12 @@ export function NovaOcorrenciaPage() {
           <h2 className="form-bloco__titulo">Onde</h2>
           <div className="form-grid">
             <Input label="Local" required value={form.local} onChange={(event) => setField("local", event.target.value)} error={errors.local} placeholder="Exemplo: pátio, sala 12" />
-            <Input label="Testemunhas (opcional)" value={form.testemunhas} onChange={(event) => setField("testemunhas", event.target.value)} />
+            <Input
+            label="Testemunhas (opcional)"
+            value={form.testemunhas}
+            onChange={(event) => setField("testemunhas", event.target.value)}
+            dica="Use as iniciais ou a turma, não o nome completo."
+          />
           </div>
         </section>
 

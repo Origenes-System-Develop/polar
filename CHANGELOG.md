@@ -9,19 +9,71 @@ das versões foram conferidos no histórico do Git. Cada versão tem uma
 
 ## [Não lançado]
 
-### Corrigido
-
-- Contraste no tema escuro: selo "Registrada" e botões secundários passam de 6:1 (apontado pelo Lighthouse).
-- `robots.txt` e `llms.txt` válidos. O Vercel devolvia a página inicial para qualquer caminho com ponto (`/robots.txt`, `/llms.txt`, `/.well-known/...`); agora só rotas sem ponto caem no app, e arquivo inexistente responde 404.
+## [v3.3] - 2026-11-28
 
 ### Adicionado
 
-- Tela de espera enquanto o app abre e estado "Carregando" com a estrela do Polar e linhas de esqueleto nas listas.
-- Janelas, linhas de tabela, fila de pendências e cartões de resumo entram com movimento curto (só `opacity` e `transform`, e nada anima para quem pede movimento reduzido).
+- Ciência do responsável: link assinado no e-mail do aviso e página pública
+  `/ciencia/:id/:assinatura` com o botão "Estou ciente"; a equipe vê a data da
+  confirmação e pode copiar o link ou enviá-lo pelo WhatsApp.
+- Devolução pela direção: uma ocorrência Resolvida volta para Em análise, com
+  motivo obrigatório.
+- LGPD: página `/privacidade`; o ADM apaga os dados pessoais de aluno
+  desativado e aplica o prazo de guarda em Configurações.
+- A direção gera senha provisória para professores, coordenadores e outros
+  diretores (não para si nem para o ADM).
+- Relatórios: "Baixar CSV" e "Imprimir ou salvar PDF".
+- Instalação como aplicativo (PWA): manifesto, ícones e service worker que não
+  guarda dados da API.
+- Tema escuro com escolha em Configurações; nome da escola e cursos técnicos
+  editáveis pela administração; senha temporária gerada ao cadastrar usuário;
+  relatórios do ano corrente com planilha Excel; página `/sobre`.
+- Pendências: marcar tudo como visto ou não visto, e sino com painel.
+- Tela de espera enquanto o app abre e estado "Carregando" com a estrela do
+  Polar e linhas de esqueleto nas listas. Janelas, linhas de tabela, fila de
+  pendências e cartões de resumo entram com movimento curto (só `opacity` e
+  `transform`, e nada anima para quem pede movimento reduzido).
+- Orientação fixa abaixo da descrição, das testemunhas e da observação de
+  encaminhamento: não incluir diagnóstico, laudo, religião, origem, orientação
+  sexual nem dados de outras pessoas.
+- CI com PostgreSQL 15: os testes de contrato do banco e os 42 casos ponta a
+  ponta (`scripts/e2e.mjs`, no banco em arquivo e no PostgreSQL) rodam em todo
+  Pull Request.
 
 ### Alterado
 
-- README refeito com o tema da equipe Polaris: banner, passeio animado pelo sistema, fluxo, recursos, papéis, arquitetura e segurança desenhados em SVG com as cores do GitHub, nos temas claro e escuro. Saem o vídeo, as capturas de tela e o roadmap. As imagens vêm de `scripts/gerar-readme.py`.
+- Layout de celular: tabelas em cartão legíveis, gaveta do menu acessível
+  (foco, Esc, `aria-expanded`), alvos de toque de 44 px e áreas seguras.
+- Registro de ocorrência em um único cartão; virada de ano mostra todas as
+  turmas.
+- Um termo só na interface: "prioridade" (selos "Prioridade baixa", "média",
+  "alta" e "urgente"); sai a promessa "Leva cerca de um minuto".
+- O último administrador ativo não pode ser desativado nem perder o papel de
+  ADM; a tela de Usuários explica por que o botão está desabilitado.
+- `pnpm reset:usuarios` recusa produção e banco fora da máquina sem
+  `--confirmo-apagar-tudo` e o nome do banco digitado, e mostra quantas linhas
+  vai apagar.
+- E-mail: TLS obrigatório fora da porta 465.
+- A auditoria de `USUARIO_CRIADO` deixa de guardar o e-mail.
+- Justificativa de falta com no máximo 200 caracteres.
+- README refeito com o tema da equipe Polaris: banner, passeio animado pelo
+  sistema, fluxo, recursos, papéis, arquitetura e segurança desenhados em SVG
+  com as cores do GitHub, nos temas claro e escuro. As imagens vêm de
+  `scripts/gerar-readme.py`.
+
+### Corrigido
+
+- Falta repetida no mesmo dia: a API responde 409 em vez de 500 (PostgreSQL) e
+  deixa de aceitar a duplicata (banco em arquivo).
+- Acessibilidade: o painel de apresentação do login passa a ser alcançado pelo
+  teclado; os campos da virada de ano deixam de repetir o mesmo `id`.
+- Limite de requisições nas rotas de `/api/escola` (CodeQL).
+- Chave faltando no `ui.css` derrubava todo o CSS em produção.
+- Contraste no tema escuro: selo "Registrada" e botões secundários passam de
+  6:1 (apontado pelo Lighthouse).
+- `robots.txt` e `llms.txt` válidos. O Vercel devolvia a página inicial para
+  qualquer caminho com ponto; agora só rotas sem ponto caem no app, e arquivo
+  inexistente responde 404.
 
 ## [v3.2] - 2026-11-01
 
@@ -156,7 +208,8 @@ das versões foram conferidos no histórico do Git. Cada versão tem uma
 
 - Diversos ajustes na API e na execução dos serviços Python (`runPython`).
 
-[Não lançado]: https://github.com/Origenes-System-Develop/polar/compare/v3.2...develop
+[Não lançado]: https://github.com/Origenes-System-Develop/polar/compare/v3.3...develop
+[v3.3]: https://github.com/Origenes-System-Develop/polar/releases/tag/v3.3
 [v3.2]: https://github.com/Origenes-System-Develop/polar/releases/tag/v3.2
 [v3.1]: https://github.com/Origenes-System-Develop/polar/releases/tag/v3.1
 [v3.0]: https://github.com/Origenes-System-Develop/polar/releases/tag/v3.0

@@ -252,7 +252,11 @@ export function DetalheOcorrenciaPage() {
                     value={observacao}
                     onChange={(event) => setObservacao(event.target.value)}
                     placeholder="Exemplo: conversa com o aluno feita, família avisada por telefone."
+                    aria-describedby="observacao-dica"
                   />
+                  <small className="ui-field__dica" id="observacao-dica">
+                    Registre só o necessário ao encaminhamento, sem diagnóstico, laudo, religião, origem ou orientação sexual.
+                  </small>
                 </label>
                 <div className="actions-row">
                   {actions.map((action) => (
@@ -391,7 +395,7 @@ function CardCiencia({
       ) : (
         <p className="muted">
           Ainda sem confirmação. {ciencia.responsavelEmail ? "O link de ciência foi junto no e-mail do aviso; " : ""}
-          você também pode mandar o link pelo WhatsApp do responsável.
+          Você também pode mandar o link pelo WhatsApp do responsável.
         </p>
       )}
       {link && !ciencia.cienciaEm ? (
