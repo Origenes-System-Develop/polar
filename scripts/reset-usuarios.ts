@@ -8,14 +8,20 @@
 // As tabelas que referenciam users por FK sao limpas junto, na ordem das dependencias.
 // Isso significa que ocorrencias, historico, notas, faltas e auditoria tambem sao
 // apagados: e um reset de base de teste, nao uma migracao de dados.
+//
+// Trava: com NODE_ENV=production ou banco fora desta maquina, o script recusa sem
+// conectar. Para apagar mesmo assim: --confirmo-apagar-tudo e digitar o nome do banco.
+// Antes de apagar, mostra quantas linhas cada tabela tem.
 
 import bcrypt from "bcryptjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createInterface } from "node:readline/promises";
 import dotenv from "dotenv";
 import { PapelUsuario, type Usuario } from "../apps/api/src/shared/domain.js";
 import { novoId } from "../apps/api/src/shared/utils/ids.js";
 import { CONTAS, type Conta } from "../database/contas.js";
+import { avaliarReset, confirmacaoValida } from "./reset-usuarios-trava.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 dotenv.config({ path: path.resolve(repoRoot, "apps/api/.env"), quiet: true });
@@ -59,6 +65,12 @@ async function main(): Promise<void> {
     throw new Error("DATABASE_URL e obrigatorio para o reset de usuarios.");
   }
 
+  // Antes de qualquer conexao: producao ou banco remoto so com confirmacao explicita.
+  const decisao = avaliarReset({ nodeEnv: process.env.NODE_ENV, databaseUrl: url, argv: process.argv });
+  if (!decisao.permitido) {
+    throw new Error(decisao.motivo);
+  }
+
   const { createPostgresPool, createPostgresRepositories } = await import(
     "../apps/api/src/shared/database/postgres/index.js"
   );
@@ -70,6 +82,20 @@ async function main(): Promise<void> {
   try {
     const client = await pool.connect();
     try {
+      console.log(`Banco: ${decisao.nomeBanco}. O reset vai apagar:`);
+      for (const tabela of [...TABELAS_DEPENDENTES, "users"]) {
+        const { rows } = await client.query<{ total: string }>(`SELECT count(*) AS total FROM ${tabela}`);
+        console.log(`  ${tabela.padEnd(22)} ${rows[0]?.total ?? "0"} linha(s)`);
+      }
+      if (decisao.exigeConfirmacao) {
+        const leitor = createInterface({ input: process.stdin, output: process.stdout });
+        const digitado = await leitor.question(`Digite o nome do banco (${decisao.nomeBanco}) para apagar tudo: `);
+        leitor.close();
+        if (!confirmacaoValida(digitado, decisao.nomeBanco)) {
+          throw new Error("Nome do banco nao confere. Nada foi apagado.");
+        }
+      }
+
       await client.query("BEGIN");
       for (const tabela of TABELAS_DEPENDENTES) {
         await client.query(`DELETE FROM ${tabela}`);

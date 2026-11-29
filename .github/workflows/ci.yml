@@ -14,6 +14,26 @@ jobs:
   api:
     runs-on: ubuntu-latest
 
+    # PostgreSQL 15, a mesma versao do Supabase de producao, para os testes de contrato
+    # (postgres-repositories.contract.test.ts) rodarem em todo PR, e nao so a mao.
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: polar
+          POSTGRES_PASSWORD: polar
+          POSTGRES_DB: polar_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U polar -d polar_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgresql://polar:polar@localhost:5432/polar_test
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,8 +57,27 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Apply database schema
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/schema.sql
+
       - name: Test
         run: pnpm test
 
       - name: Build
         run: pnpm build
+
+      # Os 42 casos ponta a ponta citados no TCC, contra a API compilada, nos dois bancos.
+      # O script termina com erro se algum caso nao for aprovado.
+      - name: End-to-end (banco em arquivo)
+        run: node scripts/e2e.mjs "$GITHUB_WORKSPACE"
+
+      - name: End-to-end (PostgreSQL)
+        run: node scripts/e2e.mjs "$GITHUB_WORKSPACE" postgresql://polar:polar@localhost:5432/polar_e2e
+
+      - name: Guardar resultados do end-to-end
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-resultados
+          path: e2e-saida/*.json
+          if-no-files-found: ignore

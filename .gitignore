@@ -24,3 +24,6 @@ apps/api/data/*.json
 *.tmp
 *.tsbuildinfo
 .DS_Store
+
+# Saida do roteiro ponta a ponta (scripts/e2e.mjs)
+e2e-saida/

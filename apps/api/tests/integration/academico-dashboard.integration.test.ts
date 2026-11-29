@@ -36,10 +36,25 @@ describe("Notas, faltas e dashboard", () => {
       .send({ alunoId: ids.aluno, data: "2026-05-21", justificativa: null })
       .expect(201);
 
+    // RN: no maximo uma falta por aluno por dia. O toHaveLength(1) abaixo prova que nao gravou.
+    const repetida = await request(app)
+      .post("/api/faltas")
+      .set("Authorization", `Bearer ${auth.professor}`)
+      .send({ alunoId: ids.aluno, data: "2026-05-21" })
+      .expect(409);
+    expect(repetida.body.error.code).toBe("CONFLICT");
+
     await request(app)
       .post("/api/faltas")
       .set("Authorization", `Bearer ${auth.professor}`)
       .send({ alunoId: ids.aluno, data: "data-invalida" })
+      .expect(400);
+
+    // Justificativa costuma trazer motivo de saude: no maximo 200 caracteres.
+    await request(app)
+      .post("/api/faltas")
+      .set("Authorization", `Bearer ${auth.professor}`)
+      .send({ alunoId: ids.aluno, data: "2026-05-22", justificativa: "x".repeat(201) })
       .expect(400);
 
     const response = await request(app)

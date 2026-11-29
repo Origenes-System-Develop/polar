@@ -201,6 +201,12 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     expect(lida?.bimestre).toBe(3);
     expect((await repos.ocorrencias.listByBimestre(3)).map((o) => o.id)).toContain(ocorrencia.id);
     expect((await repos.ocorrencias.listByBimestre(1)).map((o) => o.id)).not.toContain(ocorrencia.id);
+    expect(lida?.cienciaEm).toBeNull();
+    const ciente = await repos.ocorrencias.registrarCiencia(ocorrencia.id, now);
+    expect(ciente?.cienciaEm).toBe(now);
+    // A segunda confirmacao nao sobrescreve a primeira.
+    const deNovo = await repos.ocorrencias.registrarCiencia(ocorrencia.id, new Date(Date.parse(now) + 60_000).toISOString());
+    expect(deNovo?.cienciaEm).toBe(now);
 
     const alunoLido = await repos.alunos.findById(aluno.id);
     expect(alunoLido?.nome).toBe("João Não-Silva Àcêntós");
@@ -384,5 +390,43 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
       desde: new Date(Date.now() - 5 * 60 * 1000)
     });
     expect(outroCriador).toBeNull();
+  });
+
+  // T36: a restricao uq_faltas_aluno_data virava 500 INTERNAL_ERROR.
+  it("recusa segunda falta do mesmo aluno no mesmo dia (409, nao 500)", async () => {
+    const now = agoraIso();
+    const usuario = novoUsuario();
+    await repos.users.create(usuario);
+
+    const turma: Turma = {
+      id: novoId(),
+      nome: `Turma Falta ${novoId().slice(0, 6)}`,
+      anoLetivo: 2026,
+      turno: "Manhã",
+      tipoEnsino: TipoEnsino.REGULAR,
+      ativa: true,
+      criadoEm: now,
+      atualizadoEm: now
+    };
+    await repos.turmas.create(turma);
+
+    const aluno: Aluno = {
+      id: novoId(),
+      nome: "Aluno Falta",
+      matricula: `M-${novoId().slice(0, 8)}`,
+      turmaId: turma.id,
+      responsavelNome: "",
+      responsavelContato: "",
+      responsavelEmail: "",
+      ativo: true,
+      criadoEm: now,
+      atualizadoEm: now
+    };
+    await repos.alunos.create(aluno);
+
+    const base = { alunoId: aluno.id, data: "2026-11-20", justificativa: null, registradaPorId: usuario.id, criadoEm: now };
+    await repos.faltas.create({ ...base, id: novoId() });
+    await expect(repos.faltas.create({ ...base, id: novoId() })).rejects.toMatchObject({ statusCode: 409, code: "CONFLICT" });
+    expect(await repos.faltas.listByAluno(aluno.id)).toHaveLength(1);
   });
 });

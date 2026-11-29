@@ -19,18 +19,18 @@ describe("OcorrenciasListPage", () => {
     expect(screen.getByRole("table")).toBeInTheDocument();
   });
 
-  it("filtra e ordena pela prioridade, mantendo a classificacao de gravidade visivel", async () => {
+  it("filtra e ordena pela prioridade, mantendo a prioridade visivel em texto", async () => {
     renderWithProviders(<OcorrenciasListPage />, ["/ocorrencias"]);
     await screen.findByText("Estudante 01");
 
     await escolher(/^Prioridade/, "Alta");
     const linhasFiltradas = within(screen.getByRole("table")).getAllByRole("row");
     expect(linhasFiltradas).toHaveLength(2);
-    expect(within(linhasFiltradas[1]).getByText("Alta: Grave")).toBeInTheDocument();
+    expect(within(linhasFiltradas[1]).getByText("Prioridade alta")).toBeInTheDocument();
 
     await escolher(/^Prioridade/, "Todas");
     await escolher(/^Ordenar por prioridade/, "Alta para baixa");
     const linhasOrdenadas = within(screen.getByRole("table")).getAllByRole("row").slice(1);
-    expect(within(linhasOrdenadas[0]).getByText("Alta: Grave")).toBeInTheDocument();
+    expect(within(linhasOrdenadas[0]).getByText("Prioridade alta")).toBeInTheDocument();
   });
 });

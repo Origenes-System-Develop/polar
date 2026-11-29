@@ -1,10 +1,12 @@
 import bcrypt from "bcryptjs";
-import { conflict, notFound } from "../../shared/errors/app-error.js";
+import { conflict, forbidden, notFound } from "../../shared/errors/app-error.js";
 import { PapelUsuario, usuarioPublico, type Usuario, type UsuarioPublico } from "../../shared/domain.js";
 import type { UserRepository } from "../../shared/database/repositories/user.repository.js";
 import type { AuditRepository } from "../../shared/database/repositories/audit.repository.js";
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
 import { gerarSenhaTemporaria } from "../../shared/senha-temporaria.js";
+
+export const ULTIMO_ADM = "O sistema precisa de pelo menos um administrador ativo.";
 
 export class UsersService {
   constructor(
@@ -51,7 +53,8 @@ export class UsersService {
       acao: "USUARIO_CRIADO",
       entidade: "usuarios",
       entidadeId: usuario.id,
-      metadata: { email: usuario.email, papel: usuario.papel },
+      // So o identificador (entidadeId) e o papel: o e-mail nao e necessario na auditoria (LGPD, art. 6o, III).
+      metadata: { papel: usuario.papel },
       criadoEm: now
     });
 
@@ -72,6 +75,21 @@ export class UsersService {
       const existing = await this.users.findByEmailOrNome(input.email);
       if (existing && existing.id !== id) {
         throw conflict("Outro usuario ja usa este e-mail.");
+      }
+    }
+
+    // Sem administrador ativo, so o banco recupera o acesso (item 8 do relatorio do TCC).
+    const alvo = await this.users.findById(id);
+    const perdeAdm =
+      alvo?.papel === PapelUsuario.ADM &&
+      alvo.ativo &&
+      (input.ativo === false || (input.papel !== undefined && input.papel !== PapelUsuario.ADM));
+    if (perdeAdm) {
+      const outrosAdms = (await this.users.list()).filter(
+        (u) => u.id !== id && u.papel === PapelUsuario.ADM && u.ativo
+      );
+      if (outrosAdms.length === 0) {
+        throw conflict(ULTIMO_ADM);
       }
     }
 
@@ -100,5 +118,46 @@ export class UsersService {
     });
 
     return usuarioPublico(updated);
+  }
+
+  // Senha esquecida: gera uma provisoria, destrava a conta e obriga a troca no proximo login.
+  // A senha so aparece nesta resposta, para quem redefiniu repassar a pessoa.
+  async redefinirSenha(id: string, actor: { id: string; papel: PapelUsuario }): Promise<string> {
+    const alvo = await this.users.findById(id);
+    if (!alvo) {
+      throw notFound("Usuario nao encontrado.");
+    }
+    // A propria senha se troca no perfil. A direcao nao mexe na conta da administracao,
+    // senao quem redefine passaria a ter o acesso de ADM.
+    if (alvo.id === actor.id) {
+      throw forbidden("Para trocar a sua senha, use o seu perfil.");
+    }
+    if (alvo.papel === PapelUsuario.ADM && actor.papel !== PapelUsuario.ADM) {
+      throw forbidden("A senha da administracao so e redefinida por outra conta de administracao.");
+    }
+    const actorId = actor.id;
+    const senhaTemporaria = gerarSenhaTemporaria(alvo.papel);
+    const senhaHash = await bcrypt.hash(senhaTemporaria, 10);
+    const now = agoraIso();
+    await this.users.update(id, (current) => ({
+      ...current,
+      senhaHash,
+      precisaTrocarSenha: true,
+      tentativasLoginInvalidas: 0,
+      bloqueadoAte: null,
+      atualizadoEm: now
+    }));
+
+    await this.audit.create({
+      id: novoId(),
+      usuarioId: actorId,
+      acao: "SENHA_REDEFINIDA",
+      entidade: "usuarios",
+      entidadeId: id,
+      metadata: {},
+      criadoEm: now
+    });
+
+    return senhaTemporaria;
   }
 }

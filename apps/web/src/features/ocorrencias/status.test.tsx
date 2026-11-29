@@ -4,11 +4,11 @@ import { PrioridadeBadge } from "./status";
 
 describe("PrioridadeBadge", () => {
   it.each([
-    ["BAIXA", "Baixa: Baixa gravidade", "ui-badge--success"],
-    ["MEDIA", "Média: Gravidade moderada", "ui-badge--warning"],
-    ["ALTA", "Alta: Grave", "ui-badge--danger"],
-    ["URGENTE", "Urgente: Urgência", "ui-badge--critical"]
-  ] as const)("exibe %s com o nome da gravidade em texto, sem depender apenas de cor", (prioridade, texto, classe) => {
+    ["BAIXA", "Prioridade baixa", "ui-badge--success"],
+    ["MEDIA", "Prioridade média", "ui-badge--warning"],
+    ["ALTA", "Prioridade alta", "ui-badge--danger"],
+    ["URGENTE", "Prioridade urgente", "ui-badge--critical"]
+  ] as const)("exibe %s com a prioridade em texto, sem depender apenas de cor", (prioridade, texto, classe) => {
     render(<PrioridadeBadge prioridade={prioridade} />);
 
     const badge = screen.getByText(texto);

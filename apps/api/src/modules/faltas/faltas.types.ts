@@ -3,5 +3,6 @@ import { z } from "zod";
 export const createFaltaSchema = z.object({
   alunoId: z.string().trim().min(1),
   data: z.string().date(),
-  justificativa: z.string().trim().min(1).nullable().optional()
+  // Costuma receber motivo de saude: limite igual ao dos outros campos livres curtos.
+  justificativa: z.string().trim().min(1).max(200).nullable().optional()
 });
