@@ -1,14 +1,15 @@
 import { Badge } from "../../components/ui/Badge";
-import { PRIORIDADE_LABEL, STATUS_LABEL, type PrioridadeOcorrencia, type StatusOcorrencia } from "../../services/domain";
+import { STATUS_LABEL, type PrioridadeOcorrencia, type StatusOcorrencia } from "../../services/domain";
 
-const gravidadePorPrioridade: Record<
+// Um termo so na interface: "prioridade" (o mesmo do campo do formulario e da API).
+const seloPorPrioridade: Record<
   PrioridadeOcorrencia,
   { label: string; tone: "success" | "warning" | "danger" | "critical" }
 > = {
-  BAIXA: { label: "Baixa gravidade", tone: "success" },
-  MEDIA: { label: "Gravidade moderada", tone: "warning" },
-  ALTA: { label: "Grave", tone: "danger" },
-  URGENTE: { label: "Urgência", tone: "critical" }
+  BAIXA: { label: "Prioridade baixa", tone: "success" },
+  MEDIA: { label: "Prioridade média", tone: "warning" },
+  ALTA: { label: "Prioridade alta", tone: "danger" },
+  URGENTE: { label: "Prioridade urgente", tone: "critical" }
 };
 
 export function StatusBadge({ status }: { status: StatusOcorrencia }) {
@@ -17,10 +18,6 @@ export function StatusBadge({ status }: { status: StatusOcorrencia }) {
 }
 
 export function PrioridadeBadge({ prioridade }: { prioridade: PrioridadeOcorrencia }) {
-  const gravidade = gravidadePorPrioridade[prioridade];
-  return (
-    <Badge tone={gravidade.tone}>
-      {PRIORIDADE_LABEL[prioridade]}: {gravidade.label}
-    </Badge>
-  );
+  const selo = seloPorPrioridade[prioridade];
+  return <Badge tone={selo.tone}>{selo.label}</Badge>;
 }

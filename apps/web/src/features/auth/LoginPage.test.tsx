@@ -17,7 +17,9 @@ describe("LoginPage", () => {
     renderWithProviders(<LoginPage />, ["/login"]);
 
     expect(screen.getByRole("heading", { name: /livro de ocorrências da escola/i })).toBeInTheDocument();
-    expect(screen.getByText(/ninguém apaga/i)).toBeInTheDocument();
+    // "ninguem apaga" so volta quando o banco proibir alterar o historico (item 3 do relatorio).
+    expect(screen.getByText(/o histórico não é editado pelo sistema/i)).toBeInTheDocument();
+    expect(screen.queryByText(/ninguém apaga/i)).not.toBeInTheDocument();
   });
 
   // Auditoria de acessibilidade (item 18): o painel rola por dentro em janela baixa e o

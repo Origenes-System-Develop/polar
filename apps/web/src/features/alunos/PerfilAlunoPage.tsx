@@ -115,7 +115,7 @@ export function PerfilAlunoPage() {
                     data={ocorrencias}
                     columns={[
                       { key: "categoria", header: "Categoria", render: (item) => item.categoria },
-                      { key: "prioridade", header: "Gravidade", render: (item) => <PrioridadeBadge prioridade={item.prioridade} /> },
+                      { key: "prioridade", header: "Prioridade", render: (item) => <PrioridadeBadge prioridade={item.prioridade} /> },
                       { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} /> }
                     ]}
                   />

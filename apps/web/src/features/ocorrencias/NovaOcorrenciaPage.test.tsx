@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test/render";
-import { NovaOcorrenciaPage } from "./NovaOcorrenciaPage";
+import { DICA_DESCRICAO, NovaOcorrenciaPage } from "./NovaOcorrenciaPage";
 
 describe("NovaOcorrenciaPage", () => {
   it("valida campos obrigatorios", async () => {
@@ -72,6 +72,19 @@ describe("NovaOcorrenciaPage", () => {
     }
     expect(screen.getByLabelText(/^Local/)).toBeRequired();
     expect(screen.getByLabelText(/^Testemunhas/)).not.toBeRequired();
+  });
+
+  // Item 16 do relatorio do TCC: a unica orientacao era o placeholder, que some ao digitar.
+  it("mantem a orientacao sobre dados sensiveis visivel com a descricao preenchida", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NovaOcorrenciaPage />, ["/ocorrencias/nova"]);
+
+    const descricao = screen.getByLabelText(/^Descrição/);
+    await user.type(descricao, "O aluno saiu da sala sem autorização.");
+
+    expect(screen.getByText(DICA_DESCRICAO)).toBeVisible();
+    expect(descricao).toHaveAccessibleDescription(DICA_DESCRICAO);
+    expect(screen.getByLabelText(/^Testemunhas/)).toHaveAccessibleDescription("Use as iniciais ou a turma, não o nome completo.");
   });
 
   describe("moderacao da descricao", () => {

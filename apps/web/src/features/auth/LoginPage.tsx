@@ -47,12 +47,12 @@ export function LoginPage() {
 
         <p>
           O professor registra. A coordenação analisa e resolve. A direção encerra. Cada passo fica no histórico, com
-          nome, data e hora, e ninguém apaga.
+          nome, data e hora, e o histórico não é editado pelo sistema.
         </p>
 
         <h2>Para quem registra</h2>
         <p>
-          Aluno, categoria, gravidade e o que aconteceu, numa tela só. Depois você acompanha em que etapa está cada
+          Aluno, categoria, prioridade e o que aconteceu, numa tela só. Depois você acompanha em que etapa está cada
           ocorrência que abriu.
         </p>
 
