@@ -15,6 +15,8 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Adicionado
 
+- `scripts/e2e.mjs --url`: o roteiro ponta a ponta roda contra um ambiente de teste publicado
+  (`docs/deploy/ambiente-de-teste.md`); recusa o endereço de produção.
 - Acessibilidade: auditoria com axe-core no CI (25 telas em quatro janelas, falha com qualquer violação),
   roteiro manual de 20 itens e página `/acessibilidade`.
 - Os testes de contrato do banco passam a rodar também no banco em arquivo.
