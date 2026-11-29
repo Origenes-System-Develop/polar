@@ -380,14 +380,14 @@ await caso("T35", "RF24", "Configurações da escola", "Administração altera o
   return { ok: a.s === 200 && b.s === 200 && JSON.stringify(c).includes("Orígenes Lessa") && d.s === 403, obtido: `nome ${a.s}; cursos ${b.s}; nome relido: ${JSON.stringify(c).includes("Orígenes Lessa") ? "sim" : "não"}; coordenação ${d.s}` };
 });
 
-await caso("T36", "RF25", "Notas e faltas pela API", "Professor lança nota válida, nota 11 e falta; repete a falta no mesmo dia; direção tenta lançar nota.", "201 na nota e na falta; nota 11 recusada (400); falta repetida recusada; direção 403.", async () => {
+await caso("T36", "RF25", "Notas e faltas pela API", "Professor lança nota válida, nota 11 e falta; repete a falta no mesmo dia; direção tenta lançar nota.", "201 na nota e na falta; nota 11 recusada (400); falta repetida recusada (409); direção 403.", async () => {
   const a = await api("POST", "/notas", { token: t.PROF, body: { alunoId: aluno.id, disciplina: "Matemática", valor: 8.5, etapa: "4º bimestre", data: "2026-11-20" } });
   const b = await api("POST", "/notas", { token: t.PROF, body: { alunoId: aluno.id, disciplina: "Matemática", valor: 11, etapa: "4º bimestre", data: "2026-11-20" } });
   const c = await api("POST", "/faltas", { token: t.PROF, body: { alunoId: aluno.id, data: "2026-11-20" } });
   const d = await api("POST", "/faltas", { token: t.PROF, body: { alunoId: aluno.id, data: "2026-11-20" } });
   const e = await api("POST", "/notas", { token: t.DIR, body: { alunoId: aluno.id, disciplina: "Matemática", valor: 7, etapa: "4º bimestre", data: "2026-11-20" } });
   const f = (await api("GET", `/notas/alunos/${aluno.id}`, { token: t.COORD })).j?.data ?? [];
-  return { ok: a.s === 201 && b.s === 400 && c.s === 201 && d.s >= 400 && d.s < 500 && e.s === 403 && f.length >= 1, obtido: `nota ${a.s}; nota 11 ${b.s}; falta ${c.s}; falta repetida ${d.s}${d.s >= 400 ? " " + d.code : ""}; direção ${e.s}; notas do aluno relidas: ${f.length}` };
+  return { ok: a.s === 201 && b.s === 400 && c.s === 201 && d.s === 409 && e.s === 403 && f.length >= 1, obtido: `nota ${a.s}; nota 11 ${b.s}; falta ${c.s}; falta repetida ${d.s}${d.s >= 400 ? " " + d.code : ""}; direção ${e.s}; notas do aluno relidas: ${f.length}` };
 });
 
 await caso("T37", "RF26", "Perfil e avatar", "Professor escolhe usar as iniciais como avatar e relê os próprios dados.", "200 e avatar gravado.", async () => {
