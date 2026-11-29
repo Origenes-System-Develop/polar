@@ -15,7 +15,7 @@ describe("Ciencia do responsavel", () => {
     const auth = await tokens(app);
     const criada = await request(app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ alunoId: ids.aluno, categoria: "Atraso", prioridade: "MEDIA", bimestre: 1, descricao })
       .expect(201);
     const id = criada.body.data.id as string;
@@ -24,7 +24,7 @@ describe("Ciencia do responsavel", () => {
     const link = /https:\/\/polar\.test(\/ciencia\/\S+)/.exec(paraResponsavel.texto)?.[1];
     expect(link).toBeDefined();
     // A equipe recebe o mesmo caminho para mandar pelo WhatsApp.
-    const equipe = await request(app).get(`/api/ocorrencias/${id}/ciencia`).set("Authorization", `Bearer ${auth.coordenador}`).expect(200);
+    const equipe = await request(app).get(`/api/ocorrencias/${id}/ciencia`).set("Cookie", auth.coordenador).expect(200);
     expect(equipe.body.data.caminho).toBe(link);
     expect(equipe.body.data.cienciaEm).toBeNull();
 
@@ -41,7 +41,7 @@ describe("Ciencia do responsavel", () => {
     const deNovo = await request(app).post(api).expect(200);
     expect(deNovo.body.data.cienciaEm).toBe(cienciaEm);
 
-    const depois = await request(app).get(`/api/ocorrencias/${id}/ciencia`).set("Authorization", `Bearer ${auth.diretor}`).expect(200);
+    const depois = await request(app).get(`/api/ocorrencias/${id}/ciencia`).set("Cookie", auth.diretor).expect(200);
     expect(depois.body.data.cienciaEm).toBe(cienciaEm);
   });
 
@@ -50,18 +50,18 @@ describe("Ciencia do responsavel", () => {
     const auth = await tokens(app);
     const criada = await request(app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ alunoId: ids.aluno, categoria: "Atraso", prioridade: "BAIXA", bimestre: 1, descricao })
       .expect(201);
     const id = criada.body.data.id as string;
-    const { caminho } = (await request(app).get(`/api/ocorrencias/${id}/ciencia`).set("Authorization", `Bearer ${auth.coordenador}`)).body.data as {
+    const { caminho } = (await request(app).get(`/api/ocorrencias/${id}/ciencia`).set("Cookie", auth.coordenador)).body.data as {
       caminho: string;
     };
     const assinatura = caminho.split("/").pop()!;
 
     await request(app).post(`/api/ciencia/${id}/${assinatura.slice(0, -1)}x`).expect(404);
     await request(app).post(`/api/ciencia/outro-id/${assinatura}`).expect(404);
-    const equipe = await request(app).get(`/api/ocorrencias/${id}/ciencia`).set("Authorization", `Bearer ${auth.coordenador}`).expect(200);
+    const equipe = await request(app).get(`/api/ocorrencias/${id}/ciencia`).set("Cookie", auth.coordenador).expect(200);
     expect(equipe.body.data.cienciaEm).toBeNull();
   });
 });

@@ -52,12 +52,14 @@ const descer = () => new Promise(r => { servidor.once("exit", r); servidor.kill(
 async function api(metodo, rota, { token, body } = {}) {
   const r = await fetch(base + rota, {
     method: metodo,
-    headers: { ...(body && { "Content-Type": "application/json" }), ...(token && { Authorization: "Bearer " + token }) },
+    headers: { ...(body && { "Content-Type": "application/json" }), ...(token && { Cookie: token }) },
     body: body && JSON.stringify(body)
   });
   let json = null;
   try { json = await r.json(); } catch {}
-  return { s: r.status, j: json, code: json?.error?.code };
+  const cookies = r.headers.getSetCookie();
+  const sessao = cookies.find(c => /^polar_sessao=[^;]/.test(c));
+  return { s: r.status, j: json, code: json?.error?.code, token: sessao?.split(";")[0], cookie: sessao ?? "" };
 }
 const entrar = (email, senha) => api("POST", "/auth/login", { body: { email, senha } });
 
@@ -75,12 +77,13 @@ await subir();
 const t = {};
 const contas = { PROF: "professor@escola.polar", COORD: "coordenacao@escola.polar", DIR: "direcao@escola.polar", ADM: "adm@escola.polar" };
 
-await caso("T01", "RF01", "Login válido dos quatro perfis", "Entrar com a credencial correta de professor, coordenação, direção e administração.", "200 com token; resposta sem o resumo (hash) da senha.", async () => {
+await caso("T01", "RF01", "Login válido dos quatro perfis", "Entrar com a credencial correta de professor, coordenação, direção e administração.", "200 com a sessão em cookie HttpOnly e SameSite=Strict; resposta sem o token e sem o resumo (hash) da senha.", async () => {
   const r = [];
   for (const [k, email] of Object.entries(contas)) {
     const x = await entrar(email, senhaSeed);
-    t[k] = x.j?.token;
-    r.push([k, x.s, !!x.j?.token, /senhaHash/i.test(JSON.stringify(x.j))]);
+    t[k] = x.token;
+    const protegido = /HttpOnly/.test(x.cookie) && /SameSite=Strict/.test(x.cookie) && !x.j?.token;
+    r.push([k, x.s, !!x.token && protegido, /senhaHash/i.test(JSON.stringify(x.j))]);
   }
   return { ok: r.every(([, s, tk, h]) => s === 200 && tk && !h), obtido: r.map(([k, s, , h]) => `${k}: ${s}${h ? " (hash exposto)" : ""}`).join("; ") + "; nenhum hash na resposta: " + (r.every(x => !x[3]) ? "sim" : "não") };
 });
@@ -99,9 +102,9 @@ const provisoria = criado.j.senhaTemporaria;
 const primeiro = await entrar(email2, provisoria);
 
 await caso("T17", "RF03 RN12", "Troca obrigatória da senha provisória", "Administração cria uma conta sem senha; a pessoa entra com a provisória e tenta consultar ocorrências antes e depois de trocar.", "Criação 201 com senha provisória; 403 TROCA_SENHA_OBRIGATORIA antes da troca; 200 depois.", async () => {
-  const antes = await api("GET", "/ocorrencias", { token: primeiro.j.token });
-  const troca = await api("POST", "/auth/alterar-senha", { token: primeiro.j.token, body: { senhaAtual: provisoria, novaSenha: senhaSeed } });
-  t.PROF2 = troca.j?.token;
+  const antes = await api("GET", "/ocorrencias", { token: primeiro.token });
+  const troca = await api("POST", "/auth/alterar-senha", { token: primeiro.token, body: { senhaAtual: provisoria, novaSenha: senhaSeed } });
+  t.PROF2 = troca.token;
   const depois = await api("GET", "/ocorrencias", { token: t.PROF2 });
   return { ok: criado.s === 201 && !!provisoria && antes.s === 403 && antes.code === "TROCA_SENHA_OBRIGATORIA" && troca.s === 200 && depois.s === 200, obtido: `criação ${criado.s}; antes ${antes.s} ${antes.code}; troca ${troca.s}; depois ${depois.s}` };
 });
@@ -196,7 +199,7 @@ await caso("T15", "RF10 RN10", "Alterar o histórico", "Enviar PUT e PATCH sobre
 
 await caso("T09", "RNF01", "Acesso sem autenticação", "Chamar a lista de ocorrências sem token e com token falso.", "401 nos dois.", async () => {
   const a = await api("GET", "/ocorrencias");
-  const b = await api("GET", "/ocorrencias", { token: "token.falso.aqui" });
+  const b = await api("GET", "/ocorrencias", { token: "polar_sessao=token.falso.aqui" });
   return { ok: a.s === 401 && b.s === 401, obtido: `sem token ${a.s}; token falso ${b.s}` };
 });
 
@@ -260,16 +263,19 @@ await caso("T25", "RF16 RF17 RN16", "Permissões de administração e relatório
   return { ok: a.s === 403 && b.s === 403 && c.s === 403 && d.s === 200 && e.s === 403 && f.s === 200, obtido: `professor: relatórios ${a.s}, auditoria ${b.s}, criar usuário ${c.s}; coordenação: relatórios ${d.s}, auditoria ${e.s}; administração: auditoria ${f.s}` };
 });
 
-await caso("T26", "RF18 RN17", "Apagar dados pessoais (LGPD)", "Criar aluno e ocorrência; tentar apagar com o aluno ativo; desativar; apagar; reler.", "409 com aluno ativo; depois nome e texto removidos, e a ocorrência continua nos números.", async () => {
-  const novoAluno = await api("POST", "/alunos", { token: t.ADM, body: { nome: "Aluno Fictício LGPD", matricula: "TESTE-LGPD-1", turmaId: aluno.turmaId } });
+await caso("T26", "RF18 RN17", "Apagar dados pessoais (LGPD)", "Criar aluno com responsável e ocorrência com observação no histórico; tentar apagar com o aluno ativo; desativar; apagar; reler.", "409 com aluno ativo; depois nome, e-mail do responsável, texto e observação do histórico removidos, e a ocorrência continua nos números.", async () => {
+  const novoAluno = await api("POST", "/alunos", { token: t.ADM, body: { nome: "Aluno Fictício LGPD", matricula: "TESTE-LGPD-1", turmaId: aluno.turmaId, responsavelEmail: "responsavel.lgpd@exemplo.com" } });
   const id = novoAluno.j.data.id;
   const o = await nova(t.PROF, { alunoId: id, testemunhas: "Colega fictício" });
+  await status(t.COORD, o.j.data.id, "EM_ANALISE", "Conversa com a família do Aluno Fictício LGPD.");
   const a = await api("POST", `/alunos/${id}/anonimizar`, { token: t.ADM });
   await api("DELETE", `/alunos/${id}`, { token: t.ADM });
   const b = await api("POST", `/alunos/${id}/anonimizar`, { token: t.ADM });
   const al = (await api("GET", `/alunos/${id}`, { token: t.ADM })).j.data;
   const oc = (await api("GET", `/ocorrencias/${o.j.data.id}`, { token: t.ADM })).j.data;
-  return { ok: a.s === 409 && b.s === 200 && al.nome === "Aluno anonimizado" && oc.descricao.startsWith("[Texto removido") && oc.testemunhas === "", obtido: `ativo ${a.s}; após desativar ${b.s}; nome "${al.nome}"; texto da ocorrência removido; categoria "${oc.categoria}" preservada` };
+  const obs = (await historico(o.j.data.id, t.ADM)).map(h => h.observacao).filter(Boolean);
+  const semObs = obs.length === 1 && obs[0].startsWith("[Texto removido");
+  return { ok: a.s === 409 && b.s === 200 && al.nome === "Aluno anonimizado" && al.responsavelEmail === "" && oc.descricao.startsWith("[Texto removido") && oc.testemunhas === "" && semObs, obtido: `ativo ${a.s}; após desativar ${b.s}; nome "${al.nome}"; e-mail do responsável ${al.responsavelEmail ? "mantido" : "apagado"}; texto da ocorrência removido; observação do histórico ${semObs ? "removida" : "mantida"}; categoria "${oc.categoria}" preservada` };
 });
 
 await caso("T27", "RF12", "Histórico por aluno", "Coordenação consulta o relatório de um aluno com ocorrências.", "200 com as ocorrências do aluno.", async () => {
@@ -281,14 +287,14 @@ await caso("T10", "RNF05", "Persistência após reiniciar a API", "Encerrar o pr
   const antes = await historico(o1.id);
   await descer();
   await subir();
-  const c = (await entrar(contas.COORD, senhaSeed)).j.token;
+  const c = (await entrar(contas.COORD, senhaSeed)).token;
   const o = (await api("GET", `/ocorrencias/${o1.id}`, { token: c })).j.data;
   const depois = await historico(o1.id, c);
   return { ok: o.status === "ENCERRADA" && depois.length === antes.length, obtido: `status ${o.status}; histórico ${antes.length} antes e ${depois.length} depois (${pgUrl ? "PostgreSQL" : "banco em arquivo"})` };
 });
 
 await caso("T02", "RF02 RN18", "Login inválido e bloqueio", "Errar a senha 5 vezes e então tentar com a senha correta; comparar com um e-mail que não existe.", "401 com mensagem genérica nas 5 vezes; depois 423 mesmo com a senha correta.", async () => {
-  const a = await api("POST", "/usuarios", { token: (await entrar(contas.ADM, senhaSeed)).j.token, body: { nome: "Conta Bloqueio", email: "bloqueio@escola.polar", papel: "PROFESSOR", senha: senhaSeed } });
+  const a = await api("POST", "/usuarios", { token: (await entrar(contas.ADM, senhaSeed)).token, body: { nome: "Conta Bloqueio", email: "bloqueio@escola.polar", papel: "PROFESSOR", senha: senhaSeed } });
   const r = [];
   let msg;
   for (let i = 0; i < 5; i++) { const x = await entrar("bloqueio@escola.polar", "senha-errada-123"); r.push(x.s); msg = x.j?.error?.message; }
@@ -298,10 +304,10 @@ await caso("T02", "RF02 RN18", "Login inválido e bloqueio", "Errar a senha 5 ve
 });
 
 // ---------- casos acrescentados em 27/11/2026 (requisitos que não tinham caso ponta a ponta) ----------
-t.ADM = (await entrar(contas.ADM, senhaSeed)).j.token;
-t.PROF = (await entrar(contas.PROF, senhaSeed)).j.token;
-t.COORD = (await entrar(contas.COORD, senhaSeed)).j.token;
-t.DIR = (await entrar(contas.DIR, senhaSeed)).j.token;
+t.ADM = (await entrar(contas.ADM, senhaSeed)).token;
+t.PROF = (await entrar(contas.PROF, senhaSeed)).token;
+t.COORD = (await entrar(contas.COORD, senhaSeed)).token;
+t.DIR = (await entrar(contas.DIR, senhaSeed)).token;
 const sufixo = randomBytes(3).toString("hex");
 
 await caso("T28", "RF11 RN23 RF17", "Moderação de linguagem", "Professor registra descrição com termo da lista; depois confirma o texto; a administração consulta a auditoria.", "422 CONTEUDO_INADEQUADO com sugestão; 201 ao confirmar; confirmação anotada na auditoria.", async () => {
@@ -321,17 +327,17 @@ await caso("T29", "RF16 RN16", "Relatórios com filtros", "Coordenação e dire�
   return { ok: a.s === 200 && b.s === 200 && c.s === 400, obtido: `coordenação ${a.s}; direção ${b.s}; bimestre 5 ${c.s}` };
 });
 
-await caso("T30", "RF19 RN20 RN21", "Cadastro e desativação de usuário", "Administração cria um usuário, tenta repetir o e-mail, desativa a conta e a pessoa tenta entrar.", "201; e-mail repetido 409; desativação 200; login recusado.", async () => {
+await caso("T30", "RF19 RN20 RN21", "Cadastro e desativação de usuário", "Administração cria um usuário, tenta repetir o e-mail, desativa a conta e a pessoa tenta entrar.", "201; e-mail repetido 409; desativação 200; login recusado; sessão aberta antes da desativação recusada com 401.", async () => {
   const email = `desativar-${sufixo}@escola.polar`;
   const a = await api("POST", "/usuarios", { token: t.ADM, body: { nome: "Conta Desativar", email, papel: "PROFESSOR", senha: senhaSeed } });
-  const provisorio = (await entrar(email, senhaSeed)).j?.token;
+  const provisorio = (await entrar(email, senhaSeed)).token;
   const novaSenhaT30 = "Nova-" + randomBytes(6).toString("hex");
-  const tokenAntes = (await api("POST", "/auth/alterar-senha", { token: provisorio, body: { senhaAtual: senhaSeed, novaSenha: novaSenhaT30 } })).j?.token;
+  const tokenAntes = (await api("POST", "/auth/alterar-senha", { token: provisorio, body: { senhaAtual: senhaSeed, novaSenha: novaSenhaT30 } })).token;
   const b = await api("POST", "/usuarios", { token: t.ADM, body: { nome: "Conta Repetida", email, papel: "PROFESSOR" } });
   const c = await api("PATCH", `/usuarios/${a.j.data.id}`, { token: t.ADM, body: { ativo: false } });
   const d = await entrar(email, novaSenhaT30);
   const e = await api("GET", "/ocorrencias", { token: tokenAntes });
-  return { ok: a.s === 201 && b.s === 409 && c.s === 200 && d.s >= 400 && !d.j?.token, obtido: `criação ${a.s}; e-mail repetido ${b.s}; desativação ${c.s}; novo login ${d.s}. Observação: o token emitido antes da desativação ainda respondeu ${e.s} ${e.code ?? ""} (sem revogação; ver limitações)` };
+  return { ok: a.s === 201 && b.s === 409 && c.s === 200 && d.s >= 400 && !d.token && !!tokenAntes && e.s === 401, obtido: `criação ${a.s}; e-mail repetido ${b.s}; desativação ${c.s}; novo login ${d.s}; sessão anterior à desativação ${e.s} ${e.code ?? ""}` };
 });
 
 let turmaNova;
@@ -398,7 +404,7 @@ await caso("T37", "RF26", "Perfil e avatar", "Professor escolhe usar as iniciais
 });
 
 await caso("T38", "RNF10", "Validade da sessão", "Ler o prazo gravado no token de acesso emitido no login.", "Prazo de 8 horas (28.800 segundos).", async () => {
-  const p = JSON.parse(Buffer.from(t.PROF.split(".")[1], "base64url").toString());
+  const p = JSON.parse(Buffer.from(t.PROF.split("=")[1].split(".")[1], "base64url").toString());
   return { ok: p.exp - p.iat === 28800, obtido: `exp − iat = ${p.exp - p.iat} segundos` };
 });
 
@@ -470,9 +476,9 @@ const smtp = net.createServer(sock => {
 await new Promise(r => smtp.listen(2526, "127.0.0.1", r));
 await descer();
 await subir({ SMTP_HOST: "127.0.0.1", SMTP_PORT: "2526", SMTP_USER: "teste", SMTP_PASS: "teste", SMTP_FROM: "polar@escola.polar", NODE_EXTRA_CA_CERTS: certTls });
-t.ADM = (await entrar(contas.ADM, senhaSeed)).j.token;
-t.PROF = (await entrar(contas.PROF, senhaSeed)).j.token;
-t.COORD = (await entrar(contas.COORD, senhaSeed)).j.token;
+t.ADM = (await entrar(contas.ADM, senhaSeed)).token;
+t.PROF = (await entrar(contas.PROF, senhaSeed)).token;
+t.COORD = (await entrar(contas.COORD, senhaSeed)).token;
 
 await caso("T42", "RF13 RN14 RN22", "Envio real dos avisos por e-mail", "Com um servidor SMTP de teste, registrar ocorrência para aluno com e-mail do responsável e conferir as mensagens recebidas.", "Avisos à coordenação, à direção e ao responsável marcados como enviados, todos por TLS; a mensagem ao responsável traz o link de ciência e não traz a descrição.", async () => {
   const al = await api("POST", "/alunos", { token: t.ADM, body: { nome: "Aluno Aviso Teste", matricula: `MAIL-${sufixo}`, turmaId: aluno.turmaId, responsavelNome: "Mãe Teste", responsavelEmail: "mae.teste@exemplo.com" } });

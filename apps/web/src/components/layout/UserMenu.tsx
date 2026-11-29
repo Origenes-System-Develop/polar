@@ -62,9 +62,9 @@ export function UserMenu({ variante = "topo" }: { variante?: "topo" | "menu" }) 
     };
   }, [aberto]);
 
-  function handleLogout() {
+  async function handleLogout() {
     setAberto(false);
-    logout();
+    await logout();
     navigate("/login");
   }
 

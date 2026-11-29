@@ -10,7 +10,8 @@ describe("Auth", () => {
       .send({ email: "adm@pola.test", senha: SENHAS_TESTE.adm })
       .expect(200);
 
-    expect(response.body.token).toEqual(expect.any(String));
+    expect(response.body.token).toBeUndefined();
+    expect(response.headers["set-cookie"]?.[0]).toMatch(/^polar_sessao=[^;]+;.*HttpOnly.*SameSite=Strict/);
     expect(response.body.user.email).toBe("adm@pola.test");
     expect(response.body.user.senhaHash).toBeUndefined();
     expect(response.body.user.password_hash).toBeUndefined();
@@ -34,6 +35,6 @@ describe("Auth", () => {
   it("recusa token ausente e token invalido", async () => {
     const { app } = await buildTestContext();
     await request(app).get("/api/usuarios").expect(401);
-    await request(app).get("/api/usuarios").set("Authorization", "Bearer token-invalido").expect(401);
+    await request(app).get("/api/usuarios").set("Cookie", "polar_sessao=token-invalido").expect(401);
   });
 });

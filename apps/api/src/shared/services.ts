@@ -16,6 +16,15 @@ import {
 } from "./database/repositories/ocorrencia.repository.js";
 import { JsonNotaRepository, type NotaRepository } from "./database/repositories/nota.repository.js";
 import { JsonFaltaRepository, type FaltaRepository } from "./database/repositories/falta.repository.js";
+import {
+  JsonTentativaLoginRepository,
+  type TentativaLoginRepository
+} from "./database/repositories/tentativa-login.repository.js";
+import {
+  JsonAnonimizacaoRepository,
+  type AnonimizacaoRepository
+} from "./database/repositories/anonimizacao.repository.js";
+import { JsonCategoriaRepository, type CategoriaRepository } from "./database/repositories/categoria.repository.js";
 import { JsonConfiguracaoRepository, type ConfiguracaoRepository } from "./database/repositories/configuracao.repository.js";
 import { EscolaService } from "../modules/escola/escola.service.js";
 import { JsonAuditRepository, type AuditRepository } from "./database/repositories/audit.repository.js";
@@ -47,6 +56,9 @@ export interface Repositories {
   faltas: FaltaRepository;
   audit: AuditRepository;
   configuracoes: ConfiguracaoRepository;
+  tentativasLogin: TentativaLoginRepository;
+  anonimizacao: AnonimizacaoRepository;
+  categorias: CategoriaRepository;
 }
 
 export interface Services {
@@ -62,6 +74,9 @@ export interface Services {
   auditoria: AuditoriaService;
   escola: EscolaService;
   ciencia: CienciaService;
+  // Contadores do limite de login, usados direto pelo middleware.
+  tentativasLogin: TentativaLoginRepository;
+  categorias: CategoriaRepository;
 }
 
 export interface ServiceContainer {
@@ -82,7 +97,10 @@ export function createJsonRepositories(db: DatabaseClient): Repositories {
     notas: new JsonNotaRepository(db),
     faltas: new JsonFaltaRepository(db),
     audit: new JsonAuditRepository(db),
-    configuracoes: new JsonConfiguracaoRepository(db)
+    configuracoes: new JsonConfiguracaoRepository(db),
+    tentativasLogin: new JsonTentativaLoginRepository(db),
+    anonimizacao: new JsonAnonimizacaoRepository(db),
+    categorias: new JsonCategoriaRepository(db)
   };
 }
 
@@ -126,7 +144,7 @@ export async function createServiceContainer(
     auth,
     users: new UsersService(repositories.users, repositories.audit),
     turmas: new TurmasService(repositories.turmas, repositories.alunos, repositories.alunosTurmasHistorico, repositories.viradaAno, repositories.audit, repositories.configuracoes),
-    alunos: new AlunosService(repositories.alunos, repositories.alunosTurmasHistorico, repositories.turmas, repositories.ocorrencias, repositories.audit),
+    alunos: new AlunosService(repositories.alunos, repositories.alunosTurmasHistorico, repositories.turmas, repositories.ocorrencias, repositories.audit, repositories.anonimizacao),
     ocorrencias: new OcorrenciasService(
       repositories.ocorrencias,
       repositories.alunos,
@@ -134,6 +152,7 @@ export async function createServiceContainer(
       repositories.notificacoesOcorrencia,
       repositories.audit,
       repositories.users,
+      repositories.categorias,
       enviarEmail,
       config.appUrl,
       config.jwtSecret
@@ -144,6 +163,8 @@ export async function createServiceContainer(
     relatorios: new RelatoriosService(repositories.ocorrencias, repositories.alunos, repositories.turmas, repositories.alunosTurmasHistorico),
     auditoria: new AuditoriaService(repositories.audit),
     escola,
+    tentativasLogin: repositories.tentativasLogin,
+    categorias: repositories.categorias,
     ciencia: new CienciaService(repositories.ocorrencias, repositories.alunos, repositories.audit, escola, config.jwtSecret)
   };
 

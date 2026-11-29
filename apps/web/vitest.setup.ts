@@ -122,6 +122,11 @@ beforeEach(() => {
         });
       }
 
+      if (pathname === "/categorias") {
+        const nomes = ["Atraso", "Desrespeito", "Não fez atividade", "Outros"];
+        return new Response(JSON.stringify({ data: nomes.map((nome) => ({ id: nome, nome, ativa: true })) }), { status: 200 });
+      }
+
       if (pathname === "/turmas" && method === "POST") {
         return jsonResponse({ data: { id: "t3", nome: "1A", anoLetivo: 2026, turno: "Manha", tipoEnsino: "REGULAR", ativa: true } }, 201);
       }

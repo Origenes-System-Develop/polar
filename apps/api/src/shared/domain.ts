@@ -19,7 +19,14 @@ export enum PrioridadeOcorrencia {
   URGENTE = "URGENTE"
 }
 
-// Lista fechada de categorias (a web tem uma copia em services/domain.ts).
+export interface Categoria {
+  id: string;
+  nome: string;
+  ativa: boolean;
+}
+
+// Lista inicial das categorias. A que vale e a do banco (tabela categorias_ocorrencia, populada
+// com esta mesma lista pelo database/schema.sql); o banco em arquivo comeca por esta.
 // Ocorrencias antigas mantem o texto livre que ja tinham.
 export const CATEGORIAS_OCORRENCIA = [
   "Desrespeito",
@@ -64,6 +71,8 @@ export interface Usuario {
   precisaTrocarSenha: boolean;
   tentativasLoginInvalidas: number;
   bloqueadoAte: string | null;
+  // Sobe quando as sessoes abertas devem cair (sair, desativar, senha ou papel novos).
+  versaoToken: number;
   ultimoLoginEm: string | null;
   avatar?: AvatarUsuario | null;
   criadoEm: string;
@@ -200,6 +209,9 @@ export interface DatabaseState {
   auditLogs: AuditLog[];
   // Ajustes da escola em chave/valor (hoje so "nome_escola").
   configuracoes: Record<string, string>;
+  // Janelas do limite de login, pela chave (resumo SHA-256).
+  tentativasLogin: Record<string, { contagem: number; expiraEm: string }>;
+  categorias: Categoria[];
 }
 
 export function usuarioPublico(usuario: Usuario): UsuarioPublico {

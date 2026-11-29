@@ -1,61 +1,34 @@
 import type { NextFunction, Request, Response } from "express";
-import jwt from "jsonwebtoken";
-import type { AppConfig } from "../config.js";
-import { PapelUsuario } from "../domain.js";
 import { AppError, forbidden, unauthorized } from "../errors/app-error.js";
 import { type Permissao, possuiPermissao } from "../permissions/permissions.js";
-import type { AuthenticatedUser } from "../../modules/auth/auth.types.js";
+import { apagarCookieSessao, lerCookieSessao } from "../sessao.js";
+import type { AuthService } from "../../modules/auth/auth.service.js";
 
-interface JwtPayload {
-  id: string;
-  nome: string;
-  email: string;
-  papel: PapelUsuario;
-  precisaTrocarSenha?: boolean;
-}
-
-function isJwtPayload(value: unknown): value is JwtPayload {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-
-  const payload = value as Partial<JwtPayload>;
-  return (
-    typeof payload.id === "string" &&
-    typeof payload.nome === "string" &&
-    typeof payload.email === "string" &&
-    Object.values(PapelUsuario).includes(payload.papel as PapelUsuario)
-  );
-}
-
+// A sessao vem do cookie e e conferida no banco a cada requisicao: conta desativada, senha trocada
+// ou papel mudado valem na hora, sem cache.
 // Conta com senha provisoria so alcanca as rotas marcadas com permitirTrocaPendente
-// (ver quem sou e trocar a senha); todas as demais respondem 403 ate a troca.
-export function authenticate(config: AppConfig, opcoes: { permitirTrocaPendente?: boolean } = {}) {
-  return (req: Request, _res: Response, next: NextFunction): void => {
-    const header = req.headers.authorization ?? "";
-    const [scheme, token] = header.split(" ");
-
-    if (scheme !== "Bearer" || !token) {
-      next(unauthorized("Token JWT ausente."));
+// (ver quem sou, trocar a senha e sair); todas as demais respondem 403 ate a troca.
+export function authenticate(auth: AuthService, opcoes: { permitirTrocaPendente?: boolean } = {}) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const token = lerCookieSessao(req);
+    if (!token) {
+      next(unauthorized("Sessao ausente."));
       return;
     }
 
     try {
-      const decoded = jwt.verify(token, config.jwtSecret, { issuer: "pola-api" });
-      if (!isJwtPayload(decoded)) {
-        next(unauthorized("Token JWT invalido."));
-        return;
-      }
-
-      if (decoded.precisaTrocarSenha === true && !opcoes.permitirTrocaPendente) {
+      const usuario = await auth.validarSessao(token);
+      if (usuario.precisaTrocarSenha && !opcoes.permitirTrocaPendente) {
         next(new AppError("Troque a senha provisoria para continuar.", 403, "TROCA_SENHA_OBRIGATORIA"));
         return;
       }
 
-      req.usuario = decoded satisfies AuthenticatedUser;
+      req.usuario = usuario;
       next();
-    } catch {
-      next(unauthorized("Token JWT invalido ou expirado."));
+    } catch (error) {
+      // So a sessao recusada apaga o cookie; banco fora do ar segue como 500, sem derrubar ninguem.
+      if (error instanceof AppError && error.statusCode === 401) apagarCookieSessao(res, auth.cookieSeguro);
+      next(error);
     }
   };
 }

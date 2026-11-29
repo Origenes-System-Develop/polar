@@ -8,12 +8,12 @@ const descricao = "Aluno chegou depois do sinal pela terceira vez.";
 async function registrar(app: Awaited<ReturnType<typeof buildTestContext>>["app"], token: string, alunoId: string) {
   const criada = await request(app)
     .post("/api/ocorrencias")
-    .set("Authorization", `Bearer ${token}`)
+    .set("Cookie", token)
     .send({ alunoId, categoria: "Atraso", prioridade: "MEDIA", bimestre: 1, descricao })
     .expect(201);
   const notificacoes = await request(app)
     .get(`/api/ocorrencias/${criada.body.data.id}/notificacoes`)
-    .set("Authorization", `Bearer ${token}`)
+    .set("Cookie", token)
     .expect(200);
   return Object.fromEntries(
     (notificacoes.body.data as Array<{ destinatario: string; resultado: string }>).map((n) => [n.destinatario, n.resultado])
@@ -55,12 +55,12 @@ describe("Encaminhamento de ocorrencia por e-mail", () => {
 
     await request(app)
       .patch(`/api/alunos/${ids.aluno}`)
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({ responsavelEmail: "nao-e-email" })
       .expect(400);
     await request(app)
       .patch(`/api/alunos/${ids.aluno}`)
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({ responsavelEmail: "" })
       .expect(200);
 

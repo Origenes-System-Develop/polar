@@ -23,7 +23,7 @@ export class UsersService {
     input: { nome: string; email: string; papel: PapelUsuario; senha?: string | undefined },
     actorId: string
   ): Promise<{ usuario: UsuarioPublico; senhaTemporaria: string | null }> {
-    const existing = await this.users.findByEmailOrNome(input.email);
+    const existing = await this.users.findByEmail(input.email);
     if (existing) {
       throw conflict("Usuario ja cadastrado com este e-mail.");
     }
@@ -41,6 +41,7 @@ export class UsersService {
       precisaTrocarSenha: true,
       tentativasLoginInvalidas: 0,
       bloqueadoAte: null,
+      versaoToken: 0,
       ultimoLoginEm: null,
       criadoEm: now,
       atualizadoEm: now
@@ -72,7 +73,7 @@ export class UsersService {
     actorId: string
   ): Promise<UsuarioPublico> {
     if (input.email) {
-      const existing = await this.users.findByEmailOrNome(input.email);
+      const existing = await this.users.findByEmail(input.email);
       if (existing && existing.id !== id) {
         throw conflict("Outro usuario ja usa este e-mail.");
       }
@@ -100,6 +101,11 @@ export class UsersService {
       email: input.email ?? current.email,
       papel: input.papel ?? current.papel,
       ativo: input.ativo ?? current.ativo,
+      // Desativar ou mudar o papel encerra as sessoes abertas.
+      versaoToken:
+        (current.ativo && input.ativo === false) || (input.papel !== undefined && input.papel !== current.papel)
+          ? (current.versaoToken ?? 0) + 1
+          : (current.versaoToken ?? 0),
       atualizadoEm: now
     }));
 
@@ -145,6 +151,7 @@ export class UsersService {
       precisaTrocarSenha: true,
       tentativasLoginInvalidas: 0,
       bloqueadoAte: null,
+      versaoToken: (current.versaoToken ?? 0) + 1,
       atualizadoEm: now
     }));
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiRequest, getToken, setToken } from "./api";
+import { ApiError, apiRequest } from "./api";
 
 function respostaNaoAutorizada(message: string): Response {
   return new Response(JSON.stringify({ error: { code: "UNAUTHORIZED", message } }), {
@@ -15,28 +15,37 @@ describe("apiRequest com 401", () => {
   });
 
   it("no login mostra a mensagem da API em vez de sessao expirada", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => respostaNaoAutorizada("Usuario ou senha invalidos.")));
+    vi.stubGlobal("fetch", vi.fn(async () => respostaNaoAutorizada("E-mail ou senha invalidos.")));
 
     const erro = await apiRequest("/auth/login", { method: "POST", body: "{}" }).catch((e: unknown) => e);
 
     expect(erro).toBeInstanceOf(ApiError);
-    expect(erro).toMatchObject({ message: "Usuario ou senha invalidos.", status: 401 });
+    expect(erro).toMatchObject({ message: "E-mail ou senha invalidos.", status: 401 });
   });
 
-  it("nas demais rotas trata como sessao expirada e descarta o token", async () => {
-    setToken("token-vencido");
-    vi.stubGlobal("fetch", vi.fn(async () => respostaNaoAutorizada("Token JWT invalido ou expirado.")));
+  it("nas demais rotas trata como sessao expirada", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => respostaNaoAutorizada("Sessao invalida ou expirada.")));
 
     const erro = await apiRequest("/ocorrencias").catch((e: unknown) => e);
 
     expect(erro).toMatchObject({ message: "Sua sessão expirou. Entre de novo.", status: 401 });
-    expect(getToken()).toBe("");
   });
 
-  it("descarta tambem o usuario guardado, para o app nao achar que ainda ha login", async () => {
-    setToken("token-vencido");
+  it("manda o cookie de sessao e nunca um token no cabecalho", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiRequest("/ocorrencias");
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/ocorrencias");
+    expect(init?.credentials).toBe("include");
+    expect(new Headers(init?.headers).has("Authorization")).toBe(false);
+  });
+
+  it("descarta o usuario guardado, para o app nao achar que ainda ha login", async () => {
     localStorage.setItem("polar_user", JSON.stringify({ id: "u1" }));
-    vi.stubGlobal("fetch", vi.fn(async () => respostaNaoAutorizada("Token JWT invalido ou expirado.")));
+    vi.stubGlobal("fetch", vi.fn(async () => respostaNaoAutorizada("Sessao invalida ou expirada.")));
 
     await apiRequest("/ocorrencias").catch(() => null);
 

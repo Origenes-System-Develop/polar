@@ -76,13 +76,16 @@ Para apagar todos os usuários e recriar apenas as quatro contas fixas:
 DATABASE_URL='...' DATABASE_SSL=true SEED_SENHA_PADRAO='...' pnpm reset:usuarios
 ```
 
-**Isso apaga junto ocorrências, histórico, notas, faltas, notificações e auditoria** — tudo que referencia `users` por chave estrangeira. É uma ferramenta de reset de base de teste, não de manutenção de produção.
+**Isso apaga junto ocorrências, histórico, notas, faltas, notificações e auditoria** — tudo que referencia `users` por chave estrangeira. Histórico e auditoria são protegidos por gatilho (só aceitam inclusões); o script pede a exceção dentro da própria transação. É uma ferramenta de reset de base de teste, não de manutenção de produção.
 
 Depois do reset, `pnpm seed` não roda: o guard do seed é a existência de `adm@escola.polar`, que o reset acabou de recriar. É o comportamento certo — o reset serve para quando você quer só as contas limpas. Para voltar a ter também os dados de demonstração, limpe tudo e rode o seed:
 
 ```sql
-TRUNCATE audit_logs, faltas, notas, ocorrencia_historico,
-         ocorrencias, alunos, turmas, users RESTART IDENTITY CASCADE;
+begin;
+set local polar.excecao = 'reset';
+truncate audit_logs, faltas, notas, ocorrencia_historico,
+         ocorrencias, alunos, turmas, users restart identity cascade;
+commit;
 ```
 
 ## 6. Conferir
@@ -111,6 +114,13 @@ Para conferir se está rodando:
 select d.status, d.start_time, k.em as ultima_batida
 from cron.job_run_details d join cron.job j on j.jobid = d.jobid, public.keepalive k
 where j.jobname = 'polar-keepalive' order by d.start_time desc limit 5;
+```
+
+No mesmo SQL Editor, agende a limpeza das janelas vencidas do limite de login (a tabela vem do `schema.sql`):
+
+```sql
+select cron.schedule('polar-limpar-tentativas', '23 3 * * *',
+  $$delete from public.tentativas_login where expira_em < now()$$);
 ```
 
 O workflow `keepalive.yml` continua como alarme: se o projeto pausar mesmo assim, ele falha e o GitHub avisa por e-mail. Aí é retomar em **Project → Resume project**, e a única garantia é o plano Pro.

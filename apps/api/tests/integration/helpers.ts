@@ -57,6 +57,7 @@ function usuario(nome: string, email: string, papel: PapelUsuario, senhaHash: st
     ativo: true,
     precisaTrocarSenha: false,
     tentativasLoginInvalidas: 0,
+    versaoToken: 0,
     bloqueadoAte: null,
     ultimoLoginEm: null,
     criadoEm: now,
@@ -124,9 +125,16 @@ export async function buildTestContext(options: { enviarEmail?: EnviarEmail; app
   };
 }
 
+// Cookie de sessao ("nome=valor") gravado por uma resposta de login ou de troca de senha.
+export function cookieDe(response: request.Response): string {
+  const cabecalhos = ([] as string[]).concat(response.headers["set-cookie"] ?? []);
+  const cookie = cabecalhos.find((c) => c.startsWith("polar_sessao="))?.split(";")[0];
+  if (!cookie || cookie === "polar_sessao=") throw new Error("Resposta sem cookie de sessao.");
+  return cookie;
+}
+
 export async function login(app: Express, email: string, senha: string): Promise<string> {
-  const response = await request(app).post("/api/auth/login").send({ email, senha }).expect(200);
-  return response.body.token as string;
+  return cookieDe(await request(app).post("/api/auth/login").send({ email, senha }).expect(200));
 }
 
 export async function tokens(app: Express) {

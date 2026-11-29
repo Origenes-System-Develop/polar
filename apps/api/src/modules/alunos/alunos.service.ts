@@ -5,10 +5,10 @@ import type { AlunoTurmaHistoricoRepository } from "../../shared/database/reposi
 import type { TurmaRepository } from "../../shared/database/repositories/turma.repository.js";
 import type { OcorrenciaRepository } from "../../shared/database/repositories/ocorrencia.repository.js";
 import type { AuditRepository } from "../../shared/database/repositories/audit.repository.js";
+import type { AnonimizacaoRepository } from "../../shared/database/repositories/anonimizacao.repository.js";
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
 
 export const ALUNO_ANONIMIZADO = "Aluno anonimizado";
-const TEXTO_REMOVIDO = "[Texto removido: dados pessoais apagados conforme a LGPD.]";
 
 export interface AlunoInput {
   nome?: string | undefined;
@@ -32,7 +32,8 @@ export class AlunosService {
     private readonly alunosTurmasHistorico: AlunoTurmaHistoricoRepository,
     private readonly turmas: TurmaRepository,
     private readonly ocorrencias: OcorrenciaRepository,
-    private readonly audit: AuditRepository
+    private readonly audit: AuditRepository,
+    private readonly anonimizacao: AnonimizacaoRepository
   ) {}
 
   async list(): Promise<AlunoComResumoOcorrencias[]> {
@@ -194,8 +195,10 @@ export class AlunosService {
     return updated;
   }
 
-  // LGPD: apaga os dados pessoais do aluno e o texto das ocorrencias dele. Ficam so os numeros
-  // (categoria, prioridade, datas, status) para os relatorios da escola continuarem certos.
+  // LGPD: apaga os dados pessoais do aluno, o texto das ocorrencias dele (inclusive as observacoes
+  // do historico), as justificativas de falta e as mencoes ao nome e a matricula em outros textos.
+  // Ficam so os numeros (categoria, prioridade, datas, status) para os relatorios continuarem certos.
+  // Os avisos por e-mail guardam so o papel do destinatario, sem dado pessoal.
   // Irreversivel; por isso so vale para aluno ja desativado.
   async anonimizar(id: string, actorId: string): Promise<Aluno> {
     const aluno = await this.alunos.findById(id);
@@ -210,8 +213,8 @@ export class AlunosService {
     }
 
     const now = agoraIso();
-    const updated = await this.alunos.update(id, (current) => ({
-      ...current,
+    const anonimo: Aluno = {
+      ...aluno,
       nome: ALUNO_ANONIMIZADO,
       // Matricula e unica no banco: o prefixo com o id mantem a unicidade sem guardar a original.
       matricula: `ANON-${id.slice(0, 8)}`,
@@ -219,28 +222,19 @@ export class AlunosService {
       responsavelContato: "",
       responsavelEmail: "",
       atualizadoEm: now
-    }));
-    const ocorrencias = (await this.ocorrencias.list()).filter((ocorrencia) => ocorrencia.alunoId === id);
-    for (const ocorrencia of ocorrencias) {
-      await this.ocorrencias.updateWithHistorico(ocorrencia.id, (current) => ({
-        ...current,
-        descricao: TEXTO_REMOVIDO,
-        local: "",
-        testemunhas: ""
-      }));
-    }
-
-    await this.audit.create({
+    };
+    await this.anonimizacao.anonimizar({ aluno: anonimo, termos: [aluno.nome, aluno.matricula] }, (linhas) => ({
       id: novoId(),
       usuarioId: actorId,
       acao: "ALUNO_ANONIMIZADO",
       entidade: "alunos",
       entidadeId: id,
-      metadata: { ocorrencias: ocorrencias.length },
+      // Quantas linhas mudaram em cada tabela.
+      metadata: { ...linhas },
       criadoEm: now
-    });
+    }));
 
-    return updated ?? aluno;
+    return anonimo;
   }
 
   // Prazo de guarda: anonimiza quem esta desativado ha mais de `anos` (conta da ultima alteracao).

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATEGORIAS_OCORRENCIA, PrioridadeOcorrencia, StatusOcorrencia } from "../../shared/domain.js";
+import { PrioridadeOcorrencia, StatusOcorrencia } from "../../shared/domain.js";
 
 function normalizePrioridade(value: unknown): unknown {
   if (value === undefined || value === null) {
@@ -29,7 +29,8 @@ function removerHtml(value: string): string {
   return value.replace(/<[^>]*>/g, "").trim();
 }
 
-const categoria = z.enum(CATEGORIAS_OCORRENCIA, { message: "Escolha uma categoria da lista." });
+// Aqui so a forma: quem confere se esta na lista do banco e o servico.
+const categoria = z.string().trim().min(1, "Escolha uma categoria da lista.").max(120);
 
 function textoLimpo(max: number) {
   return z

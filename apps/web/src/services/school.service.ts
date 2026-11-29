@@ -160,6 +160,12 @@ export async function getAlunoDetalhado(id: string): Promise<AlunoDetalhado> {
   return alunoDetalhado(aluno, turmas);
 }
 
+// Nomes das categorias ativas, na ordem do formulario.
+export async function listCategorias(): Promise<string[]> {
+  const response = await apiRequest<ApiData<Array<{ nome: string }>>>("/categorias");
+  return response.data.map((categoria) => categoria.nome);
+}
+
 export async function listOcorrencias(): Promise<Ocorrencia[]> {
   const response = await apiRequest<ApiData<Ocorrencia[]>>("/ocorrencias");
   return response.data;

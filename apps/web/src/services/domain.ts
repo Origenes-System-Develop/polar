@@ -4,31 +4,6 @@ export type StatusOcorrencia = "REGISTRADA" | "EM_ANALISE" | "RESOLVIDA" | "ENCE
 
 export type PrioridadeOcorrencia = "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
 
-// Copia da lista da API (apps/api/src/shared/domain.ts); manter as duas iguais.
-export const CATEGORIAS_OCORRENCIA = [
-  "Desrespeito",
-  "Agressão verbal",
-  "Agressão física",
-  "Bullying ou intimidação",
-  "Discriminação (racismo, homofobia etc.)",
-  "Briga",
-  "Atraso",
-  "Saída sem autorização",
-  "Ausência da sala de aula",
-  "Não fez atividade",
-  "Falta de material",
-  "Uso indevido de celular",
-  "Uniforme inadequado",
-  "Indisciplina em sala",
-  "Cola ou fraude em avaliação",
-  "Dano ao patrimônio",
-  "Furto",
-  "Porte de objeto proibido",
-  "Uso de cigarro, vape, álcool ou drogas",
-  "Má conduta",
-  "Outros"
-] as const;
-
 export const STATUS_LABEL: Record<StatusOcorrencia, string> = {
   REGISTRADA: "Registrada",
   EM_ANALISE: "Em análise",

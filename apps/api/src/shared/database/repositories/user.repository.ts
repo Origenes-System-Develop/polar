@@ -1,11 +1,10 @@
-import { acharUnico, chaveDeNome } from "../../utils/texto.js";
 import type { DatabaseClient } from "../database.js";
 import type { Usuario } from "../../domain.js";
 
 export interface UserRepository {
   list(): Promise<Usuario[]>;
   findById(id: string): Promise<Usuario | null>;
-  findByEmailOrNome(identifier: string): Promise<Usuario | null>;
+  findByEmail(email: string): Promise<Usuario | null>;
   create(usuario: Usuario): Promise<Usuario>;
   update(id: string, updater: (usuario: Usuario) => Usuario): Promise<Usuario | null>;
 }
@@ -23,12 +22,10 @@ export class JsonUserRepository implements UserRepository {
     return state.usuarios.find((usuario) => usuario.id === id) ?? null;
   }
 
-  async findByEmailOrNome(identifier: string): Promise<Usuario | null> {
-    const normalized = identifier.trim().toLowerCase();
+  async findByEmail(email: string): Promise<Usuario | null> {
+    const normalizado = email.trim().toLowerCase();
     const state = await this.db.read();
-    const exato = state.usuarios.find((usuario) => usuario.email.toLowerCase() === normalized || usuario.nome.toLowerCase() === normalized);
-    // Sem acento ou com acento decomposto ("joao" acha "João"): so vale se for um nome so.
-    return exato ?? acharUnico(state.usuarios, chaveDeNome(identifier), (usuario) => usuario.nome);
+    return state.usuarios.find((usuario) => usuario.email.toLowerCase() === normalizado) ?? null;
   }
 
   async create(usuario: Usuario): Promise<Usuario> {

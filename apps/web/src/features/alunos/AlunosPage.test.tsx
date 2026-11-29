@@ -28,7 +28,7 @@ describe("AlunosPage", () => {
 
     await waitFor(() => {
       expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-        "http://localhost:3000/api/alunos/a1",
+        "/api/alunos/a1",
         expect.objectContaining({ method: "PATCH" })
       );
     });
@@ -47,7 +47,7 @@ describe("AlunosPage", () => {
 
     await waitFor(() => {
       const chamada = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PATCH");
-      expect(chamada?.[0]).toBe("http://localhost:3000/api/alunos/a1");
+      expect(chamada?.[0]).toBe("/api/alunos/a1");
       expect(JSON.parse(String(chamada?.[1]?.body))).toMatchObject({ nome: "Estudante 01", responsavelEmail: "familia@exemplo.com" });
     });
   });

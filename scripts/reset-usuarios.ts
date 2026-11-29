@@ -29,6 +29,7 @@ dotenv.config({ path: path.resolve(repoRoot, "apps/api/.env"), quiet: true });
 // Ordem importa: filhas antes das pais.
 const TABELAS_DEPENDENTES = [
   "ocorrencia_historico",
+  "notificacoes_ocorrencia",
   "notas",
   "faltas",
   "audit_logs",
@@ -47,6 +48,7 @@ function contaFixa(nome: string, email: string, papel: PapelUsuario, senhaHash: 
     // Contas de controle e teste: entram direto, sem tela de troca de senha.
     precisaTrocarSenha: false,
     tentativasLoginInvalidas: 0,
+    versaoToken: 0,
     bloqueadoAte: null,
     ultimoLoginEm: null,
     criadoEm: agora,
@@ -97,6 +99,8 @@ async function main(): Promise<void> {
       }
 
       await client.query("BEGIN");
+      // Libera, so nesta transacao, os gatilhos que protegem o historico e a auditoria.
+      await client.query("SELECT set_config('polar.excecao', 'reset', true)");
       for (const tabela of TABELAS_DEPENDENTES) {
         await client.query(`DELETE FROM ${tabela}`);
       }

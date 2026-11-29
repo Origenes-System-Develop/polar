@@ -17,6 +17,7 @@ erDiagram
     alunos ||--o{ faltas : "possui"
     ocorrencias ||--o{ ocorrencia_historico : "gera (append-only)"
     ocorrencias ||--o{ notificacoes_ocorrencia : "encaminha"
+    categorias_ocorrencia |o--o{ ocorrencias : "classifica (categoria_id)"
 
     users {
         char36 id PK
@@ -29,6 +30,7 @@ erDiagram
         int tentativas_login_invalidas
         datetime bloqueado_ate
         datetime ultimo_login_em
+        int versao_token "revoga sessoes"
     }
     turmas {
         char36 id PK
@@ -51,6 +53,7 @@ erDiagram
         char36 id PK
         char36 aluno_id FK
         varchar categoria
+        varchar categoria_id FK
         enum prioridade "BAIXA|MEDIA|ALTA|URGENTE"
         text descricao
         enum status "REGISTRADA|EM_ANALISE|RESOLVIDA|ENCERRADA"
@@ -98,7 +101,7 @@ erDiagram
     }
 ```
 
-(Tabela auxiliar `categorias_ocorrencia` — id, nome único, ativa — é o catálogo de referência das categorias oficiais. Hoje o formulário aceita texto livre e a ocorrência guarda o nome da categoria como texto, o que preserva o valor histórico mesmo se a categoria for renomeada depois.)
+(`categorias_ocorrencia` — id, nome único, ativa, ordem — é a lista que o formulário mostra e a API aceita (`GET /api/categorias`). A ocorrência guarda o nome como texto, o que preserva o valor histórico se a categoria for renomeada, e `categoria_id`, preenchida por gatilho; registro antigo com texto fora da lista fica sem a chave.)
 
 ## Dicionário de dados (resumo por tabela)
 
@@ -109,18 +112,19 @@ erDiagram
 | `alunos` | Entidade de dados (não autentica) | PK `id`; UNIQUE `matricula`; FK `turma_id`; inativação lógica |
 | `categorias_ocorrencia` | Tipos oficiais de ocorrência | PK `id`; UNIQUE `nome`; desativa sem excluir |
 | `ocorrencias` | Núcleo do domínio | FKs `aluno_id`, `criado_por_id`; ENUMs de status/prioridade; sem DELETE |
-| `ocorrencia_historico` | Trilha imutável | FKs; **append-only: só INSERT em todas as camadas** |
+| `ocorrencia_historico` | Trilha imutável | FKs; **append-only: só INSERT em todas as camadas**, com gatilho no banco |
 | `notificacoes_ocorrencia` | Encaminhamentos automáticos | FK da ocorrência; destinatário validado e resultado do envio registrado |
 | `notas` | Módulo acadêmico (bônus) | FK aluno/professor; CHECK `valor` 0–10 |
 | `faltas` | Módulo acadêmico (bônus) | UNIQUE `(aluno_id, data)` impede falta duplicada no dia |
-| `audit_logs` | Auditoria de ações sensíveis | `metadata` JSONB; índice por entidade |
+| `audit_logs` | Auditoria de ações sensíveis | `metadata` JSONB; índice por entidade; só inclusões (gatilho) |
+| `tentativas_login` | Limite de tentativas de login | PK `chave` (resumo SHA-256); janela em `expira_em` |
 
 ## Índices
 
 - `ocorrencias`: `status`, `aluno_id`, `criado_por_id`, `criado_em` — cobrem a lista filtrada, o histórico por aluno (reincidência), a visão "minhas ocorrências" do professor e a ordenação temporal.
 - `ocorrencia_historico`: `ocorrencia_id` — timeline do detalhe.
 - `audit_logs`: `(entidade, entidade_id)` e `criado_em`.
-- Funcionais sobre `LOWER()` em `users(email)`, `users(nome)`, `alunos(matricula)` e `turmas(nome)`: no PostgreSQL a comparação é sensível a caixa, então as buscas usam `LOWER()` e sem estes índices virariam seq scan.
+- Funcionais sobre `LOWER()` em `users(email)`, `alunos(matricula)` e `turmas(nome)`: no PostgreSQL a comparação é sensível a caixa, então as buscas usam `LOWER()` e sem estes índices virariam seq scan.
 
 ## Regras de integridade que o banco garante
 

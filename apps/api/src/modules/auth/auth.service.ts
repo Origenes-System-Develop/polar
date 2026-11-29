@@ -8,7 +8,7 @@ import type { UserRepository } from "../../shared/database/repositories/user.rep
 import type { AuditRepository } from "../../shared/database/repositories/audit.repository.js";
 import type { ConfiguracaoRepository } from "../../shared/database/repositories/configuracao.repository.js";
 import { nomeDaEscola } from "../../shared/escola.js";
-import type { LoginResult } from "./auth.types.js";
+import type { AuthenticatedUser, LoginResult } from "./auth.types.js";
 
 const MAX_TENTATIVAS_INVALIDAS = 5;
 const LOCK_MINUTES = 15;
@@ -20,6 +20,46 @@ export class AuthService {
     private readonly config: AppConfig,
     private readonly configuracoes?: ConfiguracaoRepository
   ) {}
+
+  get cookieSeguro(): boolean {
+    return this.config.nodeEnv === "production";
+  }
+
+  // Confere a assinatura e o prazo e depois o banco: o papel e a situacao valem os de agora, e a
+  // versao do token recusa as sessoes abertas antes da ultima revogacao.
+  async validarSessao(token: string): Promise<AuthenticatedUser> {
+    let payload: unknown;
+    try {
+      payload = jwt.verify(token, this.config.jwtSecret, { issuer: "pola-api" });
+    } catch {
+      throw unauthorized("Sessao invalida ou expirada.");
+    }
+    const { id, versao } = (payload ?? {}) as { id?: unknown; versao?: unknown };
+    if (typeof id !== "string" || typeof versao !== "number") {
+      throw unauthorized("Sessao invalida ou expirada.");
+    }
+
+    const usuario = await this.users.findById(id);
+    if (!usuario || !usuario.ativo || (usuario.versaoToken ?? 0) !== versao) {
+      throw unauthorized("Sessao encerrada. Entre de novo.");
+    }
+    return {
+      id: usuario.id,
+      nome: usuario.nome,
+      email: usuario.email,
+      papel: usuario.papel,
+      precisaTrocarSenha: usuario.precisaTrocarSenha
+    };
+  }
+
+  // Sair vale no servidor: sobe a versao e encerra todas as sessoes abertas da conta.
+  async sair(usuarioId: string): Promise<void> {
+    await this.users.update(usuarioId, (current) => ({
+      ...current,
+      versaoToken: (current.versaoToken ?? 0) + 1,
+      atualizadoEm: agoraIso()
+    }));
+  }
 
   // Guarda por e-mail especifico (nao por "banco vazio"): permite que o admin
   // real coexista com os dados de demonstracao do seed, em qualquer ordem de boot.
@@ -33,7 +73,7 @@ export class AuthService {
       return;
     }
 
-    const existente = await this.users.findByEmailOrNome(this.config.bootstrapAdminEmail);
+    const existente = await this.users.findByEmail(this.config.bootstrapAdminEmail);
     if (existente) {
       console.log("bootstrap ignorado: o administrador ja existe");
       return;
@@ -54,6 +94,7 @@ export class AuthService {
       precisaTrocarSenha: true,
       tentativasLoginInvalidas: 0,
       bloqueadoAte: null,
+      versaoToken: 0,
       ultimoLoginEm: null,
       criadoEm: now,
       atualizadoEm: now
@@ -66,16 +107,16 @@ export class AuthService {
       acao: "BOOTSTRAP_ADMIN_CRIADO",
       entidade: "usuarios",
       entidadeId: usuario.id,
-      metadata: { email: usuario.email },
+      metadata: {},
       criadoEm: now
     });
     console.log("bootstrap: administrador criado com sucesso");
   }
 
-  async login(identifier: string, password: string): Promise<LoginResult> {
-    const usuario = await this.users.findByEmailOrNome(identifier);
+  async login(email: string, password: string): Promise<LoginResult> {
+    const usuario = await this.users.findByEmail(email);
     if (!usuario || !usuario.ativo) {
-      throw unauthorized("Usuario ou senha invalidos.");
+      throw unauthorized("E-mail ou senha invalidos.");
     }
 
     if (usuario.bloqueadoAte && new Date(usuario.bloqueadoAte).getTime() > Date.now()) {
@@ -85,7 +126,7 @@ export class AuthService {
     const passwordOk = await bcrypt.compare(password, usuario.senhaHash);
     if (!passwordOk) {
       await this.registerFailedLogin(usuario);
-      throw unauthorized("Usuario ou senha invalidos.");
+      throw unauthorized("E-mail ou senha invalidos.");
     }
 
     const now = agoraIso();
@@ -98,7 +139,7 @@ export class AuthService {
     }));
 
     if (!updated) {
-      throw unauthorized("Usuario ou senha invalidos.");
+      throw unauthorized("E-mail ou senha invalidos.");
     }
 
     await this.audit.create({
@@ -138,25 +179,18 @@ export class AuthService {
       expiresIn: this.config.jwtExpiresIn as Exclude<SignOptions["expiresIn"], undefined>,
       issuer: "pola-api"
     };
-    const token = jwt.sign(
-      {
-        id: publicUser.id,
-        nome: publicUser.nome,
-        email: publicUser.email,
-        papel: publicUser.papel,
-        precisaTrocarSenha: publicUser.precisaTrocarSenha
-      },
-      this.config.jwtSecret,
-      signOptions
-    );
+    // So o necessario: o restante e lido do banco em validarSessao.
+    const token = jwt.sign({ id: usuario.id, versao: usuario.versaoToken ?? 0 }, this.config.jwtSecret, signOptions);
+    const { exp } = jwt.decode(token) as { exp: number };
 
     return {
       token,
+      expiraEm: new Date(exp * 1000),
       user: { ...publicUser, escola: await nomeDaEscola(this.configuracoes, this.config.schoolName) }
     };
   }
 
-  // Devolve a sessao nova: o token antigo ainda carrega precisaTrocarSenha e seguiria bloqueado.
+  // Devolve a sessao nova: a troca encerra as sessoes anteriores, inclusive a que a pediu.
   async alterarSenha(usuarioId: string, senhaAtual: string, novaSenha: string): Promise<LoginResult> {
     const usuario = await this.users.findById(usuarioId);
     if (!usuario) {
@@ -174,6 +208,7 @@ export class AuthService {
       ...current,
       senhaHash: novoHash,
       precisaTrocarSenha: false,
+      versaoToken: (current.versaoToken ?? 0) + 1,
       atualizadoEm: now
     }));
     if (!atualizado) {

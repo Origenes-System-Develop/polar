@@ -12,7 +12,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { setAuthenticatedUser } = useAuth();
-  const [identifier, setIdentifier] = useState("");
+  const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -22,7 +22,7 @@ export function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      const result = await loginRequest(identifier, senha);
+      const result = await loginRequest(email, senha);
       setAuthenticatedUser(result.user);
       const nextPath =
         typeof location.state === "object" && location.state && "from" in location.state
@@ -85,9 +85,10 @@ export function LoginPage() {
 
           <form className="login-form" onSubmit={handleSubmit}>
             <Input
-              label="Usuário ou e-mail"
-              value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
+              label="E-mail"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               autoComplete="username"
             />
             <Input

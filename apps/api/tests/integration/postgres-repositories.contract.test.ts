@@ -19,7 +19,8 @@ import {
   type Ocorrencia,
   type OcorrenciaHistorico,
   type Turma,
-  type Usuario
+  type Usuario,
+  CATEGORIAS_OCORRENCIA
 } from "../../src/shared/domain.js";
 import { agoraIso, novoId } from "../../src/shared/utils/ids.js";
 import type { Repositories } from "../../src/shared/services.js";
@@ -29,6 +30,7 @@ const url = process.env.TEST_DATABASE_URL;
 describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
   let repos: Repositories;
   let close: () => Promise<void> = async () => {};
+  let consultar: (sql: string, valores?: unknown[]) => Promise<unknown> = async () => null;
 
   beforeAll(async () => {
     const { createPostgresPool, createPostgresRepositories } = await import(
@@ -36,6 +38,7 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     );
     const pool = createPostgresPool({ url: url as string, ssl: process.env.TEST_DATABASE_SSL === "true" });
     repos = createPostgresRepositories(pool);
+    consultar = (sql, valores) => pool.query(sql, valores);
     close = async () => {
       await pool.end();
     };
@@ -43,7 +46,7 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     // TRUNCATE unico com CASCADE: o Postgres resolve a ordem das FKs sozinho,
     // sem precisar desligar a checagem de chave estrangeira como no MySQL.
     await pool.query(
-      "TRUNCATE TABLE audit_logs, notificacoes_ocorrencia, faltas, notas, ocorrencia_historico, ocorrencias, alunos_turmas_historico, alunos, turmas, users RESTART IDENTITY CASCADE"
+      "SET LOCAL polar.excecao = 'reset'; TRUNCATE TABLE audit_logs, notificacoes_ocorrencia, faltas, notas, ocorrencia_historico, ocorrencias, alunos_turmas_historico, alunos, turmas, users RESTART IDENTITY CASCADE"
     );
   });
 
@@ -62,6 +65,7 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
       ativo: true,
       precisaTrocarSenha: false,
       tentativasLoginInvalidas: 0,
+      versaoToken: 0,
       bloqueadoAte: null,
       ultimoLoginEm: null,
       criadoEm: now,
@@ -81,7 +85,7 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     expect(lido?.bloqueadoAte).toBeNull();
     expect(new Date(lido?.criadoEm ?? "").getTime()).toBe(new Date(usuario.criadoEm).getTime());
 
-    const porEmail = await repos.users.findByEmailOrNome(usuario.email.toUpperCase());
+    const porEmail = await repos.users.findByEmail(usuario.email.toUpperCase());
     expect(porEmail?.id).toBe(usuario.id);
   });
 
@@ -428,5 +432,152 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     await repos.faltas.create({ ...base, id: novoId() });
     await expect(repos.faltas.create({ ...base, id: novoId() })).rejects.toMatchObject({ statusCode: 409, code: "CONFLICT" });
     expect(await repos.faltas.listByAluno(aluno.id)).toHaveLength(1);
+  });
+
+  async function ocorrenciaComHistorico(nomeDoAluno: string, descricao: string) {
+    const now = agoraIso();
+    const usuario = novoUsuario();
+    await repos.users.create(usuario);
+    const turma: Turma = {
+      id: novoId(),
+      nome: `Turma ${novoId().slice(0, 12)}`,
+      anoLetivo: 2026,
+      turno: "Manhã",
+      tipoEnsino: TipoEnsino.REGULAR,
+      ativa: true,
+      criadoEm: now,
+      atualizadoEm: now
+    };
+    await repos.turmas.create(turma);
+    const aluno: Aluno = {
+      id: novoId(),
+      nome: nomeDoAluno,
+      matricula: `M-${novoId().slice(0, 12)}`,
+      turmaId: turma.id,
+      responsavelNome: "Responsável",
+      responsavelContato: "",
+      responsavelEmail: "responsavel@escola.demo",
+      ativo: false,
+      criadoEm: now,
+      atualizadoEm: now
+    };
+    await repos.alunos.create(aluno);
+    const ocorrencia: Ocorrencia = {
+      id: novoId(),
+      alunoId: aluno.id,
+      categoria: "Atraso",
+      bimestre: 1,
+      prioridade: PrioridadeOcorrencia.BAIXA,
+      descricao,
+      local: "Sala",
+      testemunhas: "",
+      status: StatusOcorrencia.REGISTRADA,
+      criadoPorId: usuario.id,
+      criadoEm: now,
+      atualizadoEm: now
+    };
+    const historico: OcorrenciaHistorico = {
+      id: novoId(),
+      ocorrenciaId: ocorrencia.id,
+      status: StatusOcorrencia.REGISTRADA,
+      acao: "Ocorrencia registrada",
+      observacao: `Conversa com a família de ${nomeDoAluno}.`,
+      usuarioId: usuario.id,
+      criadoEm: now
+    };
+    await repos.ocorrencias.create(ocorrencia, historico);
+    const log = {
+      id: novoId(),
+      usuarioId: usuario.id,
+      acao: "TESTE",
+      entidade: "alunos",
+      entidadeId: aluno.id,
+      metadata: { nota: `cadastro de ${nomeDoAluno}` },
+      criadoEm: now
+    };
+    await repos.audit.create(log);
+    return { usuario, aluno, ocorrencia, historico, log };
+  }
+
+  it("historico e auditoria recusam UPDATE, DELETE e TRUNCATE", async () => {
+    const { historico, log } = await ocorrenciaComHistorico("Aluno Protegido", "Registro protegido no banco.");
+    const recusadas: Array<[string, unknown[]]> = [
+      ["UPDATE ocorrencia_historico SET observacao = 'outra' WHERE id = $1", [historico.id]],
+      ["DELETE FROM ocorrencia_historico WHERE id = $1", [historico.id]],
+      ["UPDATE audit_logs SET metadata = '{}'::jsonb WHERE id = $1", [log.id]],
+      ["DELETE FROM audit_logs WHERE id = $1", [log.id]],
+      ["TRUNCATE ocorrencia_historico", []],
+      ["TRUNCATE audit_logs", []],
+      // A excecao da anonimizacao nao abre outra coluna, outro texto nem a exclusao.
+      ["BEGIN; SET LOCAL polar.excecao = 'anonimizacao'; DELETE FROM audit_logs; COMMIT", []],
+      ["BEGIN; SET LOCAL polar.excecao = 'anonimizacao'; UPDATE ocorrencia_historico SET observacao = 'texto livre'; COMMIT", []],
+      ["BEGIN; SET LOCAL polar.excecao = 'anonimizacao'; UPDATE ocorrencia_historico SET acao = 'x', observacao = '[Texto removido]'; COMMIT", []],
+      ["BEGIN; SET LOCAL polar.excecao = 'anonimizacao'; UPDATE audit_logs SET acao = 'x'; COMMIT", []]
+    ];
+    for (const [sql, valores] of recusadas) {
+      await expect(consultar(sql, valores), sql).rejects.toThrow(/aceita apenas inclusoes/);
+      // Os comandos em bloco deixam a conexao em transacao abortada.
+      await consultar("ROLLBACK");
+    }
+    expect(await repos.ocorrencias.listHistorico(historico.ocorrenciaId)).toMatchObject([{ observacao: historico.observacao }]);
+  });
+
+  it("anonimiza o aluno em todas as tabelas numa transacao so", async () => {
+    const nome = `Zuleide Contrato ${novoId().slice(0, 6)}`;
+    const dele = await ocorrenciaComHistorico(nome, "Relato sobre o próprio aluno.");
+    const outra = await ocorrenciaComHistorico("Colega Contrato", `Discutiu com ${nome.toUpperCase()} no pátio.`);
+    await repos.faltas.create({
+      id: novoId(),
+      alunoId: dele.aluno.id,
+      data: "2026-03-10",
+      justificativa: "Consulta médica",
+      registradaPorId: dele.usuario.id,
+      criadoEm: agoraIso()
+    });
+
+    const linhas = await repos.anonimizacao.anonimizar(
+      {
+        aluno: { ...dele.aluno, nome: "Aluno anonimizado", matricula: `ANON-${novoId().slice(0, 8)}`, responsavelEmail: "" },
+        termos: [nome, dele.aluno.matricula]
+      },
+      (contagem) => ({ ...dele.log, id: novoId(), acao: "ALUNO_ANONIMIZADO", metadata: { ...contagem } })
+    );
+
+    expect(linhas).toEqual({ ocorrencias: 1, historico: 1, faltas: 1, outrasOcorrencias: 1, auditoria: 1 });
+    expect((await repos.ocorrencias.listHistorico(dele.ocorrencia.id))[0]?.observacao).toMatch(/^\[Texto removido/);
+    expect((await repos.ocorrencias.findById(outra.ocorrencia.id))?.descricao).toBe("Discutiu com [aluno anonimizado] no pátio.");
+    expect((await repos.faltas.listByAluno(dele.aluno.id))[0]?.justificativa).toBeNull();
+    const auditoria = await repos.audit.list();
+    expect(auditoria.find((item) => item.id === dele.log.id)?.metadata).toEqual({ nota: "cadastro de [aluno anonimizado]" });
+    // Fim da transacao: a excecao nao vaza para a conexao devolvida ao pool.
+    await expect(consultar("DELETE FROM audit_logs WHERE id = $1", [dele.log.id])).rejects.toThrow(/aceita apenas inclusoes/);
+  });
+
+  it("soma tentativas de login numa janela e recomeca quando ela vence", async () => {
+    const chave = novoId().replace(/-/g, "").padEnd(64, "0");
+    const inicio = new Date("2026-03-10T12:00:00.000Z");
+    const somas = await Promise.all(Array.from({ length: 5 }, () => repos.tentativasLogin.registrar(chave, inicio, 60_000)));
+    expect(somas.sort()).toEqual([1, 2, 3, 4, 5]);
+    expect(await repos.tentativasLogin.registrar(chave, new Date(inicio.getTime() + 59_000), 60_000)).toBe(6);
+    expect(await repos.tentativasLogin.registrar(chave, new Date(inicio.getTime() + 60_000), 60_000)).toBe(1);
+  });
+
+  it("le as 21 categorias do banco e liga a ocorrencia a categoria pelo texto", async () => {
+    const categorias = await repos.categorias.listAtivas();
+    expect(categorias.map((item) => item.nome)).toEqual([...CATEGORIAS_OCORRENCIA]);
+
+    const { ocorrencia } = await ocorrenciaComHistorico("Aluno Categoria", "Registro para conferir a categoria.");
+    const ligada = async () =>
+      ((await consultar("SELECT categoria_id FROM ocorrencias WHERE id = $1", [ocorrencia.id])) as { rows: unknown[] }).rows;
+    expect(await ligada()).toEqual([{ categoria_id: "categoria-atraso" }]);
+    await repos.ocorrencias.updateWithHistorico(ocorrencia.id, (atual) => ({ ...atual, categoria: "Texto antigo" }));
+    expect(await ligada()).toEqual([{ categoria_id: null }]);
+  });
+
+  it("grava e le a versao do token", async () => {
+    const usuario = novoUsuario();
+    await repos.users.create(usuario);
+    await repos.users.update(usuario.id, (atual) => ({ ...atual, versaoToken: atual.versaoToken + 1 }));
+    expect((await repos.users.findById(usuario.id))?.versaoToken).toBe(1);
   });
 });
