@@ -5,23 +5,25 @@
 | Medida | Implementação | Referência OWASP |
 | --- | --- | --- |
 | Senhas nunca em texto puro | bcrypt (custo 10) em `auth.service.ts`; nenhuma resposta expõe `senha_hash` | A02 Cryptographic Failures |
-| Autenticação stateless | JWT assinado (`JWT_SECRET` ≥ 32 chars, obrigatório — a API não sobe sem ele), expiração configurável, issuer fixo | A07 Identification & Auth Failures |
+| Sessão revogável | JWT assinado (`JWT_SECRET` ≥ 32 chars, obrigatório — a API não sobe sem ele), com expiração configurável e issuer fixo, em cookie `HttpOnly`, `Secure` (em produção) e `SameSite=Strict`. A cada requisição a API confere no banco se a conta está ativa, o papel atual e a versão do token; sair, desativar, trocar ou redefinir a senha e mudar o papel encerram as sessões abertas | A07 Identification & Auth Failures |
+| CSRF | `SameSite=Strict` e recusa (403) de escrita cujo cabeçalho `Origin` não seja o da própria aplicação nem conste em `CORS_ORIGIN` | A01 |
 | Autorização no servidor | Middleware `authorize(permissao)` por rota + regras de negócio no service (a UI apenas oculta) | A01 Broken Access Control |
-| Bloqueio de força bruta | 5 tentativas inválidas → bloqueio de 15 min (423); limite de tentativas no login (429) por IP + e-mail e, mais alto, por IP, com o IP real do cliente atrás do proxy da Vercel (contadores em memória, valem por instância); mensagem genérica que não revela se o e-mail existe | A07 |
+| Bloqueio de força bruta | 5 tentativas inválidas → bloqueio de 15 min (423); limite de tentativas no login (429) por IP + e-mail e, mais alto, por IP, com o IP real do cliente atrás do proxy da Vercel (contadores no banco, valem para todas as instâncias; a chave é um resumo SHA-256, sem guardar IP nem e-mail); mensagem genérica que não revela se o e-mail existe | A07 |
 | Validação de entrada | Zod em todos os endpoints; descrição ≥ 10 chars; caracteres de controle rejeitados; HTML removido (texto puro) | A03 Injection |
 | SQL parametrizado | 100% das queries via placeholders `$1..$n` do pg — zero concatenação de SQL | A03 Injection |
 | Cabeçalhos de proteção | `helmet` (CSP, X-Content-Type-Options, frame-ancestors etc.) | A05 Security Misconfiguration |
 | CORS restrito | Lista de origens explícita via `CORS_ORIGIN` | A05 |
-| Política de senha | 8–72 caracteres, sem espaços nas bordas, sem caracteres de controle; troca obrigatória no primeiro login de conta criada por ADM: até a troca (tela Meu perfil), a API responde 403 `TROCA_SENHA_OBRIGATORIA` em tudo, exceto `/auth/me` e `/auth/alterar-senha` | A07 |
+| Política de senha | 8–72 caracteres, sem espaços nas bordas, sem caracteres de controle; troca obrigatória no primeiro login de conta criada por ADM: até a troca (tela Meu perfil), a API responde 403 `TROCA_SENHA_OBRIGATORIA` em tudo, exceto `/auth/me`, `/auth/alterar-senha` e `/auth/sair` | A07 |
 | Segredos fora do código | Tudo por variável de ambiente; `.env` no `.gitignore`; senha bootstrap fraca derruba o boot em produção | A05 |
 | Logs do servidor | Erros e falhas de e-mail são registrados sem e-mails e sem o `detail` do pg (`shared/utils/logs.ts`); o bootstrap não imprime o e-mail do admin | A09 Logging Failures |
 | Trilha de auditoria | `audit_logs` para login (sucesso/falha), criação/edição de entidades e transições de status | A09 Logging Failures |
-| Histórico imutável | `ocorrencia_historico` é append-only em todas as camadas; tentativa de edição → 405 | A08 Integrity Failures |
+| Histórico e auditoria só com inclusões | Não há rota de edição (tentativa → 405) e gatilhos do banco recusam `UPDATE`, `DELETE` e `TRUNCATE` em `ocorrencia_historico` e `audit_logs`. As exceções (anonimização da LGPD e reset de base de teste) são pedidas dentro de uma transação. Quem administra o banco pode desligar o gatilho | A08 Integrity Failures |
 | Payload limitado | `express.json({ limit: "1mb" })` | — |
 
 ### Pendências conhecidas (transparência)
 
 - Sem refresh token / expiração por inatividade (sessão expira pelo tempo do JWT).
+- Sair encerra todas as sessões da conta, e não só a do navegador usado.
 - Sem recuperação de senha por e-mail (fora de escopo: nenhuma comunicação externa).
 - Recomendado: usuário PostgreSQL da aplicação com privilégios mínimos (sem DDL) — tarefa aberta para o setor de Banco de Dados.
 
@@ -52,7 +54,7 @@ Art. 7º, e art. 14 (dados de crianças e adolescentes tratados no seu melhor in
 
 ### Retenção
 
-Recomendação ao cliente: manter registros pelo período de vida escolar do aluno + prazo do regimento interno, e anonimizar/expurgar após esse prazo. O modelo com inativação lógica e IDs UUID facilita futura anonimização (substituição de nome/matrícula preservando estatísticas).
+Recomendação ao cliente: manter registros pelo período de vida escolar do aluno + prazo do regimento interno, e anonimizar após esse prazo. A anonimização (ADM, aluno desativado) apaga, numa transação só, nome, matrícula e dados do responsável, o texto das ocorrências, as observações do histórico e as justificativas de falta; troca por `[aluno anonimizado]` as menções ao nome e à matrícula em outras ocorrências e na auditoria; e registra quantas linhas mudaram. A busca de menções é textual: não encontra apelido nem abreviação, e não percorre observações do histórico de outras ocorrências. Os avisos por e-mail guardam só o papel do destinatário.
 
 ### O que o sistema deliberadamente NÃO faz (redução de risco)
 

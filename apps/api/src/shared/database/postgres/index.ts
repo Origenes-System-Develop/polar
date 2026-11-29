@@ -11,6 +11,9 @@ import { PostgresFaltaRepository } from "./falta.repository.postgres.js";
 import { PostgresConfiguracaoRepository } from "./configuracao.repository.postgres.js";
 import { PostgresAuditRepository } from "./audit.repository.postgres.js";
 import { PostgresNotificacaoOcorrenciaRepository } from "./notificacao-ocorrencia.repository.postgres.js";
+import { PostgresTentativaLoginRepository } from "./tentativa-login.repository.postgres.js";
+import { PostgresAnonimizacaoRepository } from "./anonimizacao.repository.postgres.js";
+import { PostgresCategoriaRepository } from "./categoria.repository.postgres.js";
 
 export { createPostgresPool, withTransaction } from "./postgres-client.js";
 
@@ -26,6 +29,9 @@ export function createPostgresRepositories(pool: Pool): Repositories {
     notas: new PostgresNotaRepository(pool),
     faltas: new PostgresFaltaRepository(pool),
     audit: new PostgresAuditRepository(pool),
-    configuracoes: new PostgresConfiguracaoRepository(pool)
+    configuracoes: new PostgresConfiguracaoRepository(pool),
+    tentativasLogin: new PostgresTentativaLoginRepository(pool),
+    anonimizacao: new PostgresAnonimizacaoRepository(pool),
+    categorias: new PostgresCategoriaRepository(pool)
   };
 }

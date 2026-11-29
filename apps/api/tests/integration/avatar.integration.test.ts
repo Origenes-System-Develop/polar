@@ -10,14 +10,14 @@ describe("Avatar do perfil", () => {
     const { app } = await buildTestContext();
     const auth = await tokens(app);
 
-    const salvo = await request(app).patch("/api/auth/avatar").set("Authorization", `Bearer ${auth.professor}`).send({ tipo: "avatar", config, svg }).expect(200);
+    const salvo = await request(app).patch("/api/auth/avatar").set("Cookie", auth.professor).send({ tipo: "avatar", config, svg }).expect(200);
     expect(salvo.body.user.avatar).toEqual({ tipo: "avatar", config, svg });
     expect(salvo.body.user.senhaHash).toBeUndefined();
 
     const login = await request(app).post("/api/auth/login").send({ email: "professor@pola.test", senha: SENHAS_TESTE.professor }).expect(200);
     expect(login.body.user.avatar.tipo).toBe("avatar");
 
-    const iniciais = await request(app).patch("/api/auth/avatar").set("Authorization", `Bearer ${auth.professor}`).send({ tipo: "iniciais" }).expect(200);
+    const iniciais = await request(app).patch("/api/auth/avatar").set("Cookie", auth.professor).send({ tipo: "iniciais" }).expect(200);
     expect(iniciais.body.user.avatar).toEqual({ tipo: "iniciais" });
   });
 
@@ -26,7 +26,7 @@ describe("Avatar do perfil", () => {
     const auth = await tokens(app);
 
     await request(app).patch("/api/auth/avatar").send({ tipo: "iniciais" }).expect(401);
-    await request(app).patch("/api/auth/avatar").set("Authorization", `Bearer ${auth.coordenador}`).send({ tipo: "avatar", config, svg }).expect(200);
+    await request(app).patch("/api/auth/avatar").set("Cookie", auth.coordenador).send({ tipo: "avatar", config, svg }).expect(200);
 
     const outro = await request(app).post("/api/auth/login").send({ email: "professor@pola.test", senha: SENHAS_TESTE.professor }).expect(200);
     expect(outro.body.user.avatar).toBeNull();
@@ -43,7 +43,7 @@ describe("Avatar do perfil", () => {
     const { app } = await buildTestContext();
     const auth = await tokens(app);
 
-    await request(app).patch("/api/auth/avatar").set("Authorization", `Bearer ${auth.professor}`).send({ tipo: "avatar", config, svg: desenho }).expect(400);
+    await request(app).patch("/api/auth/avatar").set("Cookie", auth.professor).send({ tipo: "avatar", config, svg: desenho }).expect(400);
   });
 
   it("recusa desenho grande demais e configuracao com valor estranho", async () => {
@@ -51,7 +51,7 @@ describe("Avatar do perfil", () => {
     const auth = await tokens(app);
     const grande = `<svg xmlns="http://www.w3.org/2000/svg">${"<g/>".repeat(11_000)}</svg>`;
 
-    await request(app).patch("/api/auth/avatar").set("Authorization", `Bearer ${auth.professor}`).send({ tipo: "avatar", config, svg: grande }).expect(400);
-    await request(app).patch("/api/auth/avatar").set("Authorization", `Bearer ${auth.professor}`).send({ tipo: "avatar", config: { top: "<b>x</b>" }, svg }).expect(400);
+    await request(app).patch("/api/auth/avatar").set("Cookie", auth.professor).send({ tipo: "avatar", config, svg: grande }).expect(400);
+    await request(app).patch("/api/auth/avatar").set("Cookie", auth.professor).send({ tipo: "avatar", config: { top: "<b>x</b>" }, svg }).expect(400);
   });
 });

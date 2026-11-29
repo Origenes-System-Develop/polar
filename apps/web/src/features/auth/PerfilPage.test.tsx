@@ -34,7 +34,7 @@ describe("PerfilPage", () => {
   it("troca a senha e guarda a sessao nova sem o aviso de senha provisoria", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => resposta({ token: "token-novo", user: { ...usuario, precisaTrocarSenha: false } }))
+      vi.fn(async () => resposta({ user: { ...usuario, precisaTrocarSenha: false } }))
     );
     renderWithProviders(<PerfilPage />, ["/perfil"]);
 
@@ -43,8 +43,8 @@ describe("PerfilPage", () => {
     await userEvent.type(screen.getByLabelText("Repita a nova senha"), "senha-nova-123");
     await userEvent.click(screen.getByRole("button", { name: "Trocar senha" }));
 
-    await waitFor(() => expect(localStorage.getItem("polar_token")).toBe("token-novo"));
-    expect(JSON.parse(localStorage.getItem("polar_user") ?? "{}").precisaTrocarSenha).toBe(false);
+    await waitFor(() => expect(JSON.parse(localStorage.getItem("polar_user") ?? "{}").precisaTrocarSenha).toBe(false));
+    expect(localStorage.getItem("polar_token")).toBeNull();
   });
 
   it("mostra a mensagem da API quando a senha atual esta errada", async () => {

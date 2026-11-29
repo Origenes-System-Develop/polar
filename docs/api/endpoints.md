@@ -6,9 +6,11 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 
 | Metodo | Rota | Descricao | Permissao | Body esperado | Resposta |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/auth/login` | Autentica usuario | Publico (rate-limit + bloqueio por tentativas) | `email`, `senha` | `token`, `user` |
+| POST | `/api/auth/login` | Autentica por e-mail e grava o cookie de sessao `polar_sessao` | Publico (rate-limit + bloqueio por tentativas) | `email`, `senha` | `user` |
+| POST | `/api/auth/sair` | Encerra todas as sessoes da conta e apaga o cookie | Autenticado | - | `204` |
+| GET | `/api/categorias` | Categorias ativas, na ordem do formulario | Autenticado | - | `data[]` |
 | GET | `/api/auth/me` | Usuario autenticado | Autenticado | - | `user` |
-| POST | `/api/auth/alterar-senha` | Troca senha (politica: 8–72, sem espacos nas bordas) | Autenticado | `senhaAtual`, `novaSenha` | `204` |
+| POST | `/api/auth/alterar-senha` | Troca senha (politica: 8–72, sem espacos nas bordas), encerra as outras sessoes e grava um cookie novo | Autenticado | `senhaAtual`, `novaSenha` | `user` |
 | GET | `/api/usuarios` | Lista usuarios sem hash | `GERENCIAR_USUARIOS` | - | `data[]` |
 | POST | `/api/usuarios` | Cria usuario | `GERENCIAR_USUARIOS` | `nome`, `email`, `papel`, `senha` | `data` |
 | PATCH | `/api/usuarios/:id` | Atualiza usuario (inclui inativar) | `GERENCIAR_USUARIOS` | campos parciais | `data` |
@@ -44,7 +46,7 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | Codigo HTTP | Quando |
 | --- | --- |
 | `400` | Validacao Zod falhou (campo ausente, descricao curta, caracteres de controle) |
-| `401` | Sem token ou token invalido/expirado |
+| `401` | Sem cookie de sessao, sessao invalida, expirada ou encerrada |
 | `403` | Papel sem permissao; leitura fora do escopo do papel (professor em ocorrencia alheia, aluno em qualquer uma); transicao por papel errado |
 | `404` | Recurso inexistente |
 | `405` | Tentativa de editar historico |

@@ -1,0 +1,78 @@
+import type { DatabaseClient } from "../database.js";
+import type { Aluno, AuditLog } from "../../domain.js";
+import { trocarMencoes, trocarMencoesEmValor } from "../../utils/mencoes.js";
+
+// O gatilho do banco so aceita trocar a observacao do historico por um texto que comeca assim.
+export const TEXTO_REMOVIDO = "[Texto removido: dados pessoais apagados conforme a LGPD.]";
+export const MENCAO_REMOVIDA = "[aluno anonimizado]";
+
+export interface PedidoAnonimizacao {
+  // Cadastro ja sem os dados pessoais.
+  aluno: Aluno;
+  // Nome e matricula originais, procurados nos textos de outras ocorrencias e na auditoria.
+  termos: string[];
+}
+
+export interface LinhasAnonimizadas {
+  ocorrencias: number;
+  historico: number;
+  faltas: number;
+  outrasOcorrencias: number;
+  auditoria: number;
+}
+
+export interface AnonimizacaoRepository {
+  /** Apaga os dados pessoais do aluno em todas as tabelas e grava a auditoria: tudo ou nada. */
+  anonimizar(pedido: PedidoAnonimizacao, registrar: (linhas: LinhasAnonimizadas) => AuditLog): Promise<LinhasAnonimizadas>;
+}
+
+export class JsonAnonimizacaoRepository implements AnonimizacaoRepository {
+  constructor(private readonly db: DatabaseClient) {}
+
+  async anonimizar(
+    { aluno, termos }: PedidoAnonimizacao,
+    registrar: (linhas: LinhasAnonimizadas) => AuditLog
+  ): Promise<LinhasAnonimizadas> {
+    return this.db.transaction((state) => {
+      const linhas: LinhasAnonimizadas = { ocorrencias: 0, historico: 0, faltas: 0, outrasOcorrencias: 0, auditoria: 0 };
+      state.alunos = state.alunos.map((atual) => (atual.id === aluno.id ? aluno : atual));
+
+      const dele = new Set<string>();
+      for (const ocorrencia of state.ocorrencias) {
+        if (ocorrencia.alunoId === aluno.id) {
+          dele.add(ocorrencia.id);
+          Object.assign(ocorrencia, { descricao: TEXTO_REMOVIDO, local: "", testemunhas: "" });
+          linhas.ocorrencias += 1;
+          continue;
+        }
+        const descricao = trocarMencoes(ocorrencia.descricao, termos, MENCAO_REMOVIDA);
+        const testemunhas = trocarMencoes(ocorrencia.testemunhas ?? "", termos, MENCAO_REMOVIDA);
+        if (descricao !== ocorrencia.descricao || testemunhas !== (ocorrencia.testemunhas ?? "")) {
+          Object.assign(ocorrencia, { descricao, testemunhas });
+          linhas.outrasOcorrencias += 1;
+        }
+      }
+      for (const item of state.ocorrenciaHistorico) {
+        if (dele.has(item.ocorrenciaId) && item.observacao && item.observacao !== TEXTO_REMOVIDO) {
+          item.observacao = TEXTO_REMOVIDO;
+          linhas.historico += 1;
+        }
+      }
+      for (const falta of state.faltas) {
+        if (falta.alunoId === aluno.id && falta.justificativa) {
+          falta.justificativa = null;
+          linhas.faltas += 1;
+        }
+      }
+      for (const log of state.auditLogs) {
+        const metadata = trocarMencoesEmValor(log.metadata, termos, MENCAO_REMOVIDA) as Record<string, unknown>;
+        if (JSON.stringify(metadata) !== JSON.stringify(log.metadata)) {
+          log.metadata = metadata;
+          linhas.auditoria += 1;
+        }
+      }
+      state.auditLogs.push(registrar(linhas));
+      return linhas;
+    });
+  }
+}

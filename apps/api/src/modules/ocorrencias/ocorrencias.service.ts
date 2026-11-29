@@ -1,4 +1,4 @@
-import { badRequest, conflict, conteudoInadequado, forbidden, notFound } from "../../shared/errors/app-error.js";
+import { AppError, badRequest, conflict, conteudoInadequado, forbidden, notFound } from "../../shared/errors/app-error.js";
 import {
   PapelUsuario,
   PrioridadeOcorrencia,
@@ -17,6 +17,7 @@ import type { OcorrenciaRepository } from "../../shared/database/repositories/oc
 import type { NotificacaoOcorrenciaRepository } from "../../shared/database/repositories/notificacao-ocorrencia.repository.js";
 import type { AuditRepository } from "../../shared/database/repositories/audit.repository.js";
 import type { UserRepository } from "../../shared/database/repositories/user.repository.js";
+import type { CategoriaRepository } from "../../shared/database/repositories/categoria.repository.js";
 import type { EnviarEmail } from "../../shared/email.js";
 import { caminhoCiencia } from "../../shared/ciencia.js";
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
@@ -120,6 +121,7 @@ export class OcorrenciasService {
     private readonly notificacoes: NotificacaoOcorrenciaRepository,
     private readonly audit: AuditRepository,
     private readonly users: UserRepository,
+    private readonly categorias: CategoriaRepository,
     private readonly enviarEmail: EnviarEmail | null = null,
     private readonly appUrl?: string,
     private readonly segredoCiencia?: string
@@ -201,6 +203,8 @@ export class OcorrenciasService {
       throw badRequest("Ocorrencia exige aluno, categoria, prioridade e descricao.");
     }
     const moderacaoConfirmada = garantirDescricaoAdequada(descricao, input.confirmarModeracao);
+
+    await this.garantirCategoria(categoria);
 
     const aluno = await this.alunos.findById(alunoId);
     if (!aluno || !aluno.ativo) {
@@ -333,6 +337,13 @@ export class OcorrenciasService {
     );
   }
 
+  private async garantirCategoria(nome: string): Promise<void> {
+    const ativas = await this.categorias.listAtivas();
+    if (!ativas.some((categoria) => categoria.nome === nome)) {
+      throw new AppError("Escolha uma categoria da lista.", 400, "VALIDATION_ERROR");
+    }
+  }
+
   // Regra de edicao: somente o autor, somente enquanto REGISTRADA, e toda
   // edicao gera registro de historico (rastreabilidade completa).
   async update(id: string, input: OcorrenciaUpdateInput, actor: AuthenticatedUser): Promise<Ocorrencia> {
@@ -348,6 +359,11 @@ export class OcorrenciasService {
     const temAlteracao = Object.values(campos).some((valor) => valor !== undefined);
     if (!temAlteracao) {
       throw badRequest("Informe pelo menos um campo para editar.");
+    }
+
+    // Manter a categoria que a ocorrencia ja tem vale, mesmo que ela tenha saido da lista.
+    if (input.categoria !== undefined && input.categoria !== current.categoria) {
+      await this.garantirCategoria(input.categoria);
     }
 
     const moderacaoConfirmada =

@@ -9,6 +9,7 @@ import type { DatabaseClient } from "./shared/database/database.js";
 import { createServiceContainer } from "./shared/services.js";
 import type { EnviarEmail } from "./shared/email.js";
 import { errorMiddleware } from "./shared/errors/error.middleware.js";
+import { conferirOrigem } from "./shared/middlewares/conferir-origem.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { usersRoutes } from "./modules/users/users.routes.js";
 import { turmasRoutes } from "./modules/turmas/turmas.routes.js";
@@ -21,6 +22,7 @@ import { dashboardRoutes } from "./modules/dashboard/dashboard.routes.js";
 import { relatoriosRoutes } from "./modules/relatorios/relatorios.routes.js";
 import { auditoriaRoutes } from "./modules/auditoria/auditoria.routes.js";
 import { cienciaRoutes } from "./modules/ciencia/ciencia.routes.js";
+import { categoriasRoutes } from "./modules/categorias/categorias.routes.js";
 
 export interface CreateAppOptions {
   config?: AppConfig;
@@ -46,6 +48,7 @@ export async function createApp(options: CreateAppOptions = {}) {
   // 1 = confia so no salto mais proximo (a Vercel); nunca true, que aceitaria X-Forwarded-For forjado.
   if (process.env.VERCEL) app.set("trust proxy", 1);
   app.use(helmet());
+  app.use(conferirOrigem(allowedOrigins === "*" ? [] : allowedOrigins));
   app.use(
     cors({
       origin(origin, callback) {
@@ -93,18 +96,19 @@ export async function createApp(options: CreateAppOptions = {}) {
 
   // Toda a API vive sob /api: roteamento de CDN e por caminho, entao o prefixo e o
   // que permite servir o SPA estaticamente sem disputar caminho com a API.
-  app.use("/api/auth", authRoutes(container.services, config));
-  app.use("/api/usuarios", usersRoutes(container.services, config));
-  app.use("/api/turmas", turmasRoutes(container.services, config));
-  app.use("/api/alunos", alunosRoutes(container.services, config));
-  app.use("/api/ocorrencias", ocorrenciasRoutes(container.services, config));
-  app.use("/api/notas", notasRoutes(container.services, config));
-  app.use("/api/faltas", faltasRoutes(container.services, config));
-  app.use("/api/dashboard", dashboardRoutes(container.services, config));
-  app.use("/api/relatorios", relatoriosRoutes(container.services, config));
-  app.use("/api/auditoria", auditoriaRoutes(container.services, config));
-  app.use("/api/escola", escolaRoutes(container.services, config));
+  app.use("/api/auth", authRoutes(container.services));
+  app.use("/api/usuarios", usersRoutes(container.services));
+  app.use("/api/turmas", turmasRoutes(container.services));
+  app.use("/api/alunos", alunosRoutes(container.services));
+  app.use("/api/ocorrencias", ocorrenciasRoutes(container.services));
+  app.use("/api/notas", notasRoutes(container.services));
+  app.use("/api/faltas", faltasRoutes(container.services));
+  app.use("/api/dashboard", dashboardRoutes(container.services));
+  app.use("/api/relatorios", relatoriosRoutes(container.services));
+  app.use("/api/auditoria", auditoriaRoutes(container.services));
+  app.use("/api/escola", escolaRoutes(container.services));
   app.use("/api/ciencia", cienciaRoutes(container.services));
+  app.use("/api/categorias", categoriasRoutes(container.services));
 
   if (serveSpa) {
     app.use(express.static(webDist));

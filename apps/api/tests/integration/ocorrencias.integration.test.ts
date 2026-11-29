@@ -5,7 +5,7 @@ import { buildTestContext, tokens } from "./helpers.js";
 async function criarOcorrencia(app: Awaited<ReturnType<typeof buildTestContext>>["app"], token: string, alunoId: string) {
   return request(app)
     .post("/api/ocorrencias")
-    .set("Authorization", `Bearer ${token}`)
+    .set("Cookie", token)
     .send({
       alunoId,
       categoria: "Desrespeito",
@@ -26,7 +26,7 @@ describe("Ocorrencias", () => {
 
     await request(app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ alunoId: ids.aluno, categoria: "Atraso", prioridade: "BAIXA", descricao: "" })
       .expect(400);
   });
@@ -38,19 +38,19 @@ describe("Ocorrencias", () => {
 
     await request(app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ ...base, categoria: "Inventada pelo professor" })
       .expect(400);
 
     const criada = await request(app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ ...base, categoria: "Atraso" })
       .expect(201);
 
     await request(app)
       .patch(`/api/ocorrencias/${criada.body.data.id}`)
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ categoria: "atraso" })
       .expect(400);
   });
@@ -61,7 +61,7 @@ describe("Ocorrencias", () => {
 
     await request(app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({
         alunoId: ids.aluno,
         categoria: "Atraso",
@@ -73,7 +73,7 @@ describe("Ocorrencias", () => {
 
     await request(app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({
         alunoId: ids.aluno,
         categoria: "Atraso diferente",
@@ -90,13 +90,13 @@ describe("Ocorrencias", () => {
 
     await request(app)
       .patch(`/api/ocorrencias/${created.body.data.id}/status`)
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ status: "EM_ANALISE" })
       .expect(403);
 
     await request(app)
       .patch(`/api/ocorrencias/${created.body.data.id}/status`)
-      .set("Authorization", `Bearer ${auth.coordenador}`)
+      .set("Cookie", auth.coordenador)
       .send({ status: "RESOLVIDA" })
       .expect(409);
   });
@@ -109,25 +109,25 @@ describe("Ocorrencias", () => {
 
     await request(app)
       .patch(`/api/ocorrencias/${id}/status`)
-      .set("Authorization", `Bearer ${auth.coordenador}`)
+      .set("Cookie", auth.coordenador)
       .send({ status: "EM_ANALISE" })
       .expect(200);
 
     await request(app)
       .patch(`/api/ocorrencias/${id}/status`)
-      .set("Authorization", `Bearer ${auth.coordenador}`)
+      .set("Cookie", auth.coordenador)
       .send({ status: "RESOLVIDA" })
       .expect(200);
 
     await request(app)
       .patch(`/api/ocorrencias/${id}/status`)
-      .set("Authorization", `Bearer ${auth.diretor}`)
+      .set("Cookie", auth.diretor)
       .send({ status: "ENCERRADA" })
       .expect(200);
 
     const historico = await request(app)
       .get(`/api/ocorrencias/${id}/historico`)
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .expect(200);
     expect(historico.body.data.map((item: { status: string }) => item.status)).toEqual([
       "REGISTRADA",
@@ -138,7 +138,7 @@ describe("Ocorrencias", () => {
 
     await request(app)
       .patch(`/api/ocorrencias/${id}`)
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ descricao: "Tentativa de alterar ocorrencia encerrada." })
       .expect(409);
   });
@@ -150,13 +150,13 @@ describe("Ocorrencias", () => {
 
     await request(app)
       .put(`/api/ocorrencias/${created.body.data.id}/historico/qualquer`)
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ status: "ENCERRADA" })
       .expect(405);
 
     await request(app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({
         alunoId: ids.aluno,
         categoria: "Desrespeito",

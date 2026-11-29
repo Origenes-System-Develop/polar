@@ -9,12 +9,12 @@ import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { Table } from "../../components/ui/Table";
 import {
-  CATEGORIAS_OCORRENCIA,
   PRIORIDADES_OCORRENCIA,
   PRIORIDADE_PESO,
   type OcorrenciaDetalhada
 } from "../../services/domain";
 import { useAuth } from "../../app/providers";
+import { listCategorias } from "../../services/school.service";
 import { listOcorrenciasDetalhadas } from "./ocorrencias.service";
 import { DiasEmAberto } from "./DiasEmAberto";
 import { statusPendentes } from "./pendencias";
@@ -38,8 +38,15 @@ export function OcorrenciasListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [lista, setLista] = useState<string[]>([]);
+
   useEffect(() => {
     let active = true;
+    // Sem a lista, o filtro mostra as categorias que aparecem nos registros.
+    listCategorias().then(
+      (nomes) => active && setLista(nomes),
+      () => undefined
+    );
 
     async function load() {
       try {
@@ -62,10 +69,10 @@ export function OcorrenciasListPage() {
     };
   }, []);
 
-  // Inclui categorias antigas (texto livre) que ainda existam nos registros.
+  // A lista da escola mais as categorias que so existem em registros antigos.
   const categorias = useMemo(
-    () => [...new Set<string>([...CATEGORIAS_OCORRENCIA, ...ocorrencias.map((item) => item.categoria)])],
-    [ocorrencias]
+    () => [...new Set<string>([...lista, ...ocorrencias.map((item) => item.categoria)])],
+    [lista, ocorrencias]
   );
 
   const filtered = useMemo(

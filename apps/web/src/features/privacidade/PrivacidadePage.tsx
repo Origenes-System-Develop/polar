@@ -43,8 +43,16 @@ export function PrivacidadePage() {
         <h2>Por quanto tempo</h2>
         <p>
           Enquanto o aluno estiver matriculado, e depois pelo prazo de guarda definido pela escola. Passado o prazo, a
-          administração apaga os dados pessoais: o nome do aluno, os dados do responsável e o texto das ocorrências. Ficam só
-          números sem identificação (categoria, data, situação), para as estatísticas da escola.
+          administração apaga os dados pessoais: o nome e a matrícula do aluno, os dados do responsável, o texto das
+          ocorrências, as observações do histórico e as justificativas de falta. O nome e a matrícula também são procurados
+          no texto de outras ocorrências e removidos; essa busca não encontra apelidos nem abreviações. Ficam só números sem
+          identificação (categoria, data, situação), para as estatísticas da escola.
+        </p>
+
+        <h2>Cookie</h2>
+        <p>
+          O Polar usa um único cookie, necessário para manter quem entrou conectado por até 8 horas. Não há cookie de análise
+          nem de propaganda.
         </p>
 
         <h2>Seus direitos</h2>

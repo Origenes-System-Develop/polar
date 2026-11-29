@@ -96,6 +96,7 @@ function usuario(nome: string, email: string, papel: PapelUsuario, senhaHash: st
     ativo: true,
     precisaTrocarSenha: false,
     tentativasLoginInvalidas: 0,
+    versaoToken: 0,
     bloqueadoAte: null,
     ultimoLoginEm: null,
     criadoEm,
@@ -214,7 +215,7 @@ async function main(): Promise<void> {
     // Guarda pelo e-mail sentinela do seed (nao por "banco vazio"): permite que
     // o seed rode mesmo depois do bootstrap ja ter criado um admin real, e
     // vice-versa. As duas rotinas coexistem em qualquer ordem de execucao.
-    const seedJaAplicado = await repos.users.findByEmailOrNome(CONTAS.adm.email);
+    const seedJaAplicado = await repos.users.findByEmail(CONTAS.adm.email);
     if (seedJaAplicado) {
       console.log(`Seed ja aplicado (${CONTAS.adm.email} existe); seed ignorado.`);
       return;

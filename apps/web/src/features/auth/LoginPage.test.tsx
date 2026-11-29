@@ -8,7 +8,7 @@ describe("LoginPage", () => {
     renderWithProviders(<LoginPage />, ["/login"]);
 
     expect(screen.getByRole("heading", { name: "Entrar no Polar" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Usuário ou e-mail")).toBeInTheDocument();
+    expect(screen.getByLabelText("E-mail")).toBeInTheDocument();
     expect(screen.getByLabelText("Senha")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /entrar$/i })).toBeInTheDocument();
   });

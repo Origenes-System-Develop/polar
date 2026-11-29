@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { DatabaseState } from "../domain.js";
+import { CATEGORIAS_OCORRENCIA, type DatabaseState } from "../domain.js";
 
 export interface DatabaseClient {
   read(): Promise<DatabaseState>;
@@ -29,7 +29,9 @@ export function createInitialState(): DatabaseState {
     notas: [],
     faltas: [],
     auditLogs: [],
-    configuracoes: {}
+    configuracoes: {},
+    tentativasLogin: {},
+    categorias: CATEGORIAS_OCORRENCIA.map((nome) => ({ id: nome, nome, ativa: true }))
   };
 }
 
@@ -54,7 +56,9 @@ function normalizeState(input: Partial<DatabaseState> | null): DatabaseState {
     notas: Array.isArray(input.notas) ? input.notas : base.notas,
     faltas: Array.isArray(input.faltas) ? input.faltas : base.faltas,
     auditLogs: Array.isArray(input.auditLogs) ? input.auditLogs : base.auditLogs,
-    configuracoes: input.configuracoes && typeof input.configuracoes === "object" ? input.configuracoes : base.configuracoes
+    configuracoes: input.configuracoes && typeof input.configuracoes === "object" ? input.configuracoes : base.configuracoes,
+    tentativasLogin: input.tentativasLogin && typeof input.tentativasLogin === "object" ? input.tentativasLogin : base.tentativasLogin,
+    categorias: Array.isArray(input.categorias) ? input.categorias : base.categorias
   };
 }
 

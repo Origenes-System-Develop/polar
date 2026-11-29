@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS users (
   bloqueado_ate TIMESTAMPTZ(3) NULL,
   ultimo_login_em TIMESTAMPTZ(3) NULL,
   avatar JSONB NULL,
+  versao_token INTEGER NOT NULL DEFAULT 0,
   criado_em TIMESTAMPTZ(3) NOT NULL,
   atualizado_em TIMESTAMPTZ(3) NOT NULL,
   CONSTRAINT pk_users PRIMARY KEY (id),
@@ -46,6 +47,9 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- Imagem de perfil (avatar ou iniciais). Bancos ja existentes ganham a coluna vazia.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar JSONB NULL;
+
+-- Revogacao de sessao: o token carrega a versao e deixa de valer quando ela sobe.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS versao_token INTEGER NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS turmas (
   id CHAR(36) NOT NULL,
@@ -95,6 +99,9 @@ CREATE TABLE IF NOT EXISTS categorias_ocorrencia (
   CONSTRAINT pk_categorias_ocorrencia PRIMARY KEY (id),
   CONSTRAINT uq_categorias_nome UNIQUE (nome)
 );
+
+-- Ordem em que as categorias aparecem no formulario.
+ALTER TABLE categorias_ocorrencia ADD COLUMN IF NOT EXISTS ordem SMALLINT NOT NULL DEFAULT 1000;
 
 CREATE TABLE IF NOT EXISTS alunos_turmas_historico (
   id CHAR(36) NOT NULL,
@@ -149,6 +156,14 @@ CREATE TABLE IF NOT EXISTS ocorrencias (
 -- Ciencia do responsavel (link do aviso por e-mail/WhatsApp). Idempotente.
 ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS ciencia_em TIMESTAMPTZ(3) NULL;
 
+-- Categoria como chave estrangeira, preenchida por gatilho a partir do texto (fim do arquivo).
+ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS categoria_id VARCHAR(64) NULL;
+DO $$ BEGIN
+  ALTER TABLE ocorrencias ADD CONSTRAINT fk_ocorrencias_categoria
+    FOREIGN KEY (categoria_id) REFERENCES categorias_ocorrencia (id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+CREATE INDEX IF NOT EXISTS idx_ocorrencias_categoria_id ON ocorrencias (categoria_id);
+
 ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS bimestre INTEGER;
 UPDATE ocorrencias
 SET bimestre = CASE
@@ -170,7 +185,8 @@ CREATE INDEX IF NOT EXISTS idx_ocorrencias_criado_por_id ON ocorrencias (criado_
 CREATE INDEX IF NOT EXISTS idx_ocorrencias_criado_em ON ocorrencias (criado_em);
 
 -- Historico append-only: a aplicacao so possui INSERT e SELECT para esta tabela.
--- Nao existe rota de UPDATE/DELETE em nenhuma camada (regra fundadora do sistema).
+-- Nao existe rota de UPDATE/DELETE em nenhuma camada (regra fundadora do sistema),
+-- e o gatilho no fim deste arquivo aplica a regra no banco.
 CREATE TABLE IF NOT EXISTS ocorrencia_historico (
   id CHAR(36) NOT NULL,
   ocorrencia_id CHAR(36) NOT NULL,
@@ -255,6 +271,18 @@ CREATE TABLE IF NOT EXISTS configuracoes (
   CONSTRAINT pk_configuracoes PRIMARY KEY (chave)
 );
 
+-- Limite de tentativas de login, valido para todas as instancias da API. A chave e o
+-- resumo SHA-256 de IP e e-mail; as janelas vencidas sao apagadas pelo pg_cron
+-- (docs/deploy/supabase.md).
+CREATE TABLE IF NOT EXISTS tentativas_login (
+  chave CHAR(64) NOT NULL,
+  contagem INTEGER NOT NULL,
+  expira_em TIMESTAMPTZ(3) NOT NULL,
+  CONSTRAINT pk_tentativas_login PRIMARY KEY (chave)
+);
+-- Sem policy: fica fechada para a API publica do Supabase. A API entra como dona da tabela.
+ALTER TABLE tentativas_login ENABLE ROW LEVEL SECURITY;
+
 CREATE TABLE IF NOT EXISTS audit_logs (
   id CHAR(36) NOT NULL,
   usuario_id CHAR(36) NULL,
@@ -292,16 +320,106 @@ END $$;
 -- Indices funcionais: no Postgres a comparacao e sensivel a caixa, entao o LOWER()
 -- das queries e obrigatorio -- e sem estes indices as buscas viram seq scan.
 CREATE INDEX IF NOT EXISTS idx_users_lower_email ON users (LOWER(email));
-CREATE INDEX IF NOT EXISTS idx_users_lower_nome ON users (LOWER(nome));
+-- O login e so por e-mail: o indice por nome saiu.
+DROP INDEX IF EXISTS idx_users_lower_nome;
 CREATE INDEX IF NOT EXISTS idx_alunos_lower_matricula ON alunos (LOWER(matricula));
 CREATE INDEX IF NOT EXISTS idx_turmas_lower_nome ON turmas (LOWER(nome));
 
--- Categorias oficiais iniciais (DML idempotente).
-INSERT INTO categorias_ocorrencia (id, nome, ativa) VALUES
-  ('categoria-desrespeito', 'Desrespeito', TRUE),
-  ('categoria-agressao-verbal', 'Agressão verbal', TRUE),
-  ('categoria-atraso', 'Atraso', TRUE),
-  ('categoria-nao-fez-atividade', 'Não fez atividade', TRUE),
-  ('categoria-dano-ao-patrimonio', 'Dano ao patrimônio', TRUE),
-  ('categoria-ma-conduta', 'Má conduta', TRUE)
-ON CONFLICT (id) DO UPDATE SET nome = EXCLUDED.nome;
+-- Categorias iniciais (DML idempotente). Rodar de novo so acerta a ordem: o nome e a
+-- situacao que a escola tiver mudado ficam como estao.
+INSERT INTO categorias_ocorrencia (id, nome, ativa, ordem) VALUES
+  ('categoria-desrespeito', 'Desrespeito', TRUE, 10),
+  ('categoria-agressao-verbal', 'Agressão verbal', TRUE, 20),
+  ('categoria-agressao-fisica', 'Agressão física', TRUE, 30),
+  ('categoria-bullying-ou-intimidacao', 'Bullying ou intimidação', TRUE, 40),
+  ('categoria-discriminacao', 'Discriminação (racismo, homofobia etc.)', TRUE, 50),
+  ('categoria-briga', 'Briga', TRUE, 60),
+  ('categoria-atraso', 'Atraso', TRUE, 70),
+  ('categoria-saida-sem-autorizacao', 'Saída sem autorização', TRUE, 80),
+  ('categoria-ausencia-da-sala-de-aula', 'Ausência da sala de aula', TRUE, 90),
+  ('categoria-nao-fez-atividade', 'Não fez atividade', TRUE, 100),
+  ('categoria-falta-de-material', 'Falta de material', TRUE, 110),
+  ('categoria-uso-indevido-de-celular', 'Uso indevido de celular', TRUE, 120),
+  ('categoria-uniforme-inadequado', 'Uniforme inadequado', TRUE, 130),
+  ('categoria-indisciplina-em-sala', 'Indisciplina em sala', TRUE, 140),
+  ('categoria-cola-ou-fraude-em-avaliacao', 'Cola ou fraude em avaliação', TRUE, 150),
+  ('categoria-dano-ao-patrimonio', 'Dano ao patrimônio', TRUE, 160),
+  ('categoria-furto', 'Furto', TRUE, 170),
+  ('categoria-porte-de-objeto-proibido', 'Porte de objeto proibido', TRUE, 180),
+  ('categoria-uso-de-cigarro-vape-alcool-ou-drogas', 'Uso de cigarro, vape, álcool ou drogas', TRUE, 190),
+  ('categoria-ma-conduta', 'Má conduta', TRUE, 200),
+  ('categoria-outros', 'Outros', TRUE, 210)
+ON CONFLICT (id) DO UPDATE SET ordem = EXCLUDED.ordem;
+
+-- Liga cada ocorrencia a categoria. O texto continua gravado como foi registrado; ocorrencia
+-- antiga com texto fora da lista fica sem categoria_id.
+UPDATE ocorrencias o SET categoria_id = c.id
+  FROM categorias_ocorrencia c
+ WHERE o.categoria_id IS NULL AND lower(o.categoria) = lower(c.nome);
+
+CREATE OR REPLACE FUNCTION preencher_categoria_id() RETURNS trigger AS $$
+BEGIN
+  NEW.categoria_id := (SELECT id FROM categorias_ocorrencia WHERE lower(nome) = lower(NEW.categoria));
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_ocorrencias_categoria ON ocorrencias;
+CREATE TRIGGER trg_ocorrencias_categoria
+  BEFORE INSERT OR UPDATE OF categoria ON ocorrencias
+  FOR EACH ROW EXECUTE FUNCTION preencher_categoria_id();
+
+-- Necessidade (LGPD, art. 6o, III): a auditoria guarda o identificador, nao o e-mail.
+-- Limpa as linhas antigas. A excecao abaixo permite rodar de novo com o gatilho ja criado.
+DO $$ BEGIN
+  PERFORM set_config('polar.excecao', 'anonimizacao', true);
+  UPDATE audit_logs SET metadata = metadata - 'email'
+    WHERE acao IN ('USUARIO_CRIADO', 'BOOTSTRAP_ADMIN_CRIADO') AND metadata ? 'email';
+  PERFORM set_config('polar.excecao', '', true);
+END $$;
+
+-- Historico e auditoria aceitam apenas inclusoes. Duas excecoes, pedidas pela variavel
+-- polar.excecao dentro de uma transacao (set_config(..., true)):
+--   'anonimizacao' (LGPD): UPDATE que troca so a observacao do historico por um texto de
+--                  remocao, ou so os metadados da auditoria;
+--   'reset': scripts/reset-usuarios.ts e a limpeza do banco de testes.
+-- Quem administra o banco consegue pedir a excecao ou desligar o gatilho: a protecao e contra
+-- alteracao acidental e feita pela aplicacao ou pelo editor de tabelas, nao contra o dono.
+CREATE OR REPLACE FUNCTION bloquear_alteracao() RETURNS trigger AS $$
+DECLARE
+  excecao TEXT := coalesce(current_setting('polar.excecao', true), '');
+BEGIN
+  IF excecao = 'reset' THEN
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    IF TG_OP = 'UPDATE' THEN RETURN NEW; END IF;
+    RETURN NULL;
+  END IF;
+  IF excecao = 'anonimizacao' AND TG_OP = 'UPDATE' THEN
+    IF TG_TABLE_NAME = 'ocorrencia_historico' THEN
+      IF to_jsonb(NEW) - 'observacao' = to_jsonb(OLD) - 'observacao'
+         AND starts_with(NEW.observacao, '[Texto removido') THEN
+        RETURN NEW;
+      END IF;
+    ELSIF to_jsonb(NEW) - 'metadata' = to_jsonb(OLD) - 'metadata' THEN
+      RETURN NEW;
+    END IF;
+  END IF;
+  RAISE EXCEPTION 'Tabela % aceita apenas inclusoes', TG_TABLE_NAME USING ERRCODE = 'restrict_violation';
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_historico_somente_inclusao ON ocorrencia_historico;
+CREATE TRIGGER trg_historico_somente_inclusao
+  BEFORE UPDATE OR DELETE ON ocorrencia_historico
+  FOR EACH ROW EXECUTE FUNCTION bloquear_alteracao();
+DROP TRIGGER IF EXISTS trg_historico_sem_truncate ON ocorrencia_historico;
+CREATE TRIGGER trg_historico_sem_truncate
+  BEFORE TRUNCATE ON ocorrencia_historico
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_alteracao();
+
+DROP TRIGGER IF EXISTS trg_auditoria_somente_inclusao ON audit_logs;
+CREATE TRIGGER trg_auditoria_somente_inclusao
+  BEFORE UPDATE OR DELETE ON audit_logs
+  FOR EACH ROW EXECUTE FUNCTION bloquear_alteracao();
+DROP TRIGGER IF EXISTS trg_auditoria_sem_truncate ON audit_logs;
+CREATE TRIGGER trg_auditoria_sem_truncate
+  BEFORE TRUNCATE ON audit_logs
+  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_alteracao();

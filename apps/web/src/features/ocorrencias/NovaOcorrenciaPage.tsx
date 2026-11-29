@@ -7,9 +7,8 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Escolha } from "../../components/ui/Escolha";
 import { Input } from "../../components/ui/Input";
-import { listAlunosDetalhados } from "../../services/school.service";
+import { listAlunosDetalhados, listCategorias } from "../../services/school.service";
 import {
-  CATEGORIAS_OCORRENCIA,
   PRIORIDADES_OCORRENCIA,
   type AlunoDetalhado,
   type Ocorrencia,
@@ -69,6 +68,7 @@ export function NovaOcorrenciaPage() {
   const [original, setOriginal] = useState<Ocorrencia | null>(null);
   const [form, setForm] = useState<FormState>(initialState);
   const [alunos, setAlunos] = useState<AlunoDetalhado[]>([]);
+  const [lista, setLista] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState("");
@@ -80,9 +80,14 @@ export function NovaOcorrenciaPage() {
 
     async function load() {
       try {
-        const [nextAlunos, atual] = await Promise.all([listAlunosDetalhados(), id ? getOcorrencia(id) : Promise.resolve(null)]);
+        const [nextAlunos, atual, nextCategorias] = await Promise.all([
+          listAlunosDetalhados(),
+          id ? getOcorrencia(id) : Promise.resolve(null),
+          listCategorias()
+        ]);
         if (!active) return;
         setAlunos(nextAlunos);
+        setLista(nextCategorias);
         if (atual) {
           setOriginal(atual);
           setForm({
@@ -119,11 +124,8 @@ export function NovaOcorrenciaPage() {
 
   const editando = Boolean(id);
 
-  // Ocorrencia antiga pode ter categoria em texto livre: mantem como opcao para nao sumir.
-  const categorias: string[] =
-    original && !(CATEGORIAS_OCORRENCIA as readonly string[]).includes(original.categoria)
-      ? [...CATEGORIAS_OCORRENCIA, original.categoria]
-      : [...CATEGORIAS_OCORRENCIA];
+  // Ocorrencia antiga pode ter categoria fora da lista: mantem como opcao para nao sumir.
+  const categorias = original && !lista.includes(original.categoria) ? [...lista, original.categoria] : lista;
 
   async function registrar(confirmarModeracao = false) {
     const result = schema.safeParse(form);

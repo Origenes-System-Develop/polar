@@ -13,12 +13,12 @@ Para acessar, tenha:
 - Navegador atualizado, como Google Chrome.
 - Conexão com o ambiente em que o sistema está disponível.
 - Endereço do sistema fornecido pela escola ou equipe do projeto.
-- Usuário ou e-mail e senha de uma conta previamente cadastrada.
+- E-mail e senha de uma conta previamente cadastrada.
 
 ### 1.1. Entrar no sistema
 
 1. Abra o endereço do POLAR no navegador.
-2. Preencha **Usuário ou e-mail**.
+2. Preencha **E-mail**.
 3. Preencha **Senha**.
 4. Clique em **Acessar**.
 5. Após a autenticação, consulte o painel inicial ou a página para a qual foi direcionado.
@@ -159,7 +159,7 @@ Coordenação, direção e administrador podem abrir **Relatórios** para consul
 
 | Situação | O que fazer |
 | --- | --- |
-| Falha no login | Confira usuário ou e-mail e senha; siga a mensagem exibida. Se necessário, procure a coordenação |
+| Falha no login | Confira e-mail e senha; siga a mensagem exibida. Se necessário, procure a coordenação |
 | Bloqueio temporário após tentativas inválidas | Aguarde o prazo informado antes de tentar novamente |
 | Campos inválidos no formulário | Corrija os campos destacados e confira o mínimo de 10 caracteres na descrição |
 | Aluno não disponível para registro | Solicite ao administrador a conferência do cadastro e de sua situação ativa |

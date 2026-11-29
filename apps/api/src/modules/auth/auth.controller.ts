@@ -3,6 +3,8 @@ import { z } from "zod";
 import { badRequest } from "../../shared/errors/app-error.js";
 import { senhaSchema } from "../../shared/validation/senha.js";
 import type { Services } from "../../shared/services.js";
+import { apagarCookieSessao, gravarCookieSessao } from "../../shared/sessao.js";
+import type { LoginResult } from "./auth.types.js";
 import { avatarSchema } from "./avatar.js";
 
 export const loginSchema = z.object({
@@ -20,8 +22,17 @@ export class AuthController {
 
   login = async (req: Request, res: Response): Promise<Response> => {
     const body = loginSchema.parse(req.body);
-    const result = await this.services.auth.login(body.email, body.senha);
-    return res.json(result);
+    return this.abrirSessao(res, await this.services.auth.login(body.email, body.senha));
+  };
+
+  sair = async (req: Request, res: Response): Promise<Response> => {
+    const usuario = req.usuario;
+    if (!usuario) {
+      throw badRequest("Usuario autenticado nao encontrado.");
+    }
+    await this.services.auth.sair(usuario.id);
+    apagarCookieSessao(res, this.services.auth.cookieSeguro);
+    return res.status(204).end();
   };
 
   me = async (req: Request, res: Response): Promise<Response> => {
@@ -44,7 +55,12 @@ export class AuthController {
     }
 
     const body = changePasswordSchema.parse(req.body);
-    const sessao = await this.services.auth.alterarSenha(usuario.id, body.senhaAtual, body.novaSenha);
-    return res.json(sessao);
+    return this.abrirSessao(res, await this.services.auth.alterarSenha(usuario.id, body.senhaAtual, body.novaSenha));
   };
+
+  // O token vai so no cookie: o corpo leva apenas o usuario.
+  private abrirSessao(res: Response, { token, expiraEm, user }: LoginResult): Response {
+    gravarCookieSessao(res, token, expiraEm, this.services.auth.cookieSeguro);
+    return res.json({ user });
+  }
 }

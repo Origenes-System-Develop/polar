@@ -9,6 +9,31 @@ das versões foram conferidos no histórico do Git. Cada versão tem uma
 
 ## [Não lançado]
 
+**Antes de publicar:** aplicar o `database/schema.sql` no banco de produção e agendar a limpeza de
+`tentativas_login` (`docs/deploy/supabase.md`, passo 7). Quem estiver conectado precisará entrar de novo, e
+quem entrava com o nome passa a entrar com o e-mail.
+
+### Adicionado
+
+- Sair encerra a sessão no servidor (`POST /api/auth/sair`); desativar a conta, trocar ou redefinir a senha
+  e mudar o papel também derrubam as sessões abertas.
+- Categorias de ocorrência lidas do banco (`GET /api/categorias`), com `ocorrencias.categoria_id`.
+
+### Alterado
+
+- A sessão fica em cookie `HttpOnly` e `SameSite=Strict`; o token deixa de ir no corpo da resposta, no
+  cabeçalho `Authorization` e no `localStorage`. Escrita vinda de outra origem é recusada.
+- Login só por e-mail.
+- O limite de tentativas de login passa a ser contado no banco.
+- O banco recusa alterar ou apagar o histórico das ocorrências e a auditoria.
+- Apagar dados pessoais do aluno passa a incluir observações do histórico, justificativas de falta e menções
+  ao nome e à matrícula em outras ocorrências e na auditoria, numa transação só.
+- A auditoria deixa de guardar o e-mail do primeiro administrador, e os e-mails antigos são removidos.
+
+### Corrigido
+
+- `pnpm reset:usuarios` falhava em base com avisos de ocorrência registrados.
+
 ## [v3.3] - 2026-11-28
 
 ### Adicionado
