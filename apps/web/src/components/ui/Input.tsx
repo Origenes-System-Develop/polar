@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes } from "react";
 import "./ui.css";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -7,7 +7,10 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export function Input({ label, id, error, className = "", ...props }: InputProps) {
-  const inputId = id ?? props.name ?? label.toLowerCase().replace(/\s+/g, "-");
+  // Sem id nem name, um id unico do React: dois campos com o mesmo rotulo (como na virada
+  // do ano) nao podem dividir o mesmo id, senao o leitor de tela liga os rotulos ao primeiro.
+  const idGerado = useId();
+  const inputId = id ?? props.name ?? idGerado;
   return (
     <label className={`ui-field ${className}`.trim()} htmlFor={inputId}>
       <span>

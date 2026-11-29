@@ -20,8 +20,18 @@ describe("ViradaAnoModal", () => {
     renderWithProviders(<ViradaAnoModal open onClose={() => {}} onConcluida={() => {}} />);
 
     expect(await screen.findByText("5 turmas e 1 aluno seguem para 2027.")).toBeInTheDocument();
-    expect(screen.getAllByLabelText("Nome da turma nova")).toHaveLength(5);
+    expect(screen.getAllByLabelText(/^Nome da turma nova para /)).toHaveLength(5);
     expect(screen.getByDisplayValue("3B 2027")).toBeInTheDocument();
     expect(screen.getByText(/inativa/)).toBeInTheDocument();
+  });
+
+  // Auditoria de acessibilidade (item 18): os campos dividiam o id "nome-da-turma-nova".
+  it("da a cada campo de turma nova um id e um rotulo proprios", async () => {
+    renderWithProviders(<ViradaAnoModal open onClose={() => {}} onConcluida={() => {}} />);
+
+    const campos = await screen.findAllByLabelText(/^Nome da turma nova para /);
+    expect(new Set(campos.map((campo) => campo.id)).size).toBe(campos.length);
+    expect(screen.getByLabelText("Nome da turma nova para 1A 2026")).toHaveValue("1A 2027");
+    expect(screen.getByLabelText("Nome da turma nova para 3B 2026")).toHaveValue("3B 2027");
   });
 });

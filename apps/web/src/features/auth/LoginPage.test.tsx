@@ -19,4 +19,13 @@ describe("LoginPage", () => {
     expect(screen.getByRole("heading", { name: /livro de ocorrências da escola/i })).toBeInTheDocument();
     expect(screen.getByText(/ninguém apaga/i)).toBeInTheDocument();
   });
+
+  // Auditoria de acessibilidade (item 18): o painel rola por dentro em janela baixa e o
+  // teclado precisa alcanca-lo (axe scrollable-region-focusable).
+  it("deixa o painel de apresentacao alcancavel pelo teclado", () => {
+    renderWithProviders(<LoginPage />, ["/login"]);
+
+    const painel = screen.getByRole("region", { name: /livro de ocorrências da escola/i });
+    expect(painel).toHaveAttribute("tabindex", "0");
+  });
 });

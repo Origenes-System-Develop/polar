@@ -38,7 +38,9 @@ export function LoginPage() {
 
   return (
     <main className="login-page">
-      <section className="login-about" aria-labelledby="login-about-title">
+      {/* Em janela baixa o painel rola por dentro (o formulario ao lado fica sempre visivel);
+          tabIndex deixa o teclado chegar ate ele e rola-lo (WCAG 2.1.1). */}
+      <section className="login-about" role="region" aria-labelledby="login-about-title" tabIndex={0}>
         <h1 id="login-about-title">
           O livro de ocorrências da escola, <strong>sem folha perdida</strong>.
         </h1>
