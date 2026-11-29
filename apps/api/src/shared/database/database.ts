@@ -100,34 +100,34 @@ export class MemoryDatabase implements DatabaseClient {
 }
 
 export class JsonDatabase implements DatabaseClient {
-  private queue: Promise<void> = Promise.resolve();
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly filePath: string) {}
 
   async read(): Promise<DatabaseState> {
-    return this.load();
+    return this.emFila(() => this.load());
   }
 
   async write(state: DatabaseState): Promise<void> {
-    await this.save(normalizeState(state));
+    await this.emFila(() => this.save(normalizeState(state)));
   }
 
   async transaction<T>(mutator: (state: DatabaseState) => Promise<T> | T): Promise<T> {
-    const previous = this.queue;
-    let release: () => void = () => undefined;
-    this.queue = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-
-    await previous;
-    try {
+    return this.emFila(async () => {
       const state = await this.load();
       const result = await mutator(state);
       await this.save(normalizeState(state));
       return clone(result);
-    } finally {
-      release();
-    }
+    });
+  }
+
+  // Uma operacao no arquivo por vez, leitura inclusive: no Windows a troca do arquivo falha com
+  // EPERM enquanto ele esta sendo lido. Dentro de uma transacao, usar so o `state` recebido
+  // (chamar read() ali esperaria a propria transacao terminar).
+  private emFila<T>(operacao: () => Promise<T>): Promise<T> {
+    const resultado = this.queue.then(operacao);
+    this.queue = resultado.catch(() => undefined);
+    return resultado;
   }
 
   private async load(): Promise<DatabaseState> {
