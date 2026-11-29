@@ -1,5 +1,6 @@
 import type { DatabaseClient } from "../database.js";
 import type { Categoria } from "../../domain.js";
+import { conflict } from "../../errors/app-error.js";
 
 export interface CategoriaRepository {
   // So as ativas, na ordem em que aparecem no formulario.
@@ -22,7 +23,11 @@ export class JsonCategoriaRepository implements CategoriaRepository {
   }
 
   async criar(categoria: Categoria): Promise<Categoria> {
+    // Mesma regra de uq_categorias_nome no PostgreSQL.
     return this.db.transaction((state) => {
+      if (state.categorias.some((item) => item.nome === categoria.nome)) {
+        throw conflict("Ja existe uma categoria com este nome.");
+      }
       state.categorias.push(categoria);
       return categoria;
     });

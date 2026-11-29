@@ -91,7 +91,8 @@ export class JsonOcorrenciaRepository implements OcorrenciaRepository {
 
   async create(ocorrencia: Ocorrencia, historico: OcorrenciaHistorico): Promise<Ocorrencia> {
     return this.db.transaction((state) => {
-      state.ocorrencias.push(ocorrencia);
+      // Como a coluna no PostgreSQL: sem ciencia, o campo vem nulo.
+      state.ocorrencias.push({ cienciaEm: null, ...ocorrencia });
       state.ocorrenciaHistorico.push(historico);
       return ocorrencia;
     });

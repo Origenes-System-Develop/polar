@@ -23,17 +23,31 @@ import {
   CATEGORIAS_OCORRENCIA
 } from "../../src/shared/domain.js";
 import { agoraIso, novoId } from "../../src/shared/utils/ids.js";
-import type { Repositories } from "../../src/shared/services.js";
+import { createJsonRepositories, type Repositories } from "../../src/shared/services.js";
+import { createMemoryDatabase } from "../../src/shared/database/database.js";
 import { redefinirSenhaManual } from "../../src/modules/users/redefinir-senha-manual.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
-describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
+// O mesmo contrato nos dois bancos: o que o banco em arquivo aceita o PostgreSQL tambem aceita, e
+// vice-versa. Os casos marcados com `soNoPostgres` conferem regras que so o banco real tem
+// (gatilhos, restricoes e SQL).
+const bancos = [
+  { nome: "banco em arquivo (memoria)", postgres: false },
+  ...(url ? [{ nome: "PostgreSQL", postgres: true }] : [])
+];
+
+describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
   let repos: Repositories;
   let close: () => Promise<void> = async () => {};
   let consultar: (sql: string, valores?: unknown[]) => Promise<unknown> = async () => null;
+  const soNoPostgres = it.runIf(postgres);
 
   beforeAll(async () => {
+    if (!postgres) {
+      repos = createJsonRepositories(createMemoryDatabase());
+      return;
+    }
     const { createPostgresPool, createPostgresRepositories } = await import(
       "../../src/shared/database/postgres/index.js"
     );
@@ -500,7 +514,7 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     return { usuario, aluno, ocorrencia, historico, log };
   }
 
-  it("historico e auditoria recusam UPDATE, DELETE e TRUNCATE", async () => {
+  soNoPostgres("historico e auditoria recusam UPDATE, DELETE e TRUNCATE", async () => {
     const { historico, log } = await ocorrenciaComHistorico("Aluno Protegido", "Registro protegido no banco.");
     const recusadas: Array<[string, unknown[]]> = [
       ["UPDATE ocorrencia_historico SET observacao = 'outra' WHERE id = $1", [historico.id]],
@@ -551,7 +565,9 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     const auditoria = await repos.audit.list();
     expect(auditoria.find((item) => item.id === dele.log.id)?.metadata).toEqual({ nota: "cadastro de [aluno anonimizado]" });
     // Fim da transacao: a excecao nao vaza para a conexao devolvida ao pool.
-    await expect(consultar("DELETE FROM audit_logs WHERE id = $1", [dele.log.id])).rejects.toThrow(/aceita apenas inclusoes/);
+    if (postgres) {
+      await expect(consultar("DELETE FROM audit_logs WHERE id = $1", [dele.log.id])).rejects.toThrow(/aceita apenas inclusoes/);
+    }
   });
 
   it("soma tentativas de login numa janela e recomeca quando ela vence", async () => {
@@ -563,7 +579,7 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     expect(await repos.tentativasLogin.registrar(chave, new Date(inicio.getTime() + 60_000), 60_000)).toBe(1);
   });
 
-  it("le as 21 categorias do banco e liga a ocorrencia a categoria pelo texto", async () => {
+  soNoPostgres("le as 21 categorias do banco e liga a ocorrencia a categoria pelo texto", async () => {
     const categorias = await repos.categorias.listAtivas();
     expect(categorias.map((item) => item.nome)).toEqual([...CATEGORIAS_OCORRENCIA]);
 
@@ -589,7 +605,7 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     expect(await repos.audit.existe({ ...filtro, entidadeId: null })).toBe(false);
   });
 
-  it("limpa so a auditoria que passou do prazo e registra a limpeza", async () => {
+  soNoPostgres("limpa so a auditoria que passou do prazo e registra a limpeza", async () => {
     const { log } = await ocorrenciaComHistorico("Aluno Prazo", "Registro para o prazo da auditoria.");
     const antigo = { ...log, id: novoId(), criadoEm: "2000-01-01T00:00:00.000Z" };
     await repos.audit.create(antigo);
@@ -615,7 +631,7 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     await repos.configuracoes.set("auditoria_anos", "");
   });
 
-  it("recusa registro de auditoria sem autor nem ator", async () => {
+  soNoPostgres("recusa registro de auditoria sem autor nem ator", async () => {
     const base = { id: novoId(), usuarioId: null, acao: "SEM_AUTOR", entidade: "alunos", entidadeId: null, metadata: {}, criadoEm: agoraIso() };
     await expect(repos.audit.create(base)).rejects.toThrow(/ck_audit_logs_autor/);
     await repos.audit.create({ ...base, metadata: { ator: "sistema" } });

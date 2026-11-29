@@ -128,7 +128,8 @@ export function LoginPage() {
             )}
           </p>
           <p className="login-access__help">
-            <Link to="/privacidade">Privacidade e proteção de dados</Link> · <Link to="/sobre">Conheça o Polar</Link>
+            <Link to="/privacidade">Privacidade e proteção de dados</Link> · <Link to="/acessibilidade">Acessibilidade</Link> ·{" "}
+            <Link to="/sobre">Conheça o Polar</Link>
           </p>
           {encarregado ? (
             <p className="login-access__help">

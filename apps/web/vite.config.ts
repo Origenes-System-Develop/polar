@@ -7,7 +7,7 @@ export default defineConfig({
     port: 5173,
     // Mesma origem da producao, para o cookie de sessao. changeOrigin falso mantem o Host que a
     // API compara com o cabecalho Origin.
-    proxy: { "/api": { target: "http://localhost:3000", changeOrigin: false } }
+    proxy: { "/api": { target: process.env.API_PROXY ?? "http://localhost:3000", changeOrigin: false } }
   },
   test: {
     environment: "jsdom",

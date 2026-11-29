@@ -5,6 +5,7 @@ import { AppShell } from "../components/layout/AppShell";
 import { AlunosPage } from "../features/alunos/AlunosPage";
 import { AuditoriaPage } from "../features/auditoria/AuditoriaPage";
 import { PerfilAlunoPage } from "../features/alunos/PerfilAlunoPage";
+import { AcessibilidadePage } from "../features/acessibilidade/AcessibilidadePage";
 import { AccessDeniedPage } from "../features/auth/AccessDeniedPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { EsqueciSenhaPage, RedefinirSenhaPage } from "../features/auth/RecuperarSenhaPages";
@@ -41,6 +42,7 @@ const routes: RouteObject[] = [
   // Publicas: o responsavel nao tem conta; privacidade e sobre valem para qualquer visitante.
   { path: "/ciencia/:id/:assinatura", element: <CienciaPage /> },
   { path: "/privacidade", element: <PrivacidadePage /> },
+  { path: "/acessibilidade", element: <AcessibilidadePage /> },
   { path: "/sobre", element: <LandingPage /> },
   {
     element: <ProtectedRoute />,

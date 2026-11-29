@@ -15,6 +15,9 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Adicionado
 
+- Acessibilidade: auditoria com axe-core no CI (25 telas em quatro janelas, falha com qualquer violação),
+  roteiro manual de 20 itens e página `/acessibilidade`.
+- Os testes de contrato do banco passam a rodar também no banco em arquivo.
 - LGPD: pedidos de titulares com prazo de 15 dias, exportação dos dados de um aluno (sem nomes de terceiros),
   registro de incidentes, "Encerrar todas as sessões", aplicação mensal do prazo de guarda (precisa de
   `CRON_SECRET` na Vercel) e página de privacidade com controlador, encarregado, base legal, operadores e
@@ -57,6 +60,7 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Corrigido
 
+- Banco em arquivo: aceitava categoria repetida e omitia a data de ciência vazia, diferente do PostgreSQL.
 - `pnpm reset:usuarios` falhava em base com avisos de ocorrência registrados.
 
 ## [v3.3] - 2026-11-28
