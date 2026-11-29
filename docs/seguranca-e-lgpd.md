@@ -25,7 +25,7 @@
 
 - Sem refresh token / expiração por inatividade (sessão expira pelo tempo do JWT).
 - Sair encerra todas as sessões da conta, e não só a do navegador usado.
-- Sem recuperação de senha por e-mail (fora de escopo: nenhuma comunicação externa).
+- Recuperação de senha por e-mail só existe com SMTP e `APP_URL` configurados; sem eles, a direção ou a administração redefine. O tempo de resposta tem um piso de 2 s, mas um servidor de e-mail lento ainda pode distinguir conta existente.
 - Recomendado: usuário PostgreSQL da aplicação com privilégios mínimos (sem DDL) — tarefa aberta para o setor de Banco de Dados.
 
 ## 2. LGPD (Lei 13.709/2018)

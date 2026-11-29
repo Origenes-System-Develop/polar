@@ -7,6 +7,7 @@ import { AuditoriaPage } from "../features/auditoria/AuditoriaPage";
 import { PerfilAlunoPage } from "../features/alunos/PerfilAlunoPage";
 import { AccessDeniedPage } from "../features/auth/AccessDeniedPage";
 import { LoginPage } from "../features/auth/LoginPage";
+import { EsqueciSenhaPage, RedefinirSenhaPage } from "../features/auth/RecuperarSenhaPages";
 import { PerfilPage } from "../features/auth/PerfilPage";
 import { ConfiguracoesPage } from "../features/configuracoes/ConfiguracoesPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
@@ -33,6 +34,8 @@ const routes: RouteObject[] = [
     ? [{ path: "/exploracao-polar/*", element: <Suspense fallback={<Carregando texto="Carregando telas..." />}><Exploration /></Suspense> }]
     : []),
   { path: "/login", element: <LoginPage /> },
+  { path: "/esqueci-senha", element: <EsqueciSenhaPage /> },
+  { path: "/redefinir-senha", element: <RedefinirSenhaPage /> },
   // Publicas: o responsavel nao tem conta; privacidade e sobre valem para qualquer visitante.
   { path: "/ciencia/:id/:assinatura", element: <CienciaPage /> },
   { path: "/privacidade", element: <PrivacidadePage /> },

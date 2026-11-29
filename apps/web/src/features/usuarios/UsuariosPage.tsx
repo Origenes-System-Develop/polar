@@ -167,6 +167,11 @@ export function UsuariosPage() {
         actions={gerencia ? <Button icon={<UserPlus size={18} />} onClick={() => setModalOpen(true)}>Novo usuário</Button> : undefined}
       />
       {error ? <Card className="state-message state-message--danger">{error}</Card> : null}
+      {gerencia && !loading && admsAtivos === 1 ? (
+        <Card className="state-message">
+          <p role="status">Só existe uma conta de administrador. Cadastre outra para poder recuperar o acesso.</p>
+        </Card>
+      ) : null}
       <Card title="Quem acessa o Polar">
         {loading ? (
           <Carregando texto="Carregando usuários..." linhas={3} />

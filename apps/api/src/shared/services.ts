@@ -44,6 +44,11 @@ import { DashboardService } from "../modules/dashboard/dashboard.service.js";
 import { RelatoriosService } from "../modules/relatorios/relatorios.service.js";
 import { AuditoriaService } from "../modules/auditoria/auditoria.service.js";
 import { CategoriasService } from "../modules/categorias/categorias.service.js";
+import { RecuperacaoService } from "../modules/auth/recuperacao.service.js";
+import {
+  JsonRecuperacaoSenhaRepository,
+  type RecuperacaoSenhaRepository
+} from "./database/repositories/recuperacao-senha.repository.js";
 import { segredoDaCiencia } from "./ciencia.js";
 
 export interface Repositories {
@@ -61,6 +66,7 @@ export interface Repositories {
   tentativasLogin: TentativaLoginRepository;
   anonimizacao: AnonimizacaoRepository;
   categorias: CategoriaRepository;
+  recuperacaoSenha: RecuperacaoSenhaRepository;
 }
 
 export interface Services {
@@ -79,6 +85,7 @@ export interface Services {
   // Contadores do limite de login, usados direto pelo middleware.
   tentativasLogin: TentativaLoginRepository;
   categorias: CategoriasService;
+  recuperacao: RecuperacaoService;
 }
 
 export interface ServiceContainer {
@@ -102,7 +109,8 @@ export function createJsonRepositories(db: DatabaseClient): Repositories {
     configuracoes: new JsonConfiguracaoRepository(db),
     tentativasLogin: new JsonTentativaLoginRepository(db),
     anonimizacao: new JsonAnonimizacaoRepository(db),
-    categorias: new JsonCategoriaRepository(db)
+    categorias: new JsonCategoriaRepository(db),
+    recuperacaoSenha: new JsonRecuperacaoSenhaRepository(db)
   };
 }
 
@@ -140,7 +148,7 @@ export async function createServiceContainer(
 ): Promise<ServiceContainer> {
   const { repositories, close } = await createRepositories(config, database);
 
-  const auth = new AuthService(repositories.users, repositories.audit, config, repositories.configuracoes);
+  const auth = new AuthService(repositories.users, repositories.audit, config, repositories.configuracoes, enviarEmail);
   const escola = new EscolaService(repositories.configuracoes, repositories.audit, config);
   const segredoCiencia = segredoDaCiencia(config.cienciaSecret, config.jwtSecret);
   const services: Services = {
@@ -169,6 +177,14 @@ export async function createServiceContainer(
     escola,
     tentativasLogin: repositories.tentativasLogin,
     categorias: new CategoriasService(repositories.categorias, repositories.audit),
+    recuperacao: new RecuperacaoService(
+      repositories.users,
+      repositories.recuperacaoSenha,
+      repositories.audit,
+      enviarEmail,
+      config.appUrl,
+      config.nodeEnv === "test" ? 0 : 2000
+    ),
     ciencia: new CienciaService(repositories.ocorrencias, repositories.alunos, repositories.audit, escola, segredoCiencia)
   };
 

@@ -68,6 +68,8 @@ As 12 ocorrências ficam divididas entre dois autores — 6 do professor e 6 do 
 
 Todas compartilham a senha de `SEED_SENHA_PADRAO` e entram direto, sem tela de troca de senha.
 
+Perdeu o acesso de administração? Veja [recuperação de acesso](recuperacao-de-acesso.md), que não apaga nada.
+
 ## 5. Reset das contas
 
 Para apagar todos os usuários e recriar apenas as quatro contas fixas:

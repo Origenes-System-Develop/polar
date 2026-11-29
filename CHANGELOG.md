@@ -15,6 +15,10 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Adicionado
 
+- "Esqueci minha senha" por e-mail (link de uso único, válido por 30 minutos), quando o servidor tem e-mail
+  configurado; aviso por e-mail quando uma conta de administração é bloqueada.
+- `pnpm redefinir:senha` e o guia de recuperação de acesso; a tela de Usuários avisa quando só há um
+  administrador.
 - Configurações: aviso ao responsável (prioridade mínima do e-mail e categoria no aviso), categorias de
   ocorrência (criar e desativar) e dados de privacidade (controlador, encarregado, base legal e canal).
 - Link de ciência com validade de 30 dias e botão "Gerar novo link"; chave própria opcional (`CIENCIA_SECRET`).

@@ -11,7 +11,9 @@ export function publicoRoutes(services: Services): Router {
   router.use(rateLimit({ ...opcoesLimitePorUsuario(300), keyGenerator: (req) => ipKeyGenerator(req.ip ?? "desconhecido") }));
   router.get(
     "/escola",
-    asyncHandler(async (_req, res) => res.json({ data: await services.escola.publico() }))
+    asyncHandler(async (_req, res) =>
+      res.json({ data: { ...(await services.escola.publico()), recuperacaoPorEmail: services.recuperacao.disponivel } })
+    )
   );
 
   return router;

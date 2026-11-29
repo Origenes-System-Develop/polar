@@ -214,6 +214,7 @@ export interface DatabaseState {
   categorias: Categoria[];
   // Links de ciencia gerados de novo, por ocorrencia.
   linksCiencia: Record<string, { nonce: string; geradoEm: string | null }>;
+  recuperacoesSenha: Array<{ tokenHash: string; usuarioId: string; versaoToken: number; expiraEm: string }>;
 }
 
 export function usuarioPublico(usuario: Usuario): UsuarioPublico {

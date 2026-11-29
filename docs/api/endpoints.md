@@ -7,6 +7,8 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | Metodo | Rota | Descricao | Permissao | Body esperado | Resposta |
 | --- | --- | --- | --- | --- | --- |
 | POST | `/api/auth/login` | Autentica por e-mail e grava o cookie de sessao `polar_sessao` | Publico (rate-limit + bloqueio por tentativas) | `email`, `senha` | `user` |
+| POST | `/api/auth/esqueci-senha` | Manda o link de senha nova, se a conta existir; resposta igual em todos os casos | Publico (limite por conta e IP) | `email` | `204` |
+| POST | `/api/auth/redefinir-senha` | Cria a senha com o token do e-mail (uso unico, 30 min) | Publico (limite por IP) | `token`, `novaSenha` | `204` |
 | POST | `/api/auth/sair` | Encerra todas as sessoes da conta e apaga o cookie | Autenticado | - | `204` |
 | GET | `/api/categorias` | Categorias ativas, na ordem do formulario | Autenticado | - | `data[]` |
 | GET | `/api/auth/me` | Usuario autenticado | Autenticado | - | `user` |

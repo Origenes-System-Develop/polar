@@ -14,6 +14,17 @@ export function authRoutes(services: Services): Router {
   // Teto por IP para todas as rotas de /auth (login tem o proprio limite, mais apertado).
   router.use(rateLimit({ ...opcoesLimitePorUsuario(1000), keyGenerator: (req) => ipKeyGenerator(req.ip ?? "desconhecido") }));
 
+  // Poucos pedidos por conta e por IP: cada um pode mandar um e-mail.
+  router.post(
+    "/esqueci-senha",
+    loginRateLimit(services.tentativasLogin, 3, 20, 15 * 60 * 1000, "recuperacao:"),
+    asyncHandler(controller.esqueciSenha)
+  );
+  router.post(
+    "/redefinir-senha",
+    loginRateLimit(services.tentativasLogin, 20, 40, 15 * 60 * 1000, "redefinicao:"),
+    asyncHandler(controller.redefinirSenha)
+  );
   router.post("/login", loginRateLimit(services.tentativasLogin), asyncHandler(controller.login));
   router.get("/me", authenticate(services.auth, { permitirTrocaPendente: true }), rateLimit(opcoesLimitePorUsuario(300)), asyncHandler(controller.me));
   router.patch("/avatar", authenticate(services.auth), rateLimit(opcoesLimitePorUsuario(30)), asyncHandler(controller.avatar));

@@ -286,6 +286,20 @@ CREATE TABLE IF NOT EXISTS tentativas_login (
 -- Sem policy: fica fechada para a API publica do Supabase. A API entra como dona da tabela.
 ALTER TABLE tentativas_login ENABLE ROW LEVEL SECURITY;
 
+-- "Esqueci minha senha": um pedido por pessoa, com o resumo SHA-256 do token (nunca o
+-- token). O link vale 30 minutos, uma vez.
+CREATE TABLE IF NOT EXISTS recuperacao_senha (
+  usuario_id CHAR(36) NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  versao_token INTEGER NOT NULL,
+  expira_em TIMESTAMPTZ(3) NOT NULL,
+  CONSTRAINT pk_recuperacao_senha PRIMARY KEY (usuario_id),
+  CONSTRAINT uq_recuperacao_senha_token UNIQUE (token_hash),
+  CONSTRAINT fk_recuperacao_senha_usuario FOREIGN KEY (usuario_id) REFERENCES users (id) ON DELETE CASCADE
+);
+-- Sem policy: fica fechada para a API publica do Supabase.
+ALTER TABLE recuperacao_senha ENABLE ROW LEVEL SECURITY;
+
 CREATE TABLE IF NOT EXISTS audit_logs (
   id CHAR(36) NOT NULL,
   usuario_id CHAR(36) NULL,

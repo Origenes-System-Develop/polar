@@ -24,6 +24,7 @@ import {
 } from "../../src/shared/domain.js";
 import { agoraIso, novoId } from "../../src/shared/utils/ids.js";
 import type { Repositories } from "../../src/shared/services.js";
+import { redefinirSenhaManual } from "../../src/modules/users/redefinir-senha-manual.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -636,6 +637,30 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     expect(await repos.categorias.definirAtiva("nao-existe", true)).toBeNull();
     expect((await repos.categorias.listTodas()).some((item) => item.id === criada.id)).toBe(true);
     await consultar("DELETE FROM categorias_ocorrencia WHERE id = $1", [criada.id]);
+  });
+
+  it("recuperacao de senha: um pedido por pessoa, de uso unico e com prazo; script registra a auditoria", async () => {
+    const usuario = novoUsuario();
+    await repos.users.create(usuario);
+    const hash = () => novoId().replace(/-/g, "").padEnd(64, "a");
+    const [primeiro, segundo, vencido] = [hash(), hash(), hash()];
+    const expiraEm = new Date(Date.now() + 60_000).toISOString();
+    await repos.recuperacaoSenha.guardar({ tokenHash: primeiro, usuarioId: usuario.id, versaoToken: 0, expiraEm });
+    await repos.recuperacaoSenha.guardar({ tokenHash: segundo, usuarioId: usuario.id, versaoToken: 2, expiraEm });
+    expect(await repos.recuperacaoSenha.consumir(primeiro, new Date())).toBeNull();
+    expect(await repos.recuperacaoSenha.consumir(segundo, new Date())).toEqual({
+      tokenHash: segundo,
+      usuarioId: usuario.id,
+      versaoToken: 2,
+      expiraEm
+    });
+    expect(await repos.recuperacaoSenha.consumir(segundo, new Date())).toBeNull();
+    await repos.recuperacaoSenha.guardar({ tokenHash: vencido, usuarioId: usuario.id, versaoToken: 0, expiraEm });
+    expect(await repos.recuperacaoSenha.consumir(vencido, new Date(Date.now() + 120_000))).toBeNull();
+
+    await redefinirSenhaManual(repos, usuario.email);
+    expect((await repos.users.findById(usuario.id))?.precisaTrocarSenha).toBe(true);
+    expect((await repos.audit.consultar({ acao: "SENHA_REDEFINIDA_MANUAL", entidadeId: usuario.id }, 1, 1)).total).toBe(1);
   });
 
   it("grava e le a versao do token", async () => {

@@ -6,6 +6,7 @@ export const ACOES_AUDITORIA: Record<string, string> = {
   SENHA_ALTERADA: "Trocou a senha",
   SENHA_REDEFINIDA: "Redefiniu senha",
   SENHA_REDEFINIDA_MANUAL: "Redefiniu senha pelo servidor",
+  SENHA_RECUPERADA: "Recuperou a senha por e-mail",
   BOOTSTRAP_ADMIN_CRIADO: "Criou o primeiro administrador",
   AVATAR_ALTERADO: "Mudou a imagem de perfil",
   USUARIO_CRIADO: "Cadastrou usuário",

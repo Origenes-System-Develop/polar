@@ -413,3 +413,17 @@ export async function definirCategoriaAtiva(id: string, ativa: boolean): Promise
   });
   return response.data;
 }
+
+// So e verdadeiro quando o servidor tem e-mail configurado.
+export async function recuperacaoPorEmailDisponivel(): Promise<boolean> {
+  const response = await apiRequest<ApiData<{ recuperacaoPorEmail?: boolean }>>("/publico/escola");
+  return response.data.recuperacaoPorEmail === true;
+}
+
+export async function pedirNovaSenha(email: string): Promise<void> {
+  await apiRequest("/auth/esqueci-senha", { method: "POST", body: JSON.stringify({ email }) });
+}
+
+export async function criarNovaSenha(token: string, novaSenha: string): Promise<void> {
+  await apiRequest("/auth/redefinir-senha", { method: "POST", body: JSON.stringify({ token, novaSenha }) });
+}

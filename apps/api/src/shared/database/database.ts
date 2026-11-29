@@ -32,7 +32,8 @@ export function createInitialState(): DatabaseState {
     configuracoes: {},
     tentativasLogin: {},
     categorias: CATEGORIAS_OCORRENCIA.map((nome) => ({ id: nome, nome, ativa: true })),
-    linksCiencia: {}
+    linksCiencia: {},
+    recuperacoesSenha: []
   };
 }
 
@@ -60,7 +61,8 @@ function normalizeState(input: Partial<DatabaseState> | null): DatabaseState {
     configuracoes: input.configuracoes && typeof input.configuracoes === "object" ? input.configuracoes : base.configuracoes,
     tentativasLogin: input.tentativasLogin && typeof input.tentativasLogin === "object" ? input.tentativasLogin : base.tentativasLogin,
     categorias: Array.isArray(input.categorias) ? input.categorias : base.categorias,
-    linksCiencia: input.linksCiencia && typeof input.linksCiencia === "object" ? input.linksCiencia : base.linksCiencia
+    linksCiencia: input.linksCiencia && typeof input.linksCiencia === "object" ? input.linksCiencia : base.linksCiencia,
+    recuperacoesSenha: Array.isArray(input.recuperacoesSenha) ? input.recuperacoesSenha : base.recuperacoesSenha
   };
 }
 

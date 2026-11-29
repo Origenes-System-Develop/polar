@@ -14,6 +14,7 @@ import { PostgresNotificacaoOcorrenciaRepository } from "./notificacao-ocorrenci
 import { PostgresTentativaLoginRepository } from "./tentativa-login.repository.postgres.js";
 import { PostgresAnonimizacaoRepository } from "./anonimizacao.repository.postgres.js";
 import { PostgresCategoriaRepository } from "./categoria.repository.postgres.js";
+import { PostgresRecuperacaoSenhaRepository } from "./recuperacao-senha.repository.postgres.js";
 
 export { createPostgresPool, withTransaction } from "./postgres-client.js";
 
@@ -32,6 +33,7 @@ export function createPostgresRepositories(pool: Pool): Repositories {
     configuracoes: new PostgresConfiguracaoRepository(pool),
     tentativasLogin: new PostgresTentativaLoginRepository(pool),
     anonimizacao: new PostgresAnonimizacaoRepository(pool),
-    categorias: new PostgresCategoriaRepository(pool)
+    categorias: new PostgresCategoriaRepository(pool),
+    recuperacaoSenha: new PostgresRecuperacaoSenhaRepository(pool)
   };
 }
