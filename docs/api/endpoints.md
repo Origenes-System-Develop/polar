@@ -38,7 +38,14 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | GET | `/api/relatorios/ocorrencias` | Relatorio agregado | `CONSULTAR_RELATORIOS` | - | agregacoes |
 | GET | `/api/relatorios/alunos/:id` | Relatorio do aluno (reincidencia) | `CONSULTAR_RELATORIOS` | - | aluno + ocorrencias |
 | GET | `/api/auditoria` | Registros filtrados e paginados, do mais novo ao mais antigo | `ACESSAR_AUDITORIA` | query: `usuarioId?`, `acao?`, `entidade?`, `entidadeId?`, `de?`, `ate?` (AAAA-MM-DD), `limite?` (ate 200), `pagina?` | `data[]`, `total`, `pagina`, `limite` |
-| POST | `/api/relatorios/exportacoes` | Anota uma exportacao antes de o arquivo ser gerado | `CONSULTAR_RELATORIOS` | `formato` (csv, xlsx, pdf), `filtros?` | `204` |
+| POST | `/api/relatorios/exportacoes` | Anota uma exportacao antes de o arquivo ser gerado | `CONSULTAR_RELATORIOS` | `formato` (csv, xlsx, pdf), `filtros?`, `completa?` (direcao e ADM) | `204`, ou `data[]` com o texto quando `completa` |
+| POST | `/api/ocorrencias/:id/ciencia/novo-link` | Gera outro link de ciencia; o anterior deixa de valer | `CONSULTAR_OCORRENCIAS` (no escopo) | - | `data` (com `expiraEm`) |
+| PUT | `/api/escola/aviso-responsavel` | Prioridade minima do e-mail e categoria no aviso | `GERENCIAR_CONFIGURACOES` | `prioridadeMinima`, `mostrarCategoria` | `data` |
+| PUT | `/api/escola/privacidade` | Dados mostrados na pagina de privacidade | `GERENCIAR_CONFIGURACOES` | `controlador`, `encarregadoNome`, `encarregadoEmail`, `baseLegal`, `canalAtendimento` | `data` |
+| GET | `/api/publico/escola` | Nome da escola e dados de privacidade | Publico | - | `data` |
+| GET | `/api/categorias/todas` | Categorias, inclusive desativadas | `GERENCIAR_CONFIGURACOES` | - | `data[]` |
+| POST | `/api/categorias` | Cria categoria | `GERENCIAR_CONFIGURACOES` | `nome` | `data` |
+| PATCH | `/api/categorias/:id` | Ativa ou desativa categoria | `GERENCIAR_CONFIGURACOES` | `ativa` | `data` |
 | POST | `/api/ocorrencias/:id/ciencia/compartilhamento` | Anota o envio do link de ciencia | `CONSULTAR_OCORRENCIAS` (no escopo) | `canal` (copiar, whatsapp) | `204` |
 | PUT | `/api/escola/prazo-auditoria` | Prazo de guarda da auditoria, em anos | `GERENCIAR_CONFIGURACOES` | `anos` (1 a 50 ou null) | `data.anos` |
 | GET | `/api/health` | Health check (tambem responde em `/health`) | Publico | - | `status`, `timestamp` |

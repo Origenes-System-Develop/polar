@@ -28,7 +28,11 @@ import type {
   UpdateOcorrenciaPayload,
   UpdateTurmaPayload,
   UpdateUsuarioPayload,
-  Usuario
+  Usuario,
+  AvisoResponsavel,
+  Categoria,
+  DadosPrivacidade,
+  LinhaRelatorio
 } from "./domain";
 
 function turmaName(turmas: Turma[], turmaId: string): string {
@@ -193,6 +197,7 @@ export async function listHistoricoOcorrencia(id: string): Promise<OcorrenciaHis
 
 export interface CienciaOcorrencia {
   caminho: string | null;
+  expiraEm: string;
   cienciaEm: string | null;
   responsavelNome: string;
   responsavelContato: string;
@@ -208,7 +213,8 @@ export interface ResumoCiencia {
   escola: string | null;
   aluno: string;
   data: string;
-  categoria: string;
+  categoria: string | null;
+  encarregadoEmail: string;
   cienciaEm: string | null;
 }
 
@@ -362,6 +368,48 @@ export async function registrarExportacao(formato: "csv" | "xlsx" | "pdf", filtr
   await apiRequest("/relatorios/exportacoes", { method: "POST", body: JSON.stringify({ formato, filtros }) });
 }
 
+// Exportacao completa (direcao e ADM): a API anota e so entao devolve as linhas com o texto.
+export async function exportarCompleto(formato: "csv" | "xlsx", filtros: RelatorioOcorrenciasFiltro): Promise<LinhaRelatorio[]> {
+  const response = await apiRequest<ApiData<LinhaRelatorio[]>>("/relatorios/exportacoes", {
+    method: "POST",
+    body: JSON.stringify({ formato, filtros, completa: true })
+  });
+  return response.data;
+}
+
 export async function registrarCompartilhamento(ocorrenciaId: string, canal: "copiar" | "whatsapp"): Promise<void> {
   await apiRequest(`/ocorrencias/${ocorrenciaId}/ciencia/compartilhamento`, { method: "POST", body: JSON.stringify({ canal }) });
+}
+
+export async function renovarLinkCiencia(ocorrenciaId: string): Promise<CienciaOcorrencia> {
+  return (await apiRequest<ApiData<CienciaOcorrencia>>(`/ocorrencias/${ocorrenciaId}/ciencia/novo-link`, { method: "POST" })).data;
+}
+
+export async function definirAvisoResponsavel(valor: AvisoResponsavel): Promise<AvisoResponsavel> {
+  const response = await apiRequest<ApiData<AvisoResponsavel>>("/escola/aviso-responsavel", {
+    method: "PUT",
+    body: JSON.stringify(valor)
+  });
+  return response.data;
+}
+
+export async function definirPrivacidade(valor: DadosPrivacidade): Promise<DadosPrivacidade> {
+  const response = await apiRequest<ApiData<DadosPrivacidade>>("/escola/privacidade", { method: "PUT", body: JSON.stringify(valor) });
+  return response.data;
+}
+
+export async function listTodasCategorias(): Promise<Categoria[]> {
+  return (await apiRequest<ApiData<Categoria[]>>("/categorias/todas")).data;
+}
+
+export async function criarCategoria(nome: string): Promise<Categoria> {
+  return (await apiRequest<ApiData<Categoria>>("/categorias", { method: "POST", body: JSON.stringify({ nome }) })).data;
+}
+
+export async function definirCategoriaAtiva(id: string, ativa: boolean): Promise<Categoria> {
+  const response = await apiRequest<ApiData<Categoria>>(`/categorias/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ ativa })
+  });
+  return response.data;
 }

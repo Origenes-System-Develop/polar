@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
+import { PrioridadeOcorrencia } from "../../shared/domain.js";
 import type { Services } from "../../shared/services.js";
 
 export const renomearEscolaSchema = z.object({
@@ -22,6 +23,21 @@ export const prazoAuditoriaSchema = z.object({
   anos: z.number().int().min(1, "O prazo minimo e de 1 ano.").max(50).nullable()
 });
 
+export const avisoResponsavelSchema = z.object({
+  prioridadeMinima: z.nativeEnum(PrioridadeOcorrencia),
+  mostrarCategoria: z.boolean()
+});
+
+const textoCurto = (max: number) => z.string().trim().max(max);
+
+export const privacidadeSchema = z.object({
+  controlador: textoCurto(200),
+  encarregadoNome: textoCurto(120),
+  encarregadoEmail: z.union([z.literal(""), textoCurto(160).email("E-mail do encarregado invalido.")]),
+  baseLegal: textoCurto(500),
+  canalAtendimento: textoCurto(300)
+});
+
 export class EscolaController {
   constructor(private readonly services: Services) {}
 
@@ -37,6 +53,16 @@ export class EscolaController {
   definirPrazoAuditoria = async (req: Request, res: Response): Promise<Response> => {
     const { anos } = prazoAuditoriaSchema.parse(req.body);
     return res.json({ data: { anos: await this.services.escola.definirPrazoAuditoria(anos, req.usuario!.id) } });
+  };
+
+  definirAvisoResponsavel = async (req: Request, res: Response): Promise<Response> => {
+    const valor = avisoResponsavelSchema.parse(req.body);
+    return res.json({ data: await this.services.escola.definirAvisoResponsavel(valor, req.usuario!.id) });
+  };
+
+  definirPrivacidade = async (req: Request, res: Response): Promise<Response> => {
+    const valor = privacidadeSchema.parse(req.body);
+    return res.json({ data: await this.services.escola.definirPrivacidade(valor, req.usuario!.id) });
   };
 
   renomear = async (req: Request, res: Response): Promise<Response> => {

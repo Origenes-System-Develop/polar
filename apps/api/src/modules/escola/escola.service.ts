@@ -4,11 +4,17 @@ import type { ConfiguracaoRepository } from "../../shared/database/repositories/
 import {
   CURSOS_TECNICOS,
   NOME_ESCOLA,
+  AVISO_RESPONSAVEL,
   PRAZO_AUDITORIA,
+  PRIVACIDADE,
+  lerAvisoResponsavel,
   lerCursosTecnicos,
+  lerPrivacidade,
   lerPrazoAuditoria,
   nomeDaEscola,
-  type CursosTecnicos
+  type AvisoResponsavel,
+  type CursosTecnicos,
+  type DadosPrivacidade
 } from "../../shared/escola.js";
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
 
@@ -19,12 +25,59 @@ export class EscolaService {
     private readonly config: AppConfig
   ) {}
 
-  async dados(): Promise<{ nome: string | null; cursosTecnicos: CursosTecnicos; prazoAuditoriaAnos: number | null }> {
+  async dados(): Promise<{
+    nome: string | null;
+    cursosTecnicos: CursosTecnicos;
+    prazoAuditoriaAnos: number | null;
+    avisoResponsavel: AvisoResponsavel;
+    privacidade: DadosPrivacidade;
+  }> {
     return {
       nome: await nomeDaEscola(this.configuracoes, this.config.schoolName),
       cursosTecnicos: await lerCursosTecnicos(this.configuracoes),
-      prazoAuditoriaAnos: await lerPrazoAuditoria(this.configuracoes)
+      prazoAuditoriaAnos: await lerPrazoAuditoria(this.configuracoes),
+      avisoResponsavel: await lerAvisoResponsavel(this.configuracoes),
+      privacidade: await lerPrivacidade(this.configuracoes)
     };
+  }
+
+  // Parte publica, para a pagina de privacidade e a de ciencia (sem login).
+  async publico(): Promise<{
+    nome: string | null;
+    privacidade: DadosPrivacidade;
+    mostrarCategoriaNoAviso: boolean;
+  }> {
+    return {
+      nome: await nomeDaEscola(this.configuracoes, this.config.schoolName),
+      privacidade: await lerPrivacidade(this.configuracoes),
+      mostrarCategoriaNoAviso: (await lerAvisoResponsavel(this.configuracoes)).mostrarCategoria
+    };
+  }
+
+  async definirAvisoResponsavel(valor: AvisoResponsavel, usuarioId: string): Promise<AvisoResponsavel> {
+    await this.salvar(AVISO_RESPONSAVEL, valor, "AVISO_RESPONSAVEL_DEFINIDO", usuarioId, { ...valor });
+    return valor;
+  }
+
+  async definirPrivacidade(valor: DadosPrivacidade, usuarioId: string): Promise<DadosPrivacidade> {
+    // A auditoria guarda so quais campos mudaram: o encarregado e uma pessoa.
+    const antes = await lerPrivacidade(this.configuracoes);
+    const campos = (Object.keys(valor) as Array<keyof DadosPrivacidade>).filter((campo) => valor[campo] !== antes[campo]);
+    await this.salvar(PRIVACIDADE, valor, "PRIVACIDADE_DEFINIDA", usuarioId, { campos });
+    return valor;
+  }
+
+  private async salvar(chave: string, valor: object, acao: string, usuarioId: string, metadata: Record<string, unknown>) {
+    await this.configuracoes.set(chave, JSON.stringify(valor));
+    await this.audit.create({
+      id: novoId(),
+      usuarioId,
+      acao,
+      entidade: "configuracoes",
+      entidadeId: null,
+      metadata,
+      criadoEm: agoraIso()
+    });
   }
 
   // Quem apaga o que passou do prazo e o banco (funcao limpar_auditoria, agendada no pg_cron).

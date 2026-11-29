@@ -15,6 +15,10 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Adicionado
 
+- Configurações: aviso ao responsável (prioridade mínima do e-mail e categoria no aviso), categorias de
+  ocorrência (criar e desativar) e dados de privacidade (controlador, encarregado, base legal e canal).
+- Link de ciência com validade de 30 dias e botão "Gerar novo link"; chave própria opcional (`CIENCIA_SECRET`).
+- Aviso, antes de gravar, quando o texto parece ter CPF, telefone, e-mail, laudo, CID, diagnóstico ou atestado.
 - Tela de auditoria para o administrador, com filtros por pessoa, ação, assunto e período; a consulta passa a
   ser paginada.
 - A auditoria registra quem abriu uma ocorrência ou a ficha de um aluno, relatórios consultados e exportados,
@@ -29,6 +33,13 @@ quem entrava com o nome passa a entrar com o e-mail.
 - A sessão fica em cookie `HttpOnly` e `SameSite=Strict`; o token deixa de ir no corpo da resposta, no
   cabeçalho `Authorization` e no `localStorage`. Escrita vinda de outra origem é recusada.
 - Login só por e-mail.
+- O assunto do e-mail à equipe deixa de levar o nome do aluno; o e-mail e a página de ciência do responsável
+  deixam de mostrar a categoria (a escola pode ligar), e por padrão o responsável só é avisado a partir da
+  prioridade média.
+- Planilha e CSV saem sem descrição, local e testemunhas; a exportação completa é da direção e do ADM, pede
+  confirmação e fica na auditoria.
+- WhatsApp: pede confirmação e leva só o primeiro nome do aluno.
+- Links de ciência enviados antes desta versão deixam de funcionar.
 - O limite de tentativas de login passa a ser contado no banco.
 - O banco recusa alterar ou apagar o histórico das ocorrências e a auditoria.
 - Apagar dados pessoais do aluno passa a incluir observações do histórico, justificativas de falta e menções

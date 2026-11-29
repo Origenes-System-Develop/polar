@@ -1,5 +1,6 @@
 import type { DatabaseClient } from "../database.js";
 import { StatusOcorrencia, type Ocorrencia, type OcorrenciaHistorico } from "../../domain.js";
+import type { LinkCiencia } from "../../ciencia.js";
 
 export interface OcorrenciaDuplicateParams {
   alunoId: string;
@@ -33,6 +34,9 @@ export interface OcorrenciaRepository {
   ): Promise<Ocorrencia | null>;
   /** Grava a ciencia do responsavel so se ainda nao houver; devolve a ocorrencia (null se nao existe). */
   registrarCiencia(id: string, em: string): Promise<Ocorrencia | null>;
+  /** Nonce e data do link de ciencia; sem link novo, nonce vazio e data nula. */
+  lerLinkCiencia(id: string): Promise<LinkCiencia>;
+  renovarLinkCiencia(id: string, link: LinkCiencia): Promise<void>;
 }
 
 export class JsonOcorrenciaRepository implements OcorrenciaRepository {
@@ -127,6 +131,16 @@ export class JsonOcorrenciaRepository implements OcorrenciaRepository {
       if (!ocorrencia) return null;
       ocorrencia.cienciaEm ??= em;
       return ocorrencia;
+    });
+  }
+
+  async lerLinkCiencia(id: string): Promise<LinkCiencia> {
+    return (await this.db.read()).linksCiencia[id] ?? { nonce: "", geradoEm: null };
+  }
+
+  async renovarLinkCiencia(id: string, link: LinkCiencia): Promise<void> {
+    await this.db.transaction((state) => {
+      state.linksCiencia[id] = link;
     });
   }
 }

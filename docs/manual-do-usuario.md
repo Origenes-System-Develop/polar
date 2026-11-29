@@ -159,6 +159,8 @@ Coordenação, direção e administrador podem abrir **Relatórios** para consul
 
 | Situação | O que fazer |
 | --- | --- |
+| Link de ciência vencido | Na ocorrência, em **Ciência do responsável**, use **Gerar novo link** |
+| Texto recusado com aviso | Tire CPF, telefone, e-mail ou dado de saúde, ou confirme para registrar mesmo assim |
 | Consultar a auditoria (administração) | Menu **Auditoria**: filtre por pessoa, ação, assunto ou período |
 | Falha no login | Confira e-mail e senha; siga a mensagem exibida. Se necessário, procure a coordenação |
 | Bloqueio temporário após tentativas inválidas | Aguarde o prazo informado antes de tentar novamente |

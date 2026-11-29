@@ -212,6 +212,8 @@ export interface DatabaseState {
   // Janelas do limite de login, pela chave (resumo SHA-256).
   tentativasLogin: Record<string, { contagem: number; expiraEm: string }>;
   categorias: Categoria[];
+  // Links de ciencia gerados de novo, por ocorrencia.
+  linksCiencia: Record<string, { nonce: string; geradoEm: string | null }>;
 }
 
 export function usuarioPublico(usuario: Usuario): UsuarioPublico {

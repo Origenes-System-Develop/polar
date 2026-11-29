@@ -1,4 +1,4 @@
-import { PRIORIDADE_LABEL, type OcorrenciaDetalhada } from "../../services/domain";
+import { PRIORIDADE_LABEL, type LinhaRelatorio, type OcorrenciaDetalhada } from "../../services/domain";
 
 const STATUS_LABEL: Record<OcorrenciaDetalhada["status"], string> = {
   REGISTRADA: "Registrada",
@@ -19,8 +19,10 @@ function dataHora(valor: string): string {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(valor));
 }
 
-export function ocorrenciasParaCsv(ocorrencias: OcorrenciaDetalhada[]): string {
-  const cabecalho = ["Data", "Aluno", "Turma", "Bimestre", "Categoria", "Prioridade", "Status", "Descrição", "Local", "Testemunhas"];
+// completa: inclui descricao, local e testemunhas (exportacao restrita a direcao e ao ADM).
+export function ocorrenciasParaCsv(ocorrencias: LinhaRelatorio[], completa = false): string {
+  const cabecalho = ["Data", "Aluno", "Turma", "Bimestre", "Categoria", "Prioridade", "Status"];
+  if (completa) cabecalho.push("Descrição", "Local", "Testemunhas");
   const linhas = ocorrencias.map((item) => [
     dataHora(item.criadoEm),
     item.aluno,
@@ -29,9 +31,7 @@ export function ocorrenciasParaCsv(ocorrencias: OcorrenciaDetalhada[]): string {
     item.categoria,
     PRIORIDADE_LABEL[item.prioridade],
     STATUS_LABEL[item.status],
-    item.descricao,
-    item.local ?? "",
-    item.testemunhas ?? ""
+    ...(completa ? [item.descricao ?? "", item.local ?? "", item.testemunhas ?? ""] : [])
   ]);
   // BOM para o Excel reconhecer UTF-8 (acentos).
   return "﻿" + [cabecalho, ...linhas].map((linha) => linha.map(celula).join(";")).join("\r\n");

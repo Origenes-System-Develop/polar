@@ -55,6 +55,8 @@ Em **Settings** → **Environment Variables**, para os ambientes **Production** 
 | `CORS_ORIGIN` | a URL pública do projeto, ex. `https://polar.vercel.app` | |
 | `BOOTSTRAP_ADMIN_PASSWORD` | *deixe vazio* | com o seed aplicado não tem função, e vazia ela evita uma consulta ao banco a cada cold start |
 
+Opcional: `CIENCIA_SECRET` (mínimo 32 caracteres), a chave dos links de ciência do responsável. Sem ela, a API deriva uma do `JWT_SECRET`. Definir ou trocar invalida os links já enviados.
+
 Gerar um `JWT_SECRET`:
 
 ```bash

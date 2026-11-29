@@ -20,19 +20,28 @@ const base: OcorrenciaDetalhada = {
 };
 
 describe("ocorrenciasParaCsv", () => {
-  it("gera cabecalho e linha com ; e BOM", () => {
-    const [cabecalho, linha] = ocorrenciasParaCsv([base]).split("\r\n");
+  it("por padrao sai sem descricao, local e testemunhas", () => {
+    const csv = ocorrenciasParaCsv([base]);
+    const [cabecalho, linha] = csv.split("\r\n");
+    expect(cabecalho).toBe("﻿Data;Aluno;Turma;Bimestre;Categoria;Prioridade;Status");
+    expect(linha).toMatch(/;Estudante 01;8A;2;Atraso;Alta;Em análise$/);
+    expect(csv).not.toContain("Chegou atrasado.");
+    expect(csv).not.toContain("Portao");
+  });
+
+  it("na exportacao completa leva tambem o texto livre", () => {
+    const [cabecalho, linha] = ocorrenciasParaCsv([base], true).split("\r\n");
     expect(cabecalho).toBe("﻿Data;Aluno;Turma;Bimestre;Categoria;Prioridade;Status;Descrição;Local;Testemunhas");
     expect(linha).toMatch(/;Estudante 01;8A;2;Atraso;Alta;Em análise;Chegou atrasado\.;Portao;$/);
   });
 
   it("escapa aspas, ponto e virgula e quebra de linha", () => {
-    const csv = ocorrenciasParaCsv([{ ...base, descricao: 'Disse "chega"; saiu\nda sala' }]);
+    const csv = ocorrenciasParaCsv([{ ...base, descricao: 'Disse "chega"; saiu\nda sala' }], true);
     expect(csv).toContain(';"Disse ""chega""; saiu\nda sala";');
   });
 
   it("neutraliza texto que o Excel leria como formula", () => {
-    const csv = ocorrenciasParaCsv([{ ...base, testemunhas: "=HYPERLINK(\"x\")" }]);
+    const csv = ocorrenciasParaCsv([{ ...base, testemunhas: "=HYPERLINK(\"x\")" }], true);
     expect(csv).toContain(`;"'=HYPERLINK(""x"")"`);
   });
 });

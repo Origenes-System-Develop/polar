@@ -495,18 +495,31 @@ t.ADM = (await entrar(contas.ADM, senhaSeed)).token;
 t.PROF = (await entrar(contas.PROF, senhaSeed)).token;
 t.COORD = (await entrar(contas.COORD, senhaSeed)).token;
 
-await caso("T42", "RF13 RN14 RN22", "Envio real dos avisos por e-mail", "Com um servidor SMTP de teste, registrar ocorrência para aluno com e-mail do responsável e conferir as mensagens recebidas.", "Avisos à coordenação, à direção e ao responsável marcados como enviados, todos por TLS; a mensagem ao responsável traz o link de ciência e não traz a descrição.", async () => {
+await caso("T42", "RF13 RN14 RN22", "Envio real dos avisos por e-mail", "Com um servidor SMTP de teste, registrar ocorrência para aluno com e-mail do responsável e conferir as mensagens recebidas.", "Avisos à coordenação, à direção e ao responsável marcados como enviados, todos por TLS; o assunto à equipe não leva o nome do aluno; a mensagem ao responsável traz o link de ciência e não traz a descrição nem a categoria; ocorrência de prioridade baixa não avisa o responsável.", async () => {
   const al = await api("POST", "/alunos", { token: t.ADM, body: { nome: "Aluno Aviso Teste", matricula: `MAIL-${sufixo}`, turmaId: aluno.turmaId, responsavelNome: "Mãe Teste", responsavelEmail: "mae.teste@exemplo.com" } });
   const descricao = "Descrição sigilosa que não pode ir ao responsável " + sufixo;
-  const o = await nova(t.PROF, { alunoId: al.j.data.id, descricao });
+  const o = await nova(t.PROF, { alunoId: al.j.data.id, descricao, prioridade: "MEDIA" });
   await new Promise(r => setTimeout(r, 1500));
   const n = (await api("GET", `/ocorrencias/${o.j.data.id}/notificacoes`, { token: t.COORD })).j.data;
   const resp = recebidas.find(m => m.para.includes("mae.teste@exemplo.com"));
-  const decod = resp ? resp.corpo.replace(/=\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : "";
+  const texto = m => m.corpo.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  const decod = resp ? texto(resp) : "";
+  // Assunto: junta as linhas dobradas e abre as palavras codificadas (=?UTF-8?Q|B?...?=).
+  const assunto = m => (/^Subject: (.*(?:\r?\n[ \t].*)*)/m.exec(m.corpo)?.[1] ?? "").replace(/\?=\s+=\?/g, "?==?")
+    .replace(/=\?utf-8\?([qb])\?(.*?)\?=/gi, (_, tipo, dados) => tipo.toLowerCase() === "b" ? Buffer.from(dados, "base64").toString("utf8")
+      : Buffer.from(dados.replace(/_/g, " ").replace(/=([0-9A-F]{2})/gi, (__, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8"));
+  const assuntos = recebidas.map(assunto);
+  const nomeNoAssunto = assuntos.some(a => a.includes("Aviso Teste"));
+  // O link de ciencia e aleatorio e pode conter qualquer letra: tira antes de procurar a categoria.
+  const categoriaAoResponsavel = /categoria|Atraso/i.test(decod.replace(/https?:\/\/\S+/g, ""));
+  const baixa = await nova(t.PROF, { alunoId: al.j.data.id, prioridade: "BAIXA" });
+  await new Promise(r => setTimeout(r, 800));
+  const avisosBaixa = (await api("GET", `/ocorrencias/${baixa.j.data.id}/notificacoes`, { token: t.COORD })).j.data;
+  const semResponsavel = avisosBaixa.find(x => x.destinatario === "RESPONSAVEL")?.resultado === "NAO_ENVIADO";
   const temLink = /\/ciencia\//.test(decod);
   const vazou = decod.includes(sufixo) && decod.includes("sigilosa");
   const todasComTls = recebidas.length > 0 && recebidas.every(m => m.tls);
-  return { ok: o.s === 201 && n.length >= 3 && n.every(x => x.resultado === "ENVIADO") && !!resp && temLink && !vazou && todasComTls, obtido: `registro ${o.s}; ${recebidas.length} mensagens recebidas pelo SMTP de teste, ${todasComTls ? "todas por TLS (STARTTLS)" : "nem todas por TLS"}; avisos: ${n.map(x => `${x.destinatario} ${x.resultado}`).join(", ")}; link de ciência na mensagem ao responsável: ${temLink ? "sim" : "não"}; descrição na mensagem: ${vazou ? "sim" : "não"}` };
+  return { ok: o.s === 201 && n.length >= 3 && n.every(x => x.resultado === "ENVIADO") && !!resp && temLink && !vazou && todasComTls && assuntos.every(Boolean) && !nomeNoAssunto && !categoriaAoResponsavel && semResponsavel, obtido: `registro ${o.s}; ${recebidas.length} mensagens recebidas pelo SMTP de teste, ${todasComTls ? "todas por TLS (STARTTLS)" : "nem todas por TLS"}; avisos: ${n.map(x => `${x.destinatario} ${x.resultado}`).join(", ")}; link de ciência na mensagem ao responsável: ${temLink ? "sim" : "não"}; descrição na mensagem: ${vazou ? "sim" : "não"}; nome no assunto: ${nomeNoAssunto ? "sim" : "não"}; categoria ao responsável: ${categoriaAoResponsavel ? "sim" : "não"}; prioridade baixa avisa o responsável: ${semResponsavel ? "não" : "sim"}` };
 });
 smtp.close();
 

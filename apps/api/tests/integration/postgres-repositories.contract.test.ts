@@ -621,6 +621,23 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     await repos.audit.create({ ...base, id: novoId(), acao: "CIENCIA_RESPONSAVEL" });
   });
 
+  it("grava e le o link de ciencia e as categorias da escola", async () => {
+    const { ocorrencia } = await ocorrenciaComHistorico("Aluno Link", "Registro para o link de ciencia.");
+    expect(await repos.ocorrencias.lerLinkCiencia(ocorrencia.id)).toEqual({ nonce: "", geradoEm: null });
+    const link = { nonce: "abc123", geradoEm: "2026-11-29T12:00:00.000Z" };
+    await repos.ocorrencias.renovarLinkCiencia(ocorrencia.id, link);
+    expect(await repos.ocorrencias.lerLinkCiencia(ocorrencia.id)).toEqual(link);
+
+    const nome = `Categoria ${novoId().slice(0, 8)}`;
+    const criada = await repos.categorias.criar({ id: novoId(), nome, ativa: true });
+    expect((await repos.categorias.listAtivas()).at(-1)?.nome).toBe(nome);
+    await expect(repos.categorias.criar({ id: novoId(), nome, ativa: true })).rejects.toThrow(/Ja existe/);
+    expect(await repos.categorias.definirAtiva(criada.id, false)).toEqual({ ...criada, ativa: false });
+    expect(await repos.categorias.definirAtiva("nao-existe", true)).toBeNull();
+    expect((await repos.categorias.listTodas()).some((item) => item.id === criada.id)).toBe(true);
+    await consultar("DELETE FROM categorias_ocorrencia WHERE id = $1", [criada.id]);
+  });
+
   it("grava e le a versao do token", async () => {
     const usuario = novoUsuario();
     await repos.users.create(usuario);

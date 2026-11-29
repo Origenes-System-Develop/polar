@@ -15,6 +15,7 @@ export type Permission =
   | "usuarios:manage"
   | "usuarios:senha"
   | "relatorios:view"
+  | "relatorios:exportar-completo"
   | "configuracoes:manage"
   | "auditoria:view";
 
@@ -35,7 +36,8 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     "ocorrencias:status:encerrar",
     "ocorrencias:status:devolver",
     "usuarios:senha",
-    "relatorios:view"
+    "relatorios:view",
+    "relatorios:exportar-completo"
   ],
   ADM: [
     "dashboard:view",
@@ -48,6 +50,7 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     "usuarios:manage",
     "usuarios:senha",
     "relatorios:view",
+    "relatorios:exportar-completo",
     "configuracoes:manage",
     "auditoria:view"
   ]

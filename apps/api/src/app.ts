@@ -23,6 +23,7 @@ import { relatoriosRoutes } from "./modules/relatorios/relatorios.routes.js";
 import { auditoriaRoutes } from "./modules/auditoria/auditoria.routes.js";
 import { cienciaRoutes } from "./modules/ciencia/ciencia.routes.js";
 import { categoriasRoutes } from "./modules/categorias/categorias.routes.js";
+import { publicoRoutes } from "./modules/publico/publico.routes.js";
 
 export interface CreateAppOptions {
   config?: AppConfig;
@@ -109,6 +110,7 @@ export async function createApp(options: CreateAppOptions = {}) {
   app.use("/api/escola", escolaRoutes(container.services));
   app.use("/api/ciencia", cienciaRoutes(container.services));
   app.use("/api/categorias", categoriasRoutes(container.services));
+  app.use("/api/publico", publicoRoutes(container.services));
 
   if (serveSpa) {
     app.use(express.static(webDist));

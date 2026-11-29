@@ -113,7 +113,10 @@ describe("Leituras, exportacoes e compartilhamentos", () => {
 
     const registros = (await consultar({ acao: "RELATORIO_EXPORTADO" })).data;
     expect(registros.map((r) => r.metadata)).toEqual(
-      expect.arrayContaining([{ formato: "csv", filtros: { bimestre: 1 } }, { formato: "pdf", filtros: {} }])
+      expect.arrayContaining([
+        { formato: "csv", filtros: { bimestre: 1 }, completa: false },
+        { formato: "pdf", filtros: {}, completa: false }
+      ])
     );
     expect(registros).toHaveLength(2);
   });

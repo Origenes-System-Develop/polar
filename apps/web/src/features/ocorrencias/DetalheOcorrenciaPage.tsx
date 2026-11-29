@@ -16,7 +16,7 @@ import {
   type OcorrenciaHistorico,
   type StatusOcorrencia
 } from "../../services/domain";
-import { getCienciaOcorrencia, listNotificacoesOcorrencia, listOcorrenciasDetalhadas, registrarCompartilhamento, type CienciaOcorrencia } from "../../services/school.service";
+import { getCienciaOcorrencia, listNotificacoesOcorrencia, listOcorrenciasDetalhadas, registrarCompartilhamento, renovarLinkCiencia, type CienciaOcorrencia } from "../../services/school.service";
 import { getOcorrenciaDetalhada, listHistoricoOcorrencia, updateOcorrenciaStatus } from "./ocorrencias.service";
 import { statusPendentes } from "./pendencias";
 import { PrioridadeBadge, StatusBadge } from "./status";
@@ -346,7 +346,7 @@ export function DetalheOcorrenciaPage() {
             if (encerrar) void changeStatus(encerrar);
           }}
         />
-        {ciencia ? <CardCiencia ocorrenciaId={ocorrencia.id} ciencia={ciencia} aluno={ocorrencia.aluno} copiado={linkCopiado} onCopiado={() => setLinkCopiado(true)} /> : null}
+        {ciencia ? <CardCiencia ocorrenciaId={ocorrencia.id} onRenovado={(nova) => { setCiencia(nova); setLinkCopiado(false); }} ciencia={ciencia} aluno={ocorrencia.aluno} copiado={linkCopiado} onCopiado={() => setLinkCopiado(true)} /> : null}
         <Card title="Avisos enviados">
           {notificacoes.length === 0 ? (
             <p className="muted">Nenhum aviso foi enviado para esta ocorrência.</p>
@@ -369,22 +369,41 @@ export function DetalheOcorrenciaPage() {
 
 function CardCiencia({
   ocorrenciaId,
+  onRenovado,
   ciencia,
   aluno,
   copiado,
   onCopiado
 }: {
   ocorrenciaId: string;
+  onRenovado: (ciencia: CienciaOcorrencia) => void;
   ciencia: CienciaOcorrencia;
   aluno: string;
   copiado: boolean;
   onCopiado: () => void;
 }) {
   const link = ciencia.caminho ? `${window.location.origin}${ciencia.caminho}` : null;
+  // Vai por um canal de fora da escola: so o primeiro nome do aluno.
+  const primeiroNome = aluno.trim().split(/\s+/)[0] ?? aluno;
   const texto = link
-    ? `Olá${ciencia.responsavelNome ? `, ${ciencia.responsavelNome}` : ""}. A escola registrou uma ocorrência envolvendo ${aluno}. ` +
+    ? `Olá${ciencia.responsavelNome ? `, ${ciencia.responsavelNome}` : ""}. A escola registrou uma ocorrência envolvendo ${primeiroNome}. ` +
       `Por favor, confirme que recebeu este aviso: ${link}`
     : "";
+  const vencido = Date.parse(ciencia.expiraEm) < Date.now();
+  const [confirmando, setConfirmando] = useState(false);
+  const [renovando, setRenovando] = useState(false);
+
+  async function gerarNovo() {
+    setRenovando(true);
+    try {
+      onRenovado(await renovarLinkCiencia(ocorrenciaId));
+      setErro("");
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Não foi possível gerar um link novo. Tente de novo.");
+    } finally {
+      setRenovando(false);
+    }
+  }
   const whatsapp = link ? linkWhatsapp(ciencia.responsavelContato, texto) : null;
   const [erro, setErro] = useState("");
 
@@ -425,24 +444,42 @@ function CardCiencia({
         </p>
       )}
       {link && !ciencia.cienciaEm ? (
-        <div className="actions-row">
-          {whatsapp ? (
-            <Button variant="secondary" icon={<MessageCircle size={18} />} onClick={() => void compartilhar("whatsapp")}>
-              Enviar pelo WhatsApp
+        <>
+          <p className="muted">
+            {vencido ? "O link venceu em " : "O link vale até "}
+            <time dateTime={ciencia.expiraEm}>{formatarDataHora(ciencia.expiraEm)}</time>.
+          </p>
+          <div className="actions-row">
+            {vencido ? null : whatsapp ? (
+              <Button variant="secondary" icon={<MessageCircle size={18} />} onClick={() => setConfirmando(true)}>
+                Enviar pelo WhatsApp
+              </Button>
+            ) : (
+              <span className="muted">Sem telefone do responsável no cadastro do aluno.</span>
+            )}
+            {vencido ? null : (
+              <Button variant="ghost" icon={<Copy size={18} />} onClick={() => void compartilhar("copiar")}>
+                {copiado ? "Link copiado" : "Copiar link"}
+              </Button>
+            )}
+            <Button variant="ghost" disabled={renovando} onClick={() => void gerarNovo()}>
+              {renovando ? "Gerando..." : "Gerar novo link"}
             </Button>
-          ) : (
-            <span className="muted">Sem telefone do responsável no cadastro do aluno.</span>
-          )}
-          <Button
-            variant="ghost"
-            icon={<Copy size={18} />}
-            onClick={() => void compartilhar("copiar")}
-          >
-            {copiado ? "Link copiado" : "Copiar link"}
-          </Button>
-        </div>
+          </div>
+        </>
       ) : null}
       {erro ? <p role="alert">{erro}</p> : null}
+      <ConfirmDialog
+        open={confirmando}
+        title="Enviar pelo WhatsApp"
+        message={`Envie somente ao responsável legal cadastrado: ${ciencia.responsavelNome || "sem nome no cadastro"}, ${ciencia.responsavelContato}. O envio fica registrado na auditoria.`}
+        confirmLabel="Abrir o WhatsApp"
+        onConfirm={() => {
+          setConfirmando(false);
+          void compartilhar("whatsapp");
+        }}
+        onCancel={() => setConfirmando(false)}
+      />
     </Card>
   );
 }

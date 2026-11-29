@@ -43,6 +43,8 @@ import { FaltasService } from "../modules/faltas/faltas.service.js";
 import { DashboardService } from "../modules/dashboard/dashboard.service.js";
 import { RelatoriosService } from "../modules/relatorios/relatorios.service.js";
 import { AuditoriaService } from "../modules/auditoria/auditoria.service.js";
+import { CategoriasService } from "../modules/categorias/categorias.service.js";
+import { segredoDaCiencia } from "./ciencia.js";
 
 export interface Repositories {
   users: UserRepository;
@@ -76,7 +78,7 @@ export interface Services {
   ciencia: CienciaService;
   // Contadores do limite de login, usados direto pelo middleware.
   tentativasLogin: TentativaLoginRepository;
-  categorias: CategoriaRepository;
+  categorias: CategoriasService;
 }
 
 export interface ServiceContainer {
@@ -140,6 +142,7 @@ export async function createServiceContainer(
 
   const auth = new AuthService(repositories.users, repositories.audit, config, repositories.configuracoes);
   const escola = new EscolaService(repositories.configuracoes, repositories.audit, config);
+  const segredoCiencia = segredoDaCiencia(config.cienciaSecret, config.jwtSecret);
   const services: Services = {
     auth,
     users: new UsersService(repositories.users, repositories.audit),
@@ -155,7 +158,8 @@ export async function createServiceContainer(
       repositories.categorias,
       enviarEmail,
       config.appUrl,
-      config.jwtSecret
+      segredoCiencia,
+      repositories.configuracoes
     ),
     notas: new NotasService(repositories.notas, repositories.alunos, repositories.audit),
     faltas: new FaltasService(repositories.faltas, repositories.alunos, repositories.audit),
@@ -164,8 +168,8 @@ export async function createServiceContainer(
     auditoria: new AuditoriaService(repositories.audit, repositories.users),
     escola,
     tentativasLogin: repositories.tentativasLogin,
-    categorias: repositories.categorias,
-    ciencia: new CienciaService(repositories.ocorrencias, repositories.alunos, repositories.audit, escola, config.jwtSecret)
+    categorias: new CategoriasService(repositories.categorias, repositories.audit),
+    ciencia: new CienciaService(repositories.ocorrencias, repositories.alunos, repositories.audit, escola, segredoCiencia)
   };
 
   await auth.bootstrapAdminIfNeeded();

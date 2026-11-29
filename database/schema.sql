@@ -155,6 +155,9 @@ CREATE TABLE IF NOT EXISTS ocorrencias (
 -- ago-set = 3, out-dez = 4, em UTC como no seed). Idempotente.
 -- Ciencia do responsavel (link do aviso por e-mail/WhatsApp). Idempotente.
 ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS ciencia_em TIMESTAMPTZ(3) NULL;
+-- Link de ciencia gerado de novo: o nonce invalida o anterior e a data recomeca o prazo.
+ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS ciencia_nonce VARCHAR(32) NOT NULL DEFAULT '';
+ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS ciencia_link_em TIMESTAMPTZ(3) NULL;
 
 -- Categoria como chave estrangeira, preenchida por gatilho a partir do texto (fim do arquivo).
 ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS categoria_id VARCHAR(64) NULL;

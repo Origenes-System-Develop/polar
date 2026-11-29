@@ -30,6 +30,12 @@ export const ACOES_AUDITORIA: Record<string, string> = {
   RELATORIO_EXPORTADO: "Exportou relatório",
   ESCOLA_RENOMEADA: "Mudou o nome da escola",
   CURSOS_TECNICOS_DEFINIDOS: "Definiu cursos técnicos",
+  AVISO_RESPONSAVEL_DEFINIDO: "Mudou o aviso ao responsável",
+  PRIVACIDADE_DEFINIDA: "Mudou os dados de privacidade",
+  CATEGORIA_CRIADA: "Criou categoria",
+  CATEGORIA_ATIVADA: "Ativou categoria",
+  CATEGORIA_DESATIVADA: "Desativou categoria",
+  CIENCIA_LINK_RENOVADO: "Gerou novo link de ciência",
   AUDITORIA_PRAZO_DEFINIDO: "Definiu o prazo da auditoria",
   AUDITORIA_LIMPA: "Limpeza da auditoria por prazo",
   NOTA_REGISTRADA: "Lançou nota",
@@ -45,5 +51,6 @@ export const ENTIDADES_AUDITORIA: Record<string, string> = {
   configuracoes: "Configurações",
   notas: "Notas",
   faltas: "Faltas",
+  categorias: "Categorias",
   audit_logs: "Auditoria"
 };

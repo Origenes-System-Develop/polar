@@ -116,6 +116,8 @@ from cron.job_run_details d join cron.job j on j.jobid = d.jobid, public.keepali
 where j.jobname = 'polar-keepalive' order by d.start_time desc limit 5;
 ```
 
+Depois de aplicar uma versão nova do `schema.sql`, rodar o arquivo inteiro de novo é seguro (ele é idempotente).
+
 No mesmo SQL Editor, agende a limpeza das janelas vencidas do limite de login (a tabela vem do `schema.sql`):
 
 ```sql

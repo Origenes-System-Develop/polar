@@ -1,4 +1,5 @@
 import { badRequest, notFound } from "../../shared/errors/app-error.js";
+import type { Ocorrencia } from "../../shared/domain.js";
 import type { AlunoRepository } from "../../shared/database/repositories/aluno.repository.js";
 import type { OcorrenciaRepository } from "../../shared/database/repositories/ocorrencia.repository.js";
 import type { TurmaRepository } from "../../shared/database/repositories/turma.repository.js";
@@ -18,6 +19,14 @@ export class RelatoriosService {
     private readonly turmas: TurmaRepository,
     private readonly alunosTurmasHistorico: AlunoTurmaHistoricoRepository
   ) { }
+
+  // O resumo nao leva o texto livre: quem precisa dele abre a ocorrencia ou pede a exportacao
+  // completa, que e restrita e anotada.
+  async resumoSemTextoLivre(filtro: RelatorioOcorrenciasFiltro = {}) {
+    const resumo = await this.ocorrenciasResumo(filtro);
+    const semTexto = <T extends Ocorrencia>({ descricao: _d, local: _l, testemunhas: _t, ...resto }: T) => resto;
+    return { ...resumo, recent: resumo.recent.map(semTexto), ocorrencias: resumo.ocorrencias.map(semTexto) };
+  }
 
   async ocorrenciasResumo(filtro: RelatorioOcorrenciasFiltro = {}) {
     const [todasOcorrencias, alunos, turmas] = await Promise.all([
