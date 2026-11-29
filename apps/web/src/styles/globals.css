@@ -405,7 +405,6 @@ textarea:focus-visible {
   /* minmax(0, 1fr) e nao 1fr: "1fr" equivale a minmax(auto, 1fr) e deixa o
      conteudo (a tabela, que tem min-width) empurrar a coluna alem da viewport,
      criando scroll horizontal na pagina inteira. */
-  .grid-4,
   .grid-3,
   .grid-2,
   .grid-2-wide,
@@ -414,6 +413,36 @@ textarea:focus-visible {
   }
 
   .greeting {
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  /* O texto divide a linha com o avatar em vez de cair para baixo dele. */
+  .greeting__text {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .greeting__text h1 {
+    font-size: clamp(1.35rem, 5.5vw, 1.9rem);
+  }
+
+  /* Indicadores em 2 colunas: os 4 numeros cabem numa tela, sem rolar um a um. */
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .stat-card__value {
+    font-size: clamp(1.8rem, 8vw, 2.6rem);
+  }
+
+  .stat-card__label {
+    font-size: 0.92rem;
+  }
+
+  /* Varios botoes no cabecalho da pagina (ex.: relatorios) quebram linha em vez de vazar. */
+  .page-header__actions {
     flex-wrap: wrap;
   }
 
@@ -494,4 +523,81 @@ textarea:focus-visible {
 .perfil-imagem p {
   margin: 0 0 var(--space-3);
   font-weight: 600;
+}
+
+/* ---------- Paginas publicas (ciencia do responsavel, privacidade, sobre) ---------- */
+
+.pagina-publica {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--color-bg);
+}
+
+.pagina-publica__texto {
+  width: min(720px, 100%);
+  padding: var(--space-6) 0;
+  line-height: 1.6;
+}
+
+.pagina-publica__texto h1 {
+  margin: var(--space-6) 0 var(--space-4);
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+}
+
+.pagina-publica__texto h2 {
+  margin: var(--space-6) 0 var(--space-2);
+  font-size: 1.1rem;
+}
+
+.pagina-publica h1 {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+}
+
+.polar-intro {
+  max-width: 850px;
+  margin: 0 auto;
+  padding: 80px 24px;
+  line-height: 1.7;
+}
+
+.polar-intro h1 {
+  font-size: clamp(32px, 5vw, 56px);
+  line-height: 1.15;
+}
+
+.polar-intro a {
+  display: inline-block;
+  padding: 12px 20px;
+  background: var(--color-primary);
+  color: #fff;
+  border-radius: 4px;
+}
+
+/* ---------- Impressao (relatorio em PDF pelo "Salvar como PDF" do navegador) ---------- */
+
+@media print {
+  .sidebar,
+  .topbar,
+  .app-shell__backdrop,
+  .page-header__actions,
+  .ui-breadcrumb,
+  .aviso {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-shell.is-collapsed {
+    display: block;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .ui-card {
+    break-inside: avoid;
+    box-shadow: none;
+  }
 }

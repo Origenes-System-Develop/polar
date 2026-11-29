@@ -15,7 +15,7 @@ const navItems = [
   { label: "Ocorrências", to: "/ocorrencias", icon: ClipboardList, permission: "ocorrencias:view" as const },
   { label: "Alunos", to: "/alunos", icon: GraduationCap, permission: "alunos:view" as const },
   { label: "Turmas", to: "/turmas", icon: BookOpen, permission: "turmas:view" as const },
-  { label: "Usuários", to: "/usuarios", icon: Users, permission: "usuarios:manage" as const },
+  { label: "Usuários", to: "/usuarios", icon: Users, permission: "usuarios:senha" as const },
   { label: "Relatórios", to: "/relatorios", icon: BarChart3, permission: "relatorios:view" as const }
 ];
 
@@ -26,7 +26,7 @@ export function Sidebar({ collapsed = false, onToggle }: { collapsed?: boolean; 
   const temAcao = statusPendentes(user?.papel).length > 0;
 
   return (
-    <aside className={`sidebar ${collapsed ? "is-collapsed" : ""}`.trim()} aria-label="Navegação principal">
+    <aside id="menu-principal" className={`sidebar ${collapsed ? "is-collapsed" : ""}`.trim()} aria-label="Navegação principal">
       <div className="sidebar__head">
         {collapsed ? (
           // Recolhido: a propria marca vira o botao; ao passar o mouse troca pelo icone de expandir.
