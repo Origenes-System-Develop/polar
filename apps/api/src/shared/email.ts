@@ -19,6 +19,9 @@ export function criarEnviarEmail(config: AppConfig): EnviarEmail | null {
     host: config.smtpHost,
     port: config.smtpPort,
     secure: config.smtpPort === 465,
+    // Fora da 465 a conexao comeca sem criptografia (STARTTLS). Sem exigir TLS, um
+    // intermediario que derrube o STARTTLS faz o aviso (nome do aluno) seguir em texto puro.
+    requireTLS: config.smtpPort !== 465,
     auth: { user: config.smtpUser, pass: config.smtpPass },
     // Roda dentro da requisicao (serverless): nao pode segurar o registro por muito tempo.
     connectionTimeout: 10_000,

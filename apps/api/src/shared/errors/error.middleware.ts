@@ -29,6 +29,11 @@ export const errorMiddleware: ErrorRequestHandler = (error, _req, res, _next) =>
     return res.status(error.statusCode).json(payload);
   }
 
+  // Violacao de unicidade do PostgreSQL que nenhum servico converteu: 409, sem expor o nome da restricao.
+  if ((error as { code?: unknown } | null)?.code === "23505") {
+    return res.status(409).json({ error: { code: "CONFLICT", message: "Registro duplicado." } });
+  }
+
   console.error("Erro nao tratado:", descreverErro(error));
   return res.status(500).json({
     error: {

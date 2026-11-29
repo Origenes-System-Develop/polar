@@ -133,6 +133,16 @@ export function UsuariosPage() {
     }
   }
 
+  // Mesma regra da API: o sistema precisa de pelo menos um ADM ativo. A propria conta
+  // tambem nao se desativa por aqui, para ninguem se trancar fora por engano.
+  const admsAtivos = usuarios.filter((u) => u.papel === "ADM" && u.ativo).length;
+  function motivoParaNaoDesativar(item: Usuario): string | null {
+    if (!item.ativo) return null;
+    if (item.id === user?.id) return "Não dá para desativar a própria conta.";
+    if (item.papel === "ADM" && admsAtivos <= 1) return "É o único administrador ativo.";
+    return null;
+  }
+
   async function handleConfirmRedefinir() {
     if (!senhaTarget) return;
     setRedefinindo(true);
@@ -179,11 +189,23 @@ export function UsuariosPage() {
                         Redefinir senha
                       </Button>
                     ) : null}
-                    {gerencia ? (
-                      <Button variant={item.ativo ? "danger" : "ghost"} onClick={() => toggleStatus(item)}>
-                        {item.ativo ? "Desativar" : "Ativar"}
-                      </Button>
-                    ) : null}
+                    {gerencia ? (() => {
+                      const motivo = motivoParaNaoDesativar(item);
+                      const motivoId = `motivo-desativar-${item.id}`;
+                      return (
+                        <>
+                          <Button
+                            variant={item.ativo ? "danger" : "ghost"}
+                            onClick={() => toggleStatus(item)}
+                            disabled={motivo !== null}
+                            aria-describedby={motivo ? motivoId : undefined}
+                          >
+                            {item.ativo ? "Desativar" : "Ativar"}
+                          </Button>
+                          {motivo ? <span id={motivoId} className="muted">{motivo}</span> : null}
+                        </>
+                      );
+                    })() : null}
                   </div>
                 )
               }

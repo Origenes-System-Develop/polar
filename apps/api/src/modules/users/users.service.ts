@@ -6,6 +6,8 @@ import type { AuditRepository } from "../../shared/database/repositories/audit.r
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
 import { gerarSenhaTemporaria } from "../../shared/senha-temporaria.js";
 
+export const ULTIMO_ADM = "O sistema precisa de pelo menos um administrador ativo.";
+
 export class UsersService {
   constructor(
     private readonly users: UserRepository,
@@ -51,7 +53,8 @@ export class UsersService {
       acao: "USUARIO_CRIADO",
       entidade: "usuarios",
       entidadeId: usuario.id,
-      metadata: { email: usuario.email, papel: usuario.papel },
+      // So o identificador (entidadeId) e o papel: o e-mail nao e necessario na auditoria (LGPD, art. 6o, III).
+      metadata: { papel: usuario.papel },
       criadoEm: now
     });
 
@@ -72,6 +75,21 @@ export class UsersService {
       const existing = await this.users.findByEmailOrNome(input.email);
       if (existing && existing.id !== id) {
         throw conflict("Outro usuario ja usa este e-mail.");
+      }
+    }
+
+    // Sem administrador ativo, so o banco recupera o acesso (item 8 do relatorio do TCC).
+    const alvo = await this.users.findById(id);
+    const perdeAdm =
+      alvo?.papel === PapelUsuario.ADM &&
+      alvo.ativo &&
+      (input.ativo === false || (input.papel !== undefined && input.papel !== PapelUsuario.ADM));
+    if (perdeAdm) {
+      const outrosAdms = (await this.users.list()).filter(
+        (u) => u.id !== id && u.papel === PapelUsuario.ADM && u.ativo
+      );
+      if (outrosAdms.length === 0) {
+        throw conflict(ULTIMO_ADM);
       }
     }
 

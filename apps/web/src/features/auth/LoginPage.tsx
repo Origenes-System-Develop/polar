@@ -38,19 +38,21 @@ export function LoginPage() {
 
   return (
     <main className="login-page">
-      <section className="login-about" aria-labelledby="login-about-title">
+      {/* Em janela baixa o painel rola por dentro (o formulario ao lado fica sempre visivel);
+          tabIndex deixa o teclado chegar ate ele e rola-lo (WCAG 2.1.1). */}
+      <section className="login-about" role="region" aria-labelledby="login-about-title" tabIndex={0}>
         <h1 id="login-about-title">
           O livro de ocorrências da escola, <strong>sem folha perdida</strong>.
         </h1>
 
         <p>
           O professor registra. A coordenação analisa e resolve. A direção encerra. Cada passo fica no histórico, com
-          nome, data e hora, e ninguém apaga.
+          nome, data e hora, e o histórico não é editado pelo sistema.
         </p>
 
         <h2>Para quem registra</h2>
         <p>
-          Aluno, categoria, gravidade e o que aconteceu, numa tela só. Depois você acompanha em que etapa está cada
+          Aluno, categoria, prioridade e o que aconteceu, numa tela só. Depois você acompanha em que etapa está cada
           ocorrência que abriu.
         </p>
 

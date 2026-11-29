@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import type { Falta } from "../../domain.js";
-import type { FaltaRepository } from "../repositories/falta.repository.js";
+import { FALTA_REPETIDA, type FaltaRepository } from "../repositories/falta.repository.js";
+import { conflict } from "../../errors/app-error.js";
 import { dateOnlyFromDb, dbDateTime, isoFromDbRequired } from "./postgres-client.js";
 
 interface FaltaRow {
@@ -28,15 +29,25 @@ const COLUNAS = "id, aluno_id, data, justificativa, registrada_por_id, criado_em
 export class PostgresFaltaRepository implements FaltaRepository {
   constructor(private readonly pool: Pool) {}
 
+  // O servico ja confere antes; aqui fica a segunda barreira, para duas requisicoes
+  // quase simultaneas que passem juntas pela conferencia.
   async create(falta: Falta): Promise<Falta> {
-    await this.pool.query(`INSERT INTO faltas (${COLUNAS}) VALUES ($1, $2, $3, $4, $5, $6)`, [
-      falta.id,
-      falta.alunoId,
-      falta.data,
-      falta.justificativa,
-      falta.registradaPorId,
-      dbDateTime(falta.criadoEm)
-    ]);
+    try {
+      await this.pool.query(`INSERT INTO faltas (${COLUNAS}) VALUES ($1, $2, $3, $4, $5, $6)`, [
+        falta.id,
+        falta.alunoId,
+        falta.data,
+        falta.justificativa,
+        falta.registradaPorId,
+        dbDateTime(falta.criadoEm)
+      ]);
+    } catch (erro) {
+      const { code, constraint } = erro as { code?: string; constraint?: string };
+      if (code === "23505" && constraint === "uq_faltas_aluno_data") {
+        throw conflict(FALTA_REPETIDA);
+      }
+      throw erro;
+    }
     return falta;
   }
 

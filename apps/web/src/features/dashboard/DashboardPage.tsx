@@ -177,7 +177,7 @@ export function DashboardPage() {
                   { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} /> },
                   {
                     key: "prioridade",
-                    header: "Gravidade",
+                    header: "Prioridade",
                     render: (item) => <PrioridadeBadge prioridade={item.prioridade} />
                   },
                   {

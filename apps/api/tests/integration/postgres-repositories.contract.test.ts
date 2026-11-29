@@ -391,4 +391,42 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     });
     expect(outroCriador).toBeNull();
   });
+
+  // T36: a restricao uq_faltas_aluno_data virava 500 INTERNAL_ERROR.
+  it("recusa segunda falta do mesmo aluno no mesmo dia (409, nao 500)", async () => {
+    const now = agoraIso();
+    const usuario = novoUsuario();
+    await repos.users.create(usuario);
+
+    const turma: Turma = {
+      id: novoId(),
+      nome: `Turma Falta ${novoId().slice(0, 6)}`,
+      anoLetivo: 2026,
+      turno: "Manhã",
+      tipoEnsino: TipoEnsino.REGULAR,
+      ativa: true,
+      criadoEm: now,
+      atualizadoEm: now
+    };
+    await repos.turmas.create(turma);
+
+    const aluno: Aluno = {
+      id: novoId(),
+      nome: "Aluno Falta",
+      matricula: `M-${novoId().slice(0, 8)}`,
+      turmaId: turma.id,
+      responsavelNome: "",
+      responsavelContato: "",
+      responsavelEmail: "",
+      ativo: true,
+      criadoEm: now,
+      atualizadoEm: now
+    };
+    await repos.alunos.create(aluno);
+
+    const base = { alunoId: aluno.id, data: "2026-11-20", justificativa: null, registradaPorId: usuario.id, criadoEm: now };
+    await repos.faltas.create({ ...base, id: novoId() });
+    await expect(repos.faltas.create({ ...base, id: novoId() })).rejects.toMatchObject({ statusCode: 409, code: "CONFLICT" });
+    expect(await repos.faltas.listByAluno(aluno.id)).toHaveLength(1);
+  });
 });
