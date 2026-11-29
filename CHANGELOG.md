@@ -15,6 +15,11 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Adicionado
 
+- Tela de auditoria para o administrador, com filtros por pessoa, ação, assunto e período; a consulta passa a
+  ser paginada.
+- A auditoria registra quem abriu uma ocorrência ou a ficha de um aluno, relatórios consultados e exportados,
+  o envio do link de ciência, a saída do sistema e a confirmação de texto na moderação.
+- Prazo de guarda da auditoria em Configurações, aplicado uma vez por mês pelo banco.
 - Sair encerra a sessão no servidor (`POST /api/auth/sair`); desativar a conta, trocar ou redefinir a senha
   e mudar o papel também derrubam as sessões abertas.
 - Categorias de ocorrência lidas do banco (`GET /api/categorias`), com `ocorrencias.categoria_id`.

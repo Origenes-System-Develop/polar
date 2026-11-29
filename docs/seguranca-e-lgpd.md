@@ -16,7 +16,7 @@
 | Política de senha | 8–72 caracteres, sem espaços nas bordas, sem caracteres de controle; troca obrigatória no primeiro login de conta criada por ADM: até a troca (tela Meu perfil), a API responde 403 `TROCA_SENHA_OBRIGATORIA` em tudo, exceto `/auth/me`, `/auth/alterar-senha` e `/auth/sair` | A07 |
 | Segredos fora do código | Tudo por variável de ambiente; `.env` no `.gitignore`; senha bootstrap fraca derruba o boot em produção | A05 |
 | Logs do servidor | Erros e falhas de e-mail são registrados sem e-mails e sem o `detail` do pg (`shared/utils/logs.ts`); o bootstrap não imprime o e-mail do admin | A09 Logging Failures |
-| Trilha de auditoria | `audit_logs` para login (sucesso/falha), criação/edição de entidades e transições de status | A09 Logging Failures |
+| Trilha de auditoria | `audit_logs` para acesso (entrada, falha, saída), criação e edição de entidades, transições de status, leitura de ocorrência e ficha de aluno (uma por pessoa e hora), relatórios consultados e exportados, envio do link de ciência e moderação confirmada; tela com filtros para o ADM; toda linha tem autor ou diz quem agiu | A09 Logging Failures |
 | Histórico e auditoria só com inclusões | Não há rota de edição (tentativa → 405) e gatilhos do banco recusam `UPDATE`, `DELETE` e `TRUNCATE` em `ocorrencia_historico` e `audit_logs`. As exceções (anonimização da LGPD e reset de base de teste) são pedidas dentro de uma transação. Quem administra o banco pode desligar o gatilho | A08 Integrity Failures |
 | Payload limitado | `express.json({ limit: "1mb" })` | — |
 
@@ -53,6 +53,8 @@ Art. 7º, e art. 14 (dados de crianças e adolescentes tratados no seu melhor in
 - O sistema é ferramenta interna da escola; não há transferência internacional nem compartilhamento externo de dados.
 
 ### Retenção
+
+A auditoria tem prazo próprio, definido em Configurações (sem número padrão: depende da escola ou da Secretaria). Uma tarefa mensal do banco apaga o que passou do prazo e registra quantas linhas saíram.
 
 Recomendação ao cliente: manter registros pelo período de vida escolar do aluno + prazo do regimento interno, e anonimizar após esse prazo. A anonimização (ADM, aluno desativado) apaga, numa transação só, nome, matrícula e dados do responsável, o texto das ocorrências, as observações do histórico e as justificativas de falta; troca por `[aluno anonimizado]` as menções ao nome e à matrícula em outras ocorrências e na auditoria; e registra quantas linhas mudaram. A busca de menções é textual: não encontra apelido nem abreviação, e não percorre observações do histórico de outras ocorrências. Os avisos por e-mail guardam só o papel do destinatário.
 

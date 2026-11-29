@@ -322,3 +322,46 @@ export async function definirCursosTecnicos(valor: CursosTecnicos): Promise<Curs
   const response = await apiRequest<ApiData<CursosTecnicos>>("/escola/cursos-tecnicos", { method: "PUT", body: JSON.stringify(valor) });
   return response.data;
 }
+
+export interface RegistroAuditoria {
+  id: string;
+  usuarioId: string | null;
+  usuarioNome: string | null;
+  acao: string;
+  entidade: string;
+  entidadeId: string | null;
+  metadata: Record<string, unknown>;
+  criadoEm: string;
+}
+
+export interface PaginaAuditoria {
+  data: RegistroAuditoria[];
+  total: number;
+  pagina: number;
+  limite: number;
+}
+
+export async function consultarAuditoria(filtro: Record<string, string | number>): Promise<PaginaAuditoria> {
+  const query = new URLSearchParams();
+  for (const [chave, valor] of Object.entries(filtro)) {
+    if (valor !== "") query.set(chave, String(valor));
+  }
+  return apiRequest<PaginaAuditoria>(`/auditoria?${query.toString()}`);
+}
+
+export async function definirPrazoAuditoria(anos: number | null): Promise<number | null> {
+  const response = await apiRequest<ApiData<{ anos: number | null }>>("/escola/prazo-auditoria", {
+    method: "PUT",
+    body: JSON.stringify({ anos })
+  });
+  return response.data.anos;
+}
+
+// Os arquivos e o link saem do sistema pelo navegador: a API anota antes.
+export async function registrarExportacao(formato: "csv" | "xlsx" | "pdf", filtros: RelatorioOcorrenciasFiltro): Promise<void> {
+  await apiRequest("/relatorios/exportacoes", { method: "POST", body: JSON.stringify({ formato, filtros }) });
+}
+
+export async function registrarCompartilhamento(ocorrenciaId: string, canal: "copiar" | "whatsapp"): Promise<void> {
+  await apiRequest(`/ocorrencias/${ocorrenciaId}/ciencia/compartilhamento`, { method: "POST", body: JSON.stringify({ canal }) });
+}

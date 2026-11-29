@@ -123,6 +123,12 @@ select cron.schedule('polar-limpar-tentativas', '23 3 * * *',
   $$delete from public.tentativas_login where expira_em < now()$$);
 ```
 
+E a limpeza mensal da auditoria que passou do prazo definido em Configurações (sem prazo, não apaga nada):
+
+```sql
+select cron.schedule('polar-limpar-auditoria', '37 3 1 * *', $$select public.limpar_auditoria()$$);
+```
+
 O workflow `keepalive.yml` continua como alarme: se o projeto pausar mesmo assim, ele falha e o GitHub avisa por e-mail. Aí é retomar em **Project → Resume project**, e a única garantia é o plano Pro.
 
 ---

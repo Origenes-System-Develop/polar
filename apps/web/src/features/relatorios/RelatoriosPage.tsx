@@ -7,7 +7,7 @@ import { CampoData, paraIso } from "../../components/ui/CampoData";
 import { Select } from "../../components/ui/Select";
 import { Table } from "../../components/ui/Table";
 import type { RelatorioOcorrencias, Turma } from "../../services/domain";
-import { getRelatorioOcorrencias, listTurmas } from "../../services/school.service";
+import { getRelatorioOcorrencias, listTurmas, registrarExportacao } from "../../services/school.service";
 import { baixarCsv, ocorrenciasParaCsv } from "./csv";
 import { ocorrenciasParaXlsx } from "./planilha";
 import { baixarXlsx } from "./xlsx";
@@ -34,6 +34,24 @@ export function RelatoriosPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const filtro = {
+    turmaId: turmaId || undefined,
+    dataInicio: dataInicio || (ano ? `${ano}-01-01` : undefined),
+    dataFim: dataFim || (ano ? `${ano}-12-31` : undefined),
+    bimestre: bimestre ? Number(bimestre) : undefined
+  };
+
+  // Toda saida de dados fica na auditoria: sem a anotacao, o arquivo nao e gerado.
+  async function exportar(formato: "csv" | "xlsx" | "pdf", gerar: () => void) {
+    try {
+      await registrarExportacao(formato, filtro);
+      setError("");
+      gerar();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível registrar a exportação. Tente de novo.");
+    }
+  }
+
   useEffect(() => {
     let active = true;
     async function loadTurmas() {
@@ -58,7 +76,7 @@ export function RelatoriosPage() {
           dataInicio: dataInicio || (ano ? `${ano}-01-01` : undefined),
           dataFim: dataFim || (ano ? `${ano}-12-31` : undefined),
           bimestre: bimestre ? Number(bimestre) : undefined
-      });
+        });
         if (!active) return;
         setRelatorio(data);
         setError("");
@@ -105,7 +123,10 @@ export function RelatoriosPage() {
               variant="secondary"
               icon={<Download size={18} />}
               disabled={loading || total === 0}
-              onClick={() => relatorio && baixarXlsx(ocorrenciasParaXlsx(relatorio.ocorrencias), `ocorrencias-${ano || "todos-os-anos"}.xlsx`)}
+              onClick={() =>
+                relatorio &&
+                void exportar("xlsx", () => baixarXlsx(ocorrenciasParaXlsx(relatorio.ocorrencias), `ocorrencias-${ano || "todos-os-anos"}.xlsx`))
+              }
             >
               Baixar planilha (Excel)
             </Button>
@@ -113,12 +134,15 @@ export function RelatoriosPage() {
               variant="secondary"
               icon={<FileText size={18} />}
               disabled={loading || total === 0}
-              onClick={() => relatorio && baixarCsv(ocorrenciasParaCsv(relatorio.ocorrencias), `ocorrencias-${ano || "todos-os-anos"}.csv`)}
+              onClick={() =>
+                relatorio &&
+                void exportar("csv", () => baixarCsv(ocorrenciasParaCsv(relatorio.ocorrencias), `ocorrencias-${ano || "todos-os-anos"}.csv`))
+              }
             >
               Baixar CSV
             </Button>
             {/* PDF pela impressao do navegador ("Salvar como PDF"): o CSS de impressao tira menu e botoes. */}
-            <Button variant="secondary" icon={<Printer size={18} />} disabled={loading || total === 0} onClick={() => window.print()}>
+            <Button variant="secondary" icon={<Printer size={18} />} disabled={loading || total === 0} onClick={() => void exportar("pdf", () => window.print())}>
               Imprimir ou salvar PDF
             </Button>
           </>

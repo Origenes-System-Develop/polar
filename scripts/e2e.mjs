@@ -431,6 +431,21 @@ await caso("T41", "RNF09", "Limite de tentativas por endereço", "Errar 21 vezes
   return { ok: r.slice(0, 20).every(s => s === 401) && r[20] === 429, obtido: `1ª a 20ª: ${[...new Set(r.slice(0, 20))].join("/")}; 21ª: ${r[20]}` };
 });
 
+await caso("T43", "RF17", "Auditoria de leituras, exportações e compartilhamento", "Coordenação abre uma ocorrência, exporta um relatório e copia o link de ciência; a administração consulta a auditoria por ação.", "200 e 204; um registro de cada ação (consulta, exportação e compartilhamento), com a coordenação como autora; filtro e limite respeitados.", async () => {
+  const o = await nova(t.PROF);
+  const id = o.j.data.id;
+  const a = await api("GET", `/ocorrencias/${id}`, { token: t.COORD });
+  const b = await api("POST", "/relatorios/exportacoes", { token: t.COORD, body: { formato: "csv" } });
+  const c = await api("POST", `/ocorrencias/${id}/ciencia/compartilhamento`, { token: t.COORD, body: { canal: "copiar" } });
+  const coord = (await api("GET", "/auth/me", { token: t.COORD })).j.user.id;
+  const de = async (acao, extra = "") => (await api("GET", `/auditoria?acao=${acao}&usuarioId=${coord}&limite=1${extra}`, { token: t.ADM })).j;
+  const lida = await de("OCORRENCIA_CONSULTADA", `&entidadeId=${id}`);
+  const exportada = await de("RELATORIO_EXPORTADO");
+  const enviada = await de("CIENCIA_LINK_COMPARTILHADO", `&entidadeId=${id}`);
+  const ok = a.s === 200 && b.s === 204 && c.s === 204 && [lida, exportada, enviada].every(x => x.total === 1 && x.data.length === 1);
+  return { ok, obtido: `consulta ${a.s}; exportação ${b.s}; compartilhamento ${c.s}; registros: consulta ${lida.total}, exportação ${exportada.total}, compartilhamento ${enviada.total}` };
+});
+
 // E-mail real: a API sobe de novo apontando para um servidor SMTP local que só guarda as mensagens.
 // O servidor oferece STARTTLS com um certificado gerado agora (openssl), e a API confia nele por
 // NODE_EXTRA_CA_CERTS: como na porta 587 de um provedor real, a API exige TLS (requireTLS).

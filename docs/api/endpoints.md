@@ -37,7 +37,10 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | GET | `/api/dashboard` | Totais por status/prioridade/categoria, **no mesmo escopo por papel da listagem** | `CONSULTAR_OCORRENCIAS` | - | totais |
 | GET | `/api/relatorios/ocorrencias` | Relatorio agregado | `CONSULTAR_RELATORIOS` | - | agregacoes |
 | GET | `/api/relatorios/alunos/:id` | Relatorio do aluno (reincidencia) | `CONSULTAR_RELATORIOS` | - | aluno + ocorrencias |
-| GET | `/api/auditoria` | Logs de auditoria | `ACESSAR_AUDITORIA` | - | `data[]` |
+| GET | `/api/auditoria` | Registros filtrados e paginados, do mais novo ao mais antigo | `ACESSAR_AUDITORIA` | query: `usuarioId?`, `acao?`, `entidade?`, `entidadeId?`, `de?`, `ate?` (AAAA-MM-DD), `limite?` (ate 200), `pagina?` | `data[]`, `total`, `pagina`, `limite` |
+| POST | `/api/relatorios/exportacoes` | Anota uma exportacao antes de o arquivo ser gerado | `CONSULTAR_RELATORIOS` | `formato` (csv, xlsx, pdf), `filtros?` | `204` |
+| POST | `/api/ocorrencias/:id/ciencia/compartilhamento` | Anota o envio do link de ciencia | `CONSULTAR_OCORRENCIAS` (no escopo) | `canal` (copiar, whatsapp) | `204` |
+| PUT | `/api/escola/prazo-auditoria` | Prazo de guarda da auditoria, em anos | `GERENCIAR_CONFIGURACOES` | `anos` (1 a 50 ou null) | `data.anos` |
 | GET | `/api/health` | Health check (tambem responde em `/health`) | Publico | - | `status`, `timestamp` |
 | GET | `/api` | Identificacao da API | Publico | - | `name`, `version` |
 

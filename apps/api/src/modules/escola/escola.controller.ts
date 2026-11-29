@@ -18,6 +18,10 @@ export const cursosTecnicosSchema = z
   // Sem repetir curso (ignorando caixa); vale a primeira grafia.
   .transform((v) => ({ ...v, cursos: v.cursos.filter((c, i) => v.cursos.findIndex((o) => o.toLowerCase() === c.toLowerCase()) === i) }));
 
+export const prazoAuditoriaSchema = z.object({
+  anos: z.number().int().min(1, "O prazo minimo e de 1 ano.").max(50).nullable()
+});
+
 export class EscolaController {
   constructor(private readonly services: Services) {}
 
@@ -28,6 +32,11 @@ export class EscolaController {
   definirCursosTecnicos = async (req: Request, res: Response): Promise<Response> => {
     const valor = cursosTecnicosSchema.parse(req.body);
     return res.json({ data: await this.services.escola.definirCursosTecnicos(valor, req.usuario?.id ?? "sistema") });
+  };
+
+  definirPrazoAuditoria = async (req: Request, res: Response): Promise<Response> => {
+    const { anos } = prazoAuditoriaSchema.parse(req.body);
+    return res.json({ data: { anos: await this.services.escola.definirPrazoAuditoria(anos, req.usuario!.id) } });
   };
 
   renomear = async (req: Request, res: Response): Promise<Response> => {

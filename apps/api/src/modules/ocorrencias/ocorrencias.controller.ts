@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from "../auth/auth.types.js";
 import { createOcorrenciaSchema, updateOcorrenciaSchema, updateStatusSchema } from "./ocorrencias.types.js";
 
 const idParamSchema = z.object({ id: z.string().min(1) });
+const compartilhamentoSchema = z.object({ canal: z.enum(["copiar", "whatsapp"]) });
 
 function requireActor(req: Request): AuthenticatedUser {
   const actor = req.usuario;
@@ -32,7 +33,31 @@ export class OcorrenciasController {
   get = async (req: Request, res: Response): Promise<Response> => {
     const actor = requireActor(req);
     const params = idParamSchema.parse(req.params);
-    return res.json({ data: await this.services.ocorrencias.get(params.id, actor) });
+    const ocorrencia = await this.services.ocorrencias.get(params.id, actor);
+    await this.services.auditoria.registrarLeitura({
+      usuarioId: actor.id,
+      acao: "OCORRENCIA_CONSULTADA",
+      entidade: "ocorrencias",
+      entidadeId: ocorrencia.id
+    });
+    return res.json({ data: ocorrencia });
+  };
+
+  // Chamada pela interface antes de copiar o link ou abrir o WhatsApp: o link sai da escola.
+  compartilharCiencia = async (req: Request, res: Response): Promise<Response> => {
+    const actor = requireActor(req);
+    const params = idParamSchema.parse(req.params);
+    const { canal } = compartilhamentoSchema.parse(req.body);
+    // Mesmo escopo de quem pode ver a ocorrencia.
+    const ocorrencia = await this.services.ocorrencias.get(params.id, actor);
+    await this.services.auditoria.registrar({
+      usuarioId: actor.id,
+      acao: "CIENCIA_LINK_COMPARTILHADO",
+      entidade: "ocorrencias",
+      entidadeId: ocorrencia.id,
+      metadata: { canal }
+    });
+    return res.status(204).end();
   };
 
   create = async (req: Request, res: Response): Promise<Response> => {

@@ -36,8 +36,9 @@ export function PrivacidadePage() {
         <h2>Quem vê</h2>
         <p>
           Cada pessoa vê só o que o perfil permite: o professor vê as ocorrências que registrou; coordenação e direção veem as
-          da escola. O responsável recebe apenas um aviso curto, sem o relato escrito pelo professor. Toda ação fica
-          registrada, com autor, data e hora.
+          da escola. O responsável recebe apenas um aviso curto, sem o relato escrito pelo professor. As ações ficam
+          registradas, com autor, data e hora, inclusive quem abriu uma ocorrência ou a ficha de um aluno, quem exportou
+          um relatório e quem compartilhou o link de ciência.
         </p>
 
         <h2>Por quanto tempo</h2>

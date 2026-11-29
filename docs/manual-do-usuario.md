@@ -159,6 +159,7 @@ Coordenação, direção e administrador podem abrir **Relatórios** para consul
 
 | Situação | O que fazer |
 | --- | --- |
+| Consultar a auditoria (administração) | Menu **Auditoria**: filtre por pessoa, ação, assunto ou período |
 | Falha no login | Confira e-mail e senha; siga a mensagem exibida. Se necessário, procure a coordenação |
 | Bloqueio temporário após tentativas inválidas | Aguarde o prazo informado antes de tentar novamente |
 | Campos inválidos no formulário | Corrija os campos destacados e confira o mínimo de 10 caracteres na descrição |

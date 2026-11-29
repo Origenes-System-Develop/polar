@@ -1,7 +1,15 @@
 import type { AppConfig } from "../../shared/config.js";
 import type { AuditRepository } from "../../shared/database/repositories/audit.repository.js";
 import type { ConfiguracaoRepository } from "../../shared/database/repositories/configuracao.repository.js";
-import { CURSOS_TECNICOS, NOME_ESCOLA, lerCursosTecnicos, nomeDaEscola, type CursosTecnicos } from "../../shared/escola.js";
+import {
+  CURSOS_TECNICOS,
+  NOME_ESCOLA,
+  PRAZO_AUDITORIA,
+  lerCursosTecnicos,
+  lerPrazoAuditoria,
+  nomeDaEscola,
+  type CursosTecnicos
+} from "../../shared/escola.js";
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
 
 export class EscolaService {
@@ -11,8 +19,27 @@ export class EscolaService {
     private readonly config: AppConfig
   ) {}
 
-  async dados(): Promise<{ nome: string | null; cursosTecnicos: CursosTecnicos }> {
-    return { nome: await nomeDaEscola(this.configuracoes, this.config.schoolName), cursosTecnicos: await lerCursosTecnicos(this.configuracoes) };
+  async dados(): Promise<{ nome: string | null; cursosTecnicos: CursosTecnicos; prazoAuditoriaAnos: number | null }> {
+    return {
+      nome: await nomeDaEscola(this.configuracoes, this.config.schoolName),
+      cursosTecnicos: await lerCursosTecnicos(this.configuracoes),
+      prazoAuditoriaAnos: await lerPrazoAuditoria(this.configuracoes)
+    };
+  }
+
+  // Quem apaga o que passou do prazo e o banco (funcao limpar_auditoria, agendada no pg_cron).
+  async definirPrazoAuditoria(anos: number | null, usuarioId: string): Promise<number | null> {
+    await this.configuracoes.set(PRAZO_AUDITORIA, anos === null ? "" : String(anos));
+    await this.audit.create({
+      id: novoId(),
+      usuarioId,
+      acao: "AUDITORIA_PRAZO_DEFINIDO",
+      entidade: "configuracoes",
+      entidadeId: null,
+      metadata: { anos },
+      criadoEm: agoraIso()
+    });
+    return anos;
   }
 
   async definirCursosTecnicos(valor: CursosTecnicos, usuarioId: string): Promise<CursosTecnicos> {

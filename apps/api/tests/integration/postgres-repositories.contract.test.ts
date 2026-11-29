@@ -574,6 +574,53 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     expect(await ligada()).toEqual([{ categoria_id: null }]);
   });
 
+  it("consulta a auditoria com filtros e pagina", async () => {
+    const { usuario, aluno, log } = await ocorrenciaComHistorico("Aluno Consulta", "Registro para a consulta da auditoria.");
+    for (const minutos of [1, 2]) {
+      await repos.audit.create({ ...log, id: novoId(), criadoEm: new Date(Date.parse(log.criadoEm) + minutos * 60_000).toISOString() });
+    }
+    const filtro = { usuarioId: usuario.id, acao: "TESTE", entidade: "alunos", entidadeId: aluno.id };
+    const segunda = await repos.audit.consultar(filtro, 2, 2);
+    expect(segunda.total).toBe(3);
+    expect(segunda.itens.map((item) => item.id)).toEqual([log.id]);
+    expect((await repos.audit.consultar({ ...filtro, de: new Date(Date.parse(log.criadoEm) + 90_000).toISOString() }, 10, 1)).total).toBe(1);
+    expect(await repos.audit.existe(filtro)).toBe(true);
+    expect(await repos.audit.existe({ ...filtro, entidadeId: null })).toBe(false);
+  });
+
+  it("limpa so a auditoria que passou do prazo e registra a limpeza", async () => {
+    const { log } = await ocorrenciaComHistorico("Aluno Prazo", "Registro para o prazo da auditoria.");
+    const antigo = { ...log, id: novoId(), criadoEm: "2000-01-01T00:00:00.000Z" };
+    await repos.audit.create(antigo);
+    const limpar = async () => ((await consultar("SELECT limpar_auditoria() AS n")) as { rows: [{ n: number }] }).rows[0].n;
+    const apagarComExcecao = (id: string) =>
+      consultar(`BEGIN; SET LOCAL polar.excecao = 'limpeza'; DELETE FROM audit_logs WHERE id = '${id}'; COMMIT`);
+
+    // Sem prazo definido nada e apagado, nem pedindo a excecao.
+    await repos.configuracoes.set("auditoria_anos", "");
+    expect(await limpar()).toBe(0);
+    await expect(apagarComExcecao(antigo.id)).rejects.toThrow(/aceita apenas inclusoes/);
+    await consultar("ROLLBACK");
+
+    await repos.configuracoes.set("auditoria_anos", "5");
+    await expect(apagarComExcecao(log.id)).rejects.toThrow(/aceita apenas inclusoes/);
+    await consultar("ROLLBACK");
+    expect(await limpar()).toBe(1);
+    const restantes = await repos.audit.list();
+    expect(restantes.some((item) => item.id === antigo.id)).toBe(false);
+    expect(restantes.some((item) => item.id === log.id)).toBe(true);
+    expect(restantes.find((item) => item.acao === "AUDITORIA_LIMPA")?.metadata).toEqual({ ator: "sistema", apagadas: 1, anos: 5 });
+    expect(await limpar()).toBe(0);
+    await repos.configuracoes.set("auditoria_anos", "");
+  });
+
+  it("recusa registro de auditoria sem autor nem ator", async () => {
+    const base = { id: novoId(), usuarioId: null, acao: "SEM_AUTOR", entidade: "alunos", entidadeId: null, metadata: {}, criadoEm: agoraIso() };
+    await expect(repos.audit.create(base)).rejects.toThrow(/ck_audit_logs_autor/);
+    await repos.audit.create({ ...base, metadata: { ator: "sistema" } });
+    await repos.audit.create({ ...base, id: novoId(), acao: "CIENCIA_RESPONSAVEL" });
+  });
+
   it("grava e le a versao do token", async () => {
     const usuario = novoUsuario();
     await repos.users.create(usuario);

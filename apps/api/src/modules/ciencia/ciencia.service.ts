@@ -43,7 +43,8 @@ export class CienciaService {
         acao: "CIENCIA_RESPONSAVEL",
         entidade: "ocorrencias",
         entidadeId: ocorrenciaId,
-        metadata: {},
+        // Sem conta no sistema: o registro diz quem agiu.
+        metadata: { ator: "responsavel" },
         criadoEm: agora
       });
     }

@@ -59,6 +59,15 @@ export class AuthService {
       versaoToken: (current.versaoToken ?? 0) + 1,
       atualizadoEm: agoraIso()
     }));
+    await this.audit.create({
+      id: novoId(),
+      usuarioId,
+      acao: "LOGOUT",
+      entidade: "usuarios",
+      entidadeId: usuarioId,
+      metadata: {},
+      criadoEm: agoraIso()
+    });
   }
 
   // Guarda por e-mail especifico (nao por "banco vazio"): permite que o admin

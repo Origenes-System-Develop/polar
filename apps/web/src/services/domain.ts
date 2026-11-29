@@ -242,6 +242,7 @@ export interface CursosTecnicos {
 export interface DadosEscola {
   nome: string | null;
   cursosTecnicos: CursosTecnicos;
+  prazoAuditoriaAnos?: number | null;
 }
 
 export interface RelatorioOcorrenciasFiltro {

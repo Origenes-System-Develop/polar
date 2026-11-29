@@ -16,7 +16,7 @@ import {
   type OcorrenciaHistorico,
   type StatusOcorrencia
 } from "../../services/domain";
-import { getCienciaOcorrencia, listNotificacoesOcorrencia, listOcorrenciasDetalhadas, type CienciaOcorrencia } from "../../services/school.service";
+import { getCienciaOcorrencia, listNotificacoesOcorrencia, listOcorrenciasDetalhadas, registrarCompartilhamento, type CienciaOcorrencia } from "../../services/school.service";
 import { getOcorrenciaDetalhada, listHistoricoOcorrencia, updateOcorrenciaStatus } from "./ocorrencias.service";
 import { statusPendentes } from "./pendencias";
 import { PrioridadeBadge, StatusBadge } from "./status";
@@ -346,7 +346,7 @@ export function DetalheOcorrenciaPage() {
             if (encerrar) void changeStatus(encerrar);
           }}
         />
-        {ciencia ? <CardCiencia ciencia={ciencia} aluno={ocorrencia.aluno} copiado={linkCopiado} onCopiado={() => setLinkCopiado(true)} /> : null}
+        {ciencia ? <CardCiencia ocorrenciaId={ocorrencia.id} ciencia={ciencia} aluno={ocorrencia.aluno} copiado={linkCopiado} onCopiado={() => setLinkCopiado(true)} /> : null}
         <Card title="Avisos enviados">
           {notificacoes.length === 0 ? (
             <p className="muted">Nenhum aviso foi enviado para esta ocorrência.</p>
@@ -368,11 +368,13 @@ export function DetalheOcorrenciaPage() {
 }
 
 function CardCiencia({
+  ocorrenciaId,
   ciencia,
   aluno,
   copiado,
   onCopiado
 }: {
+  ocorrenciaId: string;
   ciencia: CienciaOcorrencia;
   aluno: string;
   copiado: boolean;
@@ -384,6 +386,30 @@ function CardCiencia({
       `Por favor, confirme que recebeu este aviso: ${link}`
     : "";
   const whatsapp = link ? linkWhatsapp(ciencia.responsavelContato, texto) : null;
+  const [erro, setErro] = useState("");
+
+  // O link leva dados do aluno para fora da escola: a API anota antes de ele sair.
+  async function compartilhar(canal: "copiar" | "whatsapp") {
+    // A aba abre ja no clique (depois de esperar a API o navegador bloquearia) e so recebe o
+    // endereco quando a anotacao der certo.
+    const aba = canal === "whatsapp" ? window.open("", "_blank") : null;
+    if (aba) aba.opener = null;
+    try {
+      await registrarCompartilhamento(ocorrenciaId, canal);
+      setErro("");
+      if (canal === "copiar") {
+        await navigator.clipboard?.writeText(link!);
+        onCopiado();
+      } else if (aba && whatsapp) {
+        aba.location.href = whatsapp;
+      } else {
+        setErro("O navegador bloqueou a nova aba. Libere pop-ups para o Polar e tente de novo.");
+      }
+    } catch (err) {
+      aba?.close();
+      setErro(err instanceof Error ? err.message : "Não foi possível compartilhar o link. Tente de novo.");
+    }
+  }
 
   return (
     <Card title="Ciência do responsável">
@@ -401,21 +427,22 @@ function CardCiencia({
       {link && !ciencia.cienciaEm ? (
         <div className="actions-row">
           {whatsapp ? (
-            <a className="ui-button ui-button--secondary" href={whatsapp} target="_blank" rel="noopener noreferrer">
-              <MessageCircle size={18} aria-hidden="true" /> Enviar pelo WhatsApp
-            </a>
+            <Button variant="secondary" icon={<MessageCircle size={18} />} onClick={() => void compartilhar("whatsapp")}>
+              Enviar pelo WhatsApp
+            </Button>
           ) : (
             <span className="muted">Sem telefone do responsável no cadastro do aluno.</span>
           )}
           <Button
             variant="ghost"
             icon={<Copy size={18} />}
-            onClick={() => void navigator.clipboard?.writeText(link).then(onCopiado, () => undefined)}
+            onClick={() => void compartilhar("copiar")}
           >
             {copiado ? "Link copiado" : "Copiar link"}
           </Button>
         </div>
       ) : null}
+      {erro ? <p role="alert">{erro}</p> : null}
     </Card>
   );
 }

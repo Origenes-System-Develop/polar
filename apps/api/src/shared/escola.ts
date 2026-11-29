@@ -30,3 +30,11 @@ export async function lerCursosTecnicos(configuracoes: { get(chave: string): Pro
     return SEM_CURSOS_TECNICOS;
   }
 }
+
+// Prazo de guarda da auditoria, em anos. Sem valor definido, nada e apagado.
+export const PRAZO_AUDITORIA = "auditoria_anos";
+
+export async function lerPrazoAuditoria(configuracoes: { get(chave: string): Promise<string | null> }): Promise<number | null> {
+  const anos = Number(await configuracoes.get(PRAZO_AUDITORIA));
+  return Number.isInteger(anos) && anos >= 1 ? anos : null;
+}

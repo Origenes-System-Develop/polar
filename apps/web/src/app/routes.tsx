@@ -3,6 +3,7 @@ import { Carregando } from "../components/ui/Carregando";
 import { Navigate, RouteObject, useRoutes } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
 import { AlunosPage } from "../features/alunos/AlunosPage";
+import { AuditoriaPage } from "../features/auditoria/AuditoriaPage";
 import { PerfilAlunoPage } from "../features/alunos/PerfilAlunoPage";
 import { AccessDeniedPage } from "../features/auth/AccessDeniedPage";
 import { LoginPage } from "../features/auth/LoginPage";
@@ -76,6 +77,10 @@ const routes: RouteObject[] = [
           {
             element: <ProtectedRoute permission="relatorios:view" />,
             children: [{ path: "relatorios", element: <RelatoriosPage /> }]
+          },
+          {
+            element: <ProtectedRoute permission="auditoria:view" />,
+            children: [{ path: "auditoria", element: <AuditoriaPage /> }]
           },
           {
             element: <ProtectedRoute permission="configuracoes:manage" />,

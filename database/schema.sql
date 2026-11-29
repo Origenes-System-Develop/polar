@@ -377,8 +377,9 @@ DO $$ BEGIN
   PERFORM set_config('polar.excecao', '', true);
 END $$;
 
--- Historico e auditoria aceitam apenas inclusoes. Duas excecoes, pedidas pela variavel
+-- Historico e auditoria aceitam apenas inclusoes. Tres excecoes, pedidas pela variavel
 -- polar.excecao dentro de uma transacao (set_config(..., true)):
+--   'limpeza' (LGPD): DELETE na auditoria do que passou do prazo de guarda;
 --   'anonimizacao' (LGPD): UPDATE que troca so a observacao do historico por um texto de
 --                  remocao, ou so os metadados da auditoria;
 --   'reset': scripts/reset-usuarios.ts e a limpeza do banco de testes.
@@ -392,6 +393,13 @@ BEGIN
     IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
     IF TG_OP = 'UPDATE' THEN RETURN NEW; END IF;
     RETURN NULL;
+  END IF;
+  -- Prazo de guarda: so apaga auditoria mais antiga que o prazo definido em Configuracoes.
+  IF excecao = 'limpeza' AND TG_OP = 'DELETE' AND TG_TABLE_NAME = 'audit_logs' THEN
+    IF OLD.criado_em < now() - make_interval(years => coalesce(
+         (SELECT nullif(valor, '')::int FROM configuracoes WHERE chave = 'auditoria_anos'), 1000)) THEN
+      RETURN OLD;
+    END IF;
   END IF;
   IF excecao = 'anonimizacao' AND TG_OP = 'UPDATE' THEN
     IF TG_TABLE_NAME = 'ocorrencia_historico' THEN
@@ -423,3 +431,41 @@ DROP TRIGGER IF EXISTS trg_auditoria_sem_truncate ON audit_logs;
 CREATE TRIGGER trg_auditoria_sem_truncate
   BEFORE TRUNCATE ON audit_logs
   FOR EACH STATEMENT EXECUTE FUNCTION bloquear_alteracao();
+
+-- Toda linha nova da auditoria tem autor ou diz quem agiu (metadata.ator: 'sistema' ou
+-- 'responsavel'). As antigas sem autor recebem a marca antes de a regra existir. A ciencia
+-- do responsavel fica aceita tambem sem a marca, para a versao anterior da API.
+DO $$ BEGIN
+  PERFORM set_config('polar.excecao', 'anonimizacao', true);
+  UPDATE audit_logs
+     SET metadata = metadata || jsonb_build_object('ator',
+           CASE WHEN acao = 'CIENCIA_RESPONSAVEL' THEN 'responsavel' ELSE 'desconhecido' END)
+   WHERE usuario_id IS NULL AND NOT metadata ? 'ator';
+  PERFORM set_config('polar.excecao', '', true);
+END $$;
+DO $$ BEGIN
+  ALTER TABLE audit_logs ADD CONSTRAINT ck_audit_logs_autor
+    CHECK (usuario_id IS NOT NULL OR metadata ? 'ator' OR acao = 'CIENCIA_RESPONSAVEL');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Apaga a auditoria que passou do prazo (configuracoes.auditoria_anos) e registra quantas
+-- linhas sairam. Sem prazo definido, nao faz nada. Agendada no pg_cron
+-- (docs/deploy/supabase.md).
+CREATE OR REPLACE FUNCTION limpar_auditoria() RETURNS INTEGER AS $$
+DECLARE
+  anos INTEGER := (SELECT nullif(valor, '')::int FROM configuracoes WHERE chave = 'auditoria_anos');
+  apagadas INTEGER := 0;
+BEGIN
+  IF anos IS NULL OR anos < 1 THEN RETURN 0; END IF;
+  PERFORM set_config('polar.excecao', 'limpeza', true);
+  DELETE FROM audit_logs WHERE criado_em < now() - make_interval(years => anos);
+  GET DIAGNOSTICS apagadas = ROW_COUNT;
+  PERFORM set_config('polar.excecao', '', true);
+  IF apagadas > 0 THEN
+    INSERT INTO audit_logs (id, usuario_id, acao, entidade, entidade_id, metadata, criado_em)
+    VALUES (gen_random_uuid()::text, NULL, 'AUDITORIA_LIMPA', 'audit_logs', NULL,
+            jsonb_build_object('ator', 'sistema', 'apagadas', apagadas, 'anos', anos), now());
+  END IF;
+  RETURN apagadas;
+END $$ LANGUAGE plpgsql;
+REVOKE EXECUTE ON FUNCTION limpar_auditoria() FROM PUBLIC;

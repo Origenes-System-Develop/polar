@@ -58,15 +58,16 @@ function garantirTransicao(ocorrencia: Ocorrencia, status: StatusOcorrencia): vo
 // Avisa antes de gravar: sem confirmacao a descricao com termos da lista nao e
 // salva, e a resposta traz a sugestao. O texto original nunca e alterado aqui.
 // Devolve true quando a pessoa confirmou mesmo assim (vai para o audit).
-function garantirDescricaoAdequada(descricao: string, confirmou = false): boolean {
+// Devolve os termos que a pessoa confirmou manter, ou null quando nao havia o que confirmar.
+function garantirDescricaoAdequada(descricao: string, confirmou = false): string[] | null {
   const analise = analisarDescricao(descricao);
   if (analise.permitido) {
-    return false;
+    return null;
   }
   if (!confirmou) {
     throw conteudoInadequado({ termos: analise.termos, sugestao: sugerirRedacao(descricao) });
   }
-  return true;
+  return analise.termos;
 }
 
 export interface OcorrenciaCreateInput {
@@ -202,7 +203,8 @@ export class OcorrenciasService {
     if (!alunoId || !categoria || !descricao) {
       throw badRequest("Ocorrencia exige aluno, categoria, prioridade e descricao.");
     }
-    const moderacaoConfirmada = garantirDescricaoAdequada(descricao, input.confirmarModeracao);
+    const termosConfirmados = garantirDescricaoAdequada(descricao, input.confirmarModeracao);
+    const moderacaoConfirmada = termosConfirmados !== null;
 
     await this.garantirCategoria(categoria);
 
@@ -278,6 +280,7 @@ export class OcorrenciasService {
       metadata: { alunoId, ...(moderacaoConfirmada && { moderacaoConfirmada }) },
       criadoEm: now
     });
+    await this.registrarModeracao(termosConfirmados, ocorrencia.id, actor.id, now);
 
     return ocorrencia;
   }
@@ -337,6 +340,20 @@ export class OcorrenciasService {
     );
   }
 
+  // Acao propria, para a consulta por acao achar: guarda os termos, nunca o texto.
+  private async registrarModeracao(termos: string[] | null, ocorrenciaId: string, usuarioId: string, criadoEm: string): Promise<void> {
+    if (!termos) return;
+    await this.audit.create({
+      id: novoId(),
+      usuarioId,
+      acao: "MODERACAO_CONFIRMADA",
+      entidade: "ocorrencias",
+      entidadeId: ocorrenciaId,
+      metadata: { termos },
+      criadoEm
+    });
+  }
+
   private async garantirCategoria(nome: string): Promise<void> {
     const ativas = await this.categorias.listAtivas();
     if (!ativas.some((categoria) => categoria.nome === nome)) {
@@ -366,8 +383,9 @@ export class OcorrenciasService {
       await this.garantirCategoria(input.categoria);
     }
 
-    const moderacaoConfirmada =
-      input.descricao !== undefined && garantirDescricaoAdequada(input.descricao, confirmarModeracao);
+    const termosConfirmados =
+      input.descricao !== undefined ? garantirDescricaoAdequada(input.descricao, confirmarModeracao) : null;
+    const moderacaoConfirmada = termosConfirmados !== null;
     const now = agoraIso();
     const updated = await this.ocorrencias.updateWithHistorico(
       id,
@@ -407,6 +425,7 @@ export class OcorrenciasService {
       metadata: moderacaoConfirmada ? { moderacaoConfirmada } : {},
       criadoEm: now
     });
+    await this.registrarModeracao(termosConfirmados, id, actor.id, now);
 
     return updated;
   }

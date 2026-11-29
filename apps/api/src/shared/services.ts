@@ -161,7 +161,7 @@ export async function createServiceContainer(
     faltas: new FaltasService(repositories.faltas, repositories.alunos, repositories.audit),
     dashboard: new DashboardService(repositories.ocorrencias, repositories.users),
     relatorios: new RelatoriosService(repositories.ocorrencias, repositories.alunos, repositories.turmas, repositories.alunosTurmasHistorico),
-    auditoria: new AuditoriaService(repositories.audit),
+    auditoria: new AuditoriaService(repositories.audit, repositories.users),
     escola,
     tentativasLogin: repositories.tentativasLogin,
     categorias: repositories.categorias,

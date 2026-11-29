@@ -15,7 +15,8 @@ export type Permission =
   | "usuarios:manage"
   | "usuarios:senha"
   | "relatorios:view"
-  | "configuracoes:manage";
+  | "configuracoes:manage"
+  | "auditoria:view";
 
 const rolePermissions: Record<UserRole, Permission[]> = {
   PROFESSOR: ["dashboard:view", "ocorrencias:view", "ocorrencias:create", "alunos:view"],
@@ -47,7 +48,8 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     "usuarios:manage",
     "usuarios:senha",
     "relatorios:view",
-    "configuracoes:manage"
+    "configuracoes:manage",
+    "auditoria:view"
   ]
 };
 
