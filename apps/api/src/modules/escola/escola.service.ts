@@ -6,11 +6,13 @@ import {
   NOME_ESCOLA,
   AVISO_RESPONSAVEL,
   PRAZO_AUDITORIA,
+  PRAZO_GUARDA,
   PRIVACIDADE,
   lerAvisoResponsavel,
   lerCursosTecnicos,
   lerPrivacidade,
   lerPrazoAuditoria,
+  lerPrazoGuarda,
   nomeDaEscola,
   type AvisoResponsavel,
   type CursosTecnicos,
@@ -29,6 +31,7 @@ export class EscolaService {
     nome: string | null;
     cursosTecnicos: CursosTecnicos;
     prazoAuditoriaAnos: number | null;
+    prazoGuardaAnos: number | null;
     avisoResponsavel: AvisoResponsavel;
     privacidade: DadosPrivacidade;
   }> {
@@ -36,6 +39,7 @@ export class EscolaService {
       nome: await nomeDaEscola(this.configuracoes, this.config.schoolName),
       cursosTecnicos: await lerCursosTecnicos(this.configuracoes),
       prazoAuditoriaAnos: await lerPrazoAuditoria(this.configuracoes),
+      prazoGuardaAnos: await lerPrazoGuarda(this.configuracoes),
       avisoResponsavel: await lerAvisoResponsavel(this.configuracoes),
       privacidade: await lerPrivacidade(this.configuracoes)
     };
@@ -46,8 +50,12 @@ export class EscolaService {
     nome: string | null;
     privacidade: DadosPrivacidade;
     mostrarCategoriaNoAviso: boolean;
+    prazoGuardaAnos: number | null;
+    prazoAuditoriaAnos: number | null;
   }> {
     return {
+      prazoGuardaAnos: await lerPrazoGuarda(this.configuracoes),
+      prazoAuditoriaAnos: await lerPrazoAuditoria(this.configuracoes),
       nome: await nomeDaEscola(this.configuracoes, this.config.schoolName),
       privacidade: await lerPrivacidade(this.configuracoes),
       mostrarCategoriaNoAviso: (await lerAvisoResponsavel(this.configuracoes)).mostrarCategoria
@@ -78,6 +86,20 @@ export class EscolaService {
       metadata,
       criadoEm: agoraIso()
     });
+  }
+
+  async definirPrazoGuarda(anos: number | null, usuarioId: string): Promise<number | null> {
+    await this.configuracoes.set(PRAZO_GUARDA, anos === null ? "" : String(anos));
+    await this.audit.create({
+      id: novoId(),
+      usuarioId,
+      acao: "PRAZO_GUARDA_DEFINIDO",
+      entidade: "configuracoes",
+      entidadeId: null,
+      metadata: { anos },
+      criadoEm: agoraIso()
+    });
+    return anos;
   }
 
   // Quem apaga o que passou do prazo e o banco (funcao limpar_auditoria, agendada no pg_cron).

@@ -300,6 +300,51 @@ CREATE TABLE IF NOT EXISTS recuperacao_senha (
 -- Sem policy: fica fechada para a API publica do Supabase.
 ALTER TABLE recuperacao_senha ENABLE ROW LEVEL SECURITY;
 
+-- LGPD: pedidos de titulares (art. 18) e incidentes (art. 48). Registros que a escola
+-- guarda como prova; so a direcao e a administracao consultam.
+CREATE TABLE IF NOT EXISTS solicitacoes_titular (
+  id CHAR(36) NOT NULL,
+  tipo VARCHAR(40) NOT NULL,
+  aluno_id CHAR(36) NULL,
+  solicitante VARCHAR(120) NOT NULL,
+  vinculo VARCHAR(60) NOT NULL DEFAULT '',
+  recebida_em DATE NOT NULL,
+  prazo_em DATE NOT NULL,
+  situacao VARCHAR(10) NOT NULL,
+  resposta TEXT NOT NULL DEFAULT '',
+  responsavel_id CHAR(36) NULL,
+  concluida_em TIMESTAMPTZ(3) NULL,
+  criado_por_id CHAR(36) NOT NULL,
+  criado_em TIMESTAMPTZ(3) NOT NULL,
+  atualizado_em TIMESTAMPTZ(3) NOT NULL,
+  CONSTRAINT pk_solicitacoes_titular PRIMARY KEY (id),
+  CONSTRAINT fk_solicitacoes_aluno FOREIGN KEY (aluno_id) REFERENCES alunos (id),
+  CONSTRAINT fk_solicitacoes_criado_por FOREIGN KEY (criado_por_id) REFERENCES users (id),
+  CONSTRAINT fk_solicitacoes_responsavel FOREIGN KEY (responsavel_id) REFERENCES users (id),
+  CONSTRAINT ck_solicitacoes_situacao CHECK (situacao IN ('ABERTA', 'ATENDIDA', 'NEGADA'))
+);
+ALTER TABLE solicitacoes_titular ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS incidentes (
+  id CHAR(36) NOT NULL,
+  conhecido_em DATE NOT NULL,
+  natureza_dados TEXT NOT NULL,
+  titulares TEXT NOT NULL,
+  medidas_seguranca TEXT NOT NULL DEFAULT '',
+  riscos TEXT NOT NULL DEFAULT '',
+  motivo_demora TEXT NOT NULL DEFAULT '',
+  medidas_mitigacao TEXT NOT NULL DEFAULT '',
+  comunicado_anpd_em DATE NULL,
+  comunicado_titulares_em DATE NULL,
+  comunicado_por VARCHAR(120) NOT NULL DEFAULT '',
+  criado_por_id CHAR(36) NOT NULL,
+  criado_em TIMESTAMPTZ(3) NOT NULL,
+  atualizado_em TIMESTAMPTZ(3) NOT NULL,
+  CONSTRAINT pk_incidentes PRIMARY KEY (id),
+  CONSTRAINT fk_incidentes_criado_por FOREIGN KEY (criado_por_id) REFERENCES users (id)
+);
+ALTER TABLE incidentes ENABLE ROW LEVEL SECURITY;
+
 CREATE TABLE IF NOT EXISTS audit_logs (
   id CHAR(36) NOT NULL,
   usuario_id CHAR(36) NULL,

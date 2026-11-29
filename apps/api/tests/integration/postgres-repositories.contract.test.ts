@@ -47,7 +47,7 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     // TRUNCATE unico com CASCADE: o Postgres resolve a ordem das FKs sozinho,
     // sem precisar desligar a checagem de chave estrangeira como no MySQL.
     await pool.query(
-      "SET LOCAL polar.excecao = 'reset'; TRUNCATE TABLE audit_logs, notificacoes_ocorrencia, faltas, notas, ocorrencia_historico, ocorrencias, alunos_turmas_historico, alunos, turmas, users RESTART IDENTITY CASCADE"
+      "SET LOCAL polar.excecao = 'reset'; TRUNCATE TABLE audit_logs, solicitacoes_titular, incidentes, notificacoes_ocorrencia, faltas, notas, ocorrencia_historico, ocorrencias, alunos_turmas_historico, alunos, turmas, users RESTART IDENTITY CASCADE"
     );
   });
 
@@ -544,7 +544,7 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
       (contagem) => ({ ...dele.log, id: novoId(), acao: "ALUNO_ANONIMIZADO", metadata: { ...contagem } })
     );
 
-    expect(linhas).toEqual({ ocorrencias: 1, historico: 1, faltas: 1, outrasOcorrencias: 1, auditoria: 1 });
+    expect(linhas).toEqual({ ocorrencias: 1, historico: 1, faltas: 1, outrasOcorrencias: 1, auditoria: 1, solicitacoes: 0 });
     expect((await repos.ocorrencias.listHistorico(dele.ocorrencia.id))[0]?.observacao).toMatch(/^\[Texto removido/);
     expect((await repos.ocorrencias.findById(outra.ocorrencia.id))?.descricao).toBe("Discutiu com [aluno anonimizado] no pátio.");
     expect((await repos.faltas.listByAluno(dele.aluno.id))[0]?.justificativa).toBeNull();
@@ -661,6 +661,62 @@ describe.runIf(Boolean(url))("repositorios PostgreSQL (contrato)", () => {
     await redefinirSenhaManual(repos, usuario.email);
     expect((await repos.users.findById(usuario.id))?.precisaTrocarSenha).toBe(true);
     expect((await repos.audit.consultar({ acao: "SENHA_REDEFINIDA_MANUAL", entidadeId: usuario.id }, 1, 1)).total).toBe(1);
+  });
+
+  it("grava, le e atualiza pedidos de titulares e incidentes; encerra todas as sessoes", async () => {
+    const { usuario, aluno } = await ocorrenciaComHistorico("Aluno Pedido", "Registro para os pedidos da LGPD.");
+    const agora = agoraIso();
+    const pedido = {
+      id: novoId(),
+      tipo: "ACESSO" as const,
+      alunoId: aluno.id,
+      solicitante: "Responsável Çé",
+      vinculo: "",
+      recebidaEm: "2026-11-01",
+      prazoEm: "2026-11-16",
+      situacao: "ABERTA" as const,
+      resposta: "",
+      responsavelId: null,
+      concluidaEm: null,
+      criadoPorId: usuario.id,
+      criadoEm: agora,
+      atualizadoEm: agora
+    };
+    await repos.lgpd.solicitacoes.create(pedido);
+    expect(await repos.lgpd.solicitacoes.findById(pedido.id)).toEqual(pedido);
+    const atendido = { ...pedido, situacao: "ATENDIDA" as const, resposta: "Feito.", responsavelId: usuario.id, concluidaEm: agora };
+    await repos.lgpd.solicitacoes.update(atendido);
+    expect((await repos.lgpd.solicitacoes.list()).find((item) => item.id === pedido.id)).toEqual(atendido);
+
+    const incidente = {
+      id: novoId(),
+      conhecidoEm: "2026-11-20",
+      naturezaDados: "Nomes",
+      titulares: "Alunos",
+      medidasSeguranca: "",
+      riscos: "",
+      motivoDemora: "",
+      medidasMitigacao: "",
+      comunicadoAnpdEm: "2026-11-22",
+      comunicadoTitularesEm: null,
+      comunicadoPor: "",
+      criadoPorId: usuario.id,
+      criadoEm: agora,
+      atualizadoEm: agora
+    };
+    await repos.lgpd.incidentes.create(incidente);
+    expect(await repos.lgpd.incidentes.findById(incidente.id)).toEqual(incidente);
+
+    const linhas = await repos.anonimizacao.anonimizar(
+      { aluno: { ...aluno, nome: "Aluno anonimizado", matricula: `ANON-${novoId().slice(0, 8)}` }, termos: [aluno.nome] },
+      (contagem) => ({ id: novoId(), usuarioId: usuario.id, acao: "ALUNO_ANONIMIZADO", entidade: "alunos", entidadeId: aluno.id, metadata: { ...contagem }, criadoEm: agora })
+    );
+    expect(linhas.solicitacoes).toBe(1);
+    expect((await repos.lgpd.solicitacoes.findById(pedido.id))?.solicitante).toBe("[removido]");
+
+    const contas = await repos.users.encerrarTodasAsSessoes();
+    expect(contas).toBe((await repos.users.list()).length);
+    expect((await repos.users.findById(usuario.id))?.versaoToken).toBe(1);
   });
 
   it("grava e le a versao do token", async () => {

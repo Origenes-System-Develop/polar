@@ -28,6 +28,8 @@ dotenv.config({ path: path.resolve(repoRoot, "apps/api/.env"), quiet: true });
 
 // Ordem importa: filhas antes das pais.
 const TABELAS_DEPENDENTES = [
+  "solicitacoes_titular",
+  "incidentes",
   "ocorrencia_historico",
   "notificacoes_ocorrencia",
   "notas",

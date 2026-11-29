@@ -57,6 +57,8 @@ Em **Settings** → **Environment Variables**, para os ambientes **Production** 
 
 Opcional: `CIENCIA_SECRET` (mínimo 32 caracteres), a chave dos links de ciência do responsável. Sem ela, a API deriva uma do `JWT_SECRET`. Definir ou trocar invalida os links já enviados.
 
+Opcional: `CRON_SECRET` (mínimo 16 caracteres) liga a tarefa mensal do prazo de guarda declarada em `vercel.json`: o agendador da Vercel envia o segredo no cabeçalho. Sem a variável, a rota da tarefa não existe e o prazo só é aplicado pelo botão em Configurações.
+
 Gerar um `JWT_SECRET`:
 
 ```bash

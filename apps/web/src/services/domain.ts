@@ -242,6 +242,7 @@ export interface DadosEscola {
   nome: string | null;
   cursosTecnicos: CursosTecnicos;
   prazoAuditoriaAnos?: number | null;
+  prazoGuardaAnos?: number | null;
   avisoResponsavel?: AvisoResponsavel;
   privacidade?: DadosPrivacidade;
 }
@@ -307,3 +308,13 @@ export interface Categoria {
 // Linha do relatorio: o texto livre so vem na exportacao completa.
 export type LinhaRelatorio = Omit<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas"> &
   Partial<Pick<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas">>;
+
+// O que a pagina de privacidade mostra a qualquer visitante.
+export interface DadosPublicosEscola {
+  nome: string | null;
+  privacidade?: DadosPrivacidade;
+  mostrarCategoriaNoAviso?: boolean;
+  prazoGuardaAnos?: number | null;
+  prazoAuditoriaAnos?: number | null;
+  recuperacaoPorEmail?: boolean;
+}

@@ -45,6 +45,8 @@ import { RelatoriosService } from "../modules/relatorios/relatorios.service.js";
 import { AuditoriaService } from "../modules/auditoria/auditoria.service.js";
 import { CategoriasService } from "../modules/categorias/categorias.service.js";
 import { RecuperacaoService } from "../modules/auth/recuperacao.service.js";
+import { LgpdService } from "../modules/lgpd/lgpd.service.js";
+import { createJsonLgpdRepository, type LgpdRepository } from "./database/repositories/lgpd.repository.js";
 import {
   JsonRecuperacaoSenhaRepository,
   type RecuperacaoSenhaRepository
@@ -67,6 +69,7 @@ export interface Repositories {
   anonimizacao: AnonimizacaoRepository;
   categorias: CategoriaRepository;
   recuperacaoSenha: RecuperacaoSenhaRepository;
+  lgpd: LgpdRepository;
 }
 
 export interface Services {
@@ -86,6 +89,7 @@ export interface Services {
   tentativasLogin: TentativaLoginRepository;
   categorias: CategoriasService;
   recuperacao: RecuperacaoService;
+  lgpd: LgpdService;
 }
 
 export interface ServiceContainer {
@@ -110,7 +114,8 @@ export function createJsonRepositories(db: DatabaseClient): Repositories {
     tentativasLogin: new JsonTentativaLoginRepository(db),
     anonimizacao: new JsonAnonimizacaoRepository(db),
     categorias: new JsonCategoriaRepository(db),
-    recuperacaoSenha: new JsonRecuperacaoSenhaRepository(db)
+    recuperacaoSenha: new JsonRecuperacaoSenhaRepository(db),
+    lgpd: createJsonLgpdRepository(db)
   };
 }
 
@@ -151,11 +156,13 @@ export async function createServiceContainer(
   const auth = new AuthService(repositories.users, repositories.audit, config, repositories.configuracoes, enviarEmail);
   const escola = new EscolaService(repositories.configuracoes, repositories.audit, config);
   const segredoCiencia = segredoDaCiencia(config.cienciaSecret, config.jwtSecret);
+  const alunos = new AlunosService(repositories.alunos, repositories.alunosTurmasHistorico, repositories.turmas, repositories.ocorrencias, repositories.audit, repositories.anonimizacao);
   const services: Services = {
     auth,
     users: new UsersService(repositories.users, repositories.audit),
     turmas: new TurmasService(repositories.turmas, repositories.alunos, repositories.alunosTurmasHistorico, repositories.viradaAno, repositories.audit, repositories.configuracoes),
-    alunos: new AlunosService(repositories.alunos, repositories.alunosTurmasHistorico, repositories.turmas, repositories.ocorrencias, repositories.audit, repositories.anonimizacao),
+    alunos,
+    lgpd: new LgpdService(repositories, alunos, enviarEmail, config.schoolName),
     ocorrencias: new OcorrenciasService(
       repositories.ocorrencias,
       repositories.alunos,

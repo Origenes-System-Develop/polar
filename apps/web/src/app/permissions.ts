@@ -17,7 +17,8 @@ export type Permission =
   | "relatorios:view"
   | "relatorios:exportar-completo"
   | "configuracoes:manage"
-  | "auditoria:view";
+  | "auditoria:view"
+  | "lgpd:view";
 
 const rolePermissions: Record<UserRole, Permission[]> = {
   PROFESSOR: ["dashboard:view", "ocorrencias:view", "ocorrencias:create", "alunos:view"],
@@ -37,7 +38,8 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     "ocorrencias:status:devolver",
     "usuarios:senha",
     "relatorios:view",
-    "relatorios:exportar-completo"
+    "relatorios:exportar-completo",
+    "lgpd:view"
   ],
   ADM: [
     "dashboard:view",
@@ -52,7 +54,8 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     "relatorios:view",
     "relatorios:exportar-completo",
     "configuracoes:manage",
-    "auditoria:view"
+    "auditoria:view",
+    "lgpd:view"
   ]
 };
 

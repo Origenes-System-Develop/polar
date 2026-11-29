@@ -12,6 +12,7 @@ export function usersRoutes(services: Services): Router {
   router.use(authenticate(services.auth));
   router.get("/", authorize(Permissao.GERENCIAR_USUARIOS, Permissao.REDEFINIR_SENHA), asyncHandler(controller.list));
   router.post("/", authorize(Permissao.GERENCIAR_USUARIOS), asyncHandler(controller.create));
+  router.post("/encerrar-sessoes", authorize(Permissao.GERENCIAR_USUARIOS), asyncHandler(controller.encerrarSessoes));
   router.patch("/:id", authorize(Permissao.GERENCIAR_USUARIOS), asyncHandler(controller.update));
   router.post("/:id/redefinir-senha", authorize(Permissao.REDEFINIR_SENHA), asyncHandler(controller.redefinirSenha));
 

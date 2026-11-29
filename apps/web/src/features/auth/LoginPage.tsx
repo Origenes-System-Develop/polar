@@ -6,7 +6,8 @@ import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { MarcaPolar } from "../../components/ui/Marca";
 import { ApiError } from "../../services/api";
-import { recuperacaoPorEmailDisponivel } from "../../services/school.service";
+import type { DadosPublicosEscola } from "../../services/domain";
+import { getEscolaPublica } from "../../services/school.service";
 import { loginRequest } from "./auth.service";
 
 export function LoginPage() {
@@ -14,11 +15,13 @@ export function LoginPage() {
   const location = useLocation();
   const { setAuthenticatedUser } = useAuth();
   const [email, setEmail] = useState("");
-  const [porEmail, setPorEmail] = useState(false);
+  const [escola, setEscola] = useState<DadosPublicosEscola | null>(null);
+  const porEmail = escola?.recuperacaoPorEmail === true;
+  const encarregado = escola?.privacidade?.encarregadoEmail;
 
   useEffect(() => {
     // Sem resposta, fica o texto que manda procurar a direcao.
-    recuperacaoPorEmailDisponivel().then(setPorEmail, () => undefined);
+    getEscolaPublica().then(setEscola, () => undefined);
   }, []);
   const [senha, setSenha] = useState("");
   const [error, setError] = useState("");
@@ -127,6 +130,11 @@ export function LoginPage() {
           <p className="login-access__help">
             <Link to="/privacidade">Privacidade e proteção de dados</Link> · <Link to="/sobre">Conheça o Polar</Link>
           </p>
+          {encarregado ? (
+            <p className="login-access__help">
+              Dúvidas sobre os seus dados: <a href={`mailto:${encarregado}`}>{encarregado}</a>
+            </p>
+          ) : null}
         </div>
       </section>
     </main>

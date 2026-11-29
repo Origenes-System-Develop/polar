@@ -15,6 +15,11 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Adicionado
 
+- LGPD: pedidos de titulares com prazo de 15 dias, exportação dos dados de um aluno (sem nomes de terceiros),
+  registro de incidentes, "Encerrar todas as sessões", aplicação mensal do prazo de guarda (precisa de
+  `CRON_SECRET` na Vercel) e página de privacidade com controlador, encarregado, base legal, operadores e
+  prazos.
+- Inventário de dados e plano de incidentes em `docs/lgpd/`.
 - "Esqueci minha senha" por e-mail (link de uso único, válido por 30 minutos), quando o servidor tem e-mail
   configurado; aviso por e-mail quando uma conta de administração é bloqueada.
 - `pnpm redefinir:senha` e o guia de recuperação de acesso; a tela de Usuários avisa quando só há um

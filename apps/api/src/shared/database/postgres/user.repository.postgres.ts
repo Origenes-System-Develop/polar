@@ -64,6 +64,11 @@ export class PostgresUserRepository implements UserRepository {
     return row ? toUsuario(row) : null;
   }
 
+  async encerrarTodasAsSessoes(): Promise<number> {
+    const { rowCount } = await this.pool.query("UPDATE users SET versao_token = versao_token + 1");
+    return rowCount ?? 0;
+  }
+
   async create(usuario: Usuario): Promise<Usuario> {
     await this.pool.query(
       `INSERT INTO users (${COLUNAS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14)`,

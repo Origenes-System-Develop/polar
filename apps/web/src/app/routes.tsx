@@ -20,6 +20,8 @@ import { TurmasPage } from "../features/turmas/TurmasPage";
 import { UsuariosPage } from "../features/usuarios/UsuariosPage";
 import { CienciaPage } from "../features/ciencia/CienciaPage";
 import { LandingPage } from "../features/landing/LandingPage";
+import { IncidentesPage } from "../features/lgpd/IncidentesPage";
+import { SolicitacoesPage } from "../features/lgpd/SolicitacoesPage";
 import { PrivacidadePage } from "../features/privacidade/PrivacidadePage";
 import { NotFoundPage } from "./NotFoundPage";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -80,6 +82,13 @@ const routes: RouteObject[] = [
           {
             element: <ProtectedRoute permission="relatorios:view" />,
             children: [{ path: "relatorios", element: <RelatoriosPage /> }]
+          },
+          {
+            element: <ProtectedRoute permission="lgpd:view" />,
+            children: [
+              { path: "solicitacoes", element: <SolicitacoesPage /> },
+              { path: "incidentes", element: <IncidentesPage /> }
+            ]
           },
           {
             element: <ProtectedRoute permission="auditoria:view" />,

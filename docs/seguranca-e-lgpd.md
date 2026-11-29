@@ -53,6 +53,10 @@ Art. 7º, e art. 14 (dados de crianças e adolescentes tratados no seu melhor in
 - **Operadores**: usuários do sistema (professores, coordenação, direção) no exercício da função.
 - O sistema é ferramenta interna da escola; não há transferência internacional nem compartilhamento externo de dados.
 
+### Direitos do titular e incidentes
+
+Direção e ADM registram os pedidos (art. 18), com prazo de 15 dias, e exportam os dados de um aluno. Incidentes são registrados com os itens do art. 48 e o ADM pode encerrar todas as sessões. Ver [inventário de dados](lgpd/inventario-de-dados.md) e [plano de incidentes](lgpd/plano-de-incidentes.md).
+
 ### Retenção
 
 A auditoria tem prazo próprio, definido em Configurações (sem número padrão: depende da escola ou da Secretaria). Uma tarefa mensal do banco apaga o que passou do prazo e registra quantas linhas saíram.

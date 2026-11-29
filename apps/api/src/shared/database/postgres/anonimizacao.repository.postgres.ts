@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import type { AuditLog } from "../../domain.js";
 import {
   MENCAO_REMOVIDA,
+  SOLICITANTE_REMOVIDO,
   TEXTO_REMOVIDO,
   type AnonimizacaoRepository,
   type LinhasAnonimizadas,
@@ -62,7 +63,8 @@ export class PostgresAnonimizacaoRepository implements AnonimizacaoRepository {
         historico: historico.rowCount ?? 0,
         faltas: faltas.rowCount ?? 0,
         outrasOcorrencias: await this.limparOutrasOcorrencias(client, aluno.id, termos),
-        auditoria: await this.limparAuditoria(client, termos)
+        auditoria: await this.limparAuditoria(client, termos),
+        solicitacoes: await this.limparSolicitacoes(client, aluno.id, termos)
       };
       await this.audit.createWithClient(client, registrar(linhas));
       return linhas;
@@ -90,6 +92,22 @@ export class PostgresAnonimizacaoRepository implements AnonimizacaoRepository {
       alteradas += 1;
     }
     return alteradas;
+  }
+
+  // O pedido fica como prova de atendimento, sem o nome de quem pediu.
+  private async limparSolicitacoes(client: PoolClient, alunoId: string, termos: string[]): Promise<number> {
+    const { rows } = await client.query<{ id: string; resposta: string }>(
+      "SELECT id, resposta FROM solicitacoes_titular WHERE aluno_id = $1",
+      [alunoId]
+    );
+    for (const row of rows) {
+      await client.query("UPDATE solicitacoes_titular SET solicitante = $1, resposta = $2 WHERE id = $3", [
+        SOLICITANTE_REMOVIDO,
+        trocarMencoes(row.resposta, termos, MENCAO_REMOVIDA),
+        row.id
+      ]);
+    }
+    return rows.length;
   }
 
   private async limparAuditoria(client: PoolClient, termos: string[]): Promise<number> {

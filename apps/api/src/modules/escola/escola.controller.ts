@@ -55,6 +55,11 @@ export class EscolaController {
     return res.json({ data: { anos: await this.services.escola.definirPrazoAuditoria(anos, req.usuario!.id) } });
   };
 
+  definirPrazoGuarda = async (req: Request, res: Response): Promise<Response> => {
+    const { anos } = prazoAuditoriaSchema.parse(req.body);
+    return res.json({ data: { anos: await this.services.escola.definirPrazoGuarda(anos, req.usuario!.id) } });
+  };
+
   definirAvisoResponsavel = async (req: Request, res: Response): Promise<Response> => {
     const valor = avisoResponsavelSchema.parse(req.body);
     return res.json({ data: await this.services.escola.definirAvisoResponsavel(valor, req.usuario!.id) });

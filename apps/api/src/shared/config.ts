@@ -30,6 +30,8 @@ const configSchema = z.object({
   smtpUser: z.string().optional(),
   smtpPass: z.string().optional(),
   smtpFrom: z.string().optional(),
+  // Autoriza as tarefas agendadas da Vercel (modules/tarefas). Sem ela, ficam desligadas.
+  cronSecret: z.string().min(16, "CRON_SECRET deve ter pelo menos 16 caracteres.").optional(),
   // Endereco publico do sistema, usado nos links dos e-mails para a equipe.
   appUrl: z.string().url().optional(),
   // Nome da escola mostrado no inicio. Vem do ambiente: nao ha tela de edicao nem coluna no banco.
@@ -57,6 +59,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     smtpUser: env.SMTP_USER || undefined,
     smtpPass: env.SMTP_PASS || undefined,
     smtpFrom: env.SMTP_FROM || undefined,
+    cronSecret: env.CRON_SECRET || undefined,
     appUrl: env.APP_URL || undefined,
     schoolName: env.NOME_ESCOLA || undefined
   });

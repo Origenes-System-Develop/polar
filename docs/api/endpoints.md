@@ -42,6 +42,13 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | GET | `/api/auditoria` | Registros filtrados e paginados, do mais novo ao mais antigo | `ACESSAR_AUDITORIA` | query: `usuarioId?`, `acao?`, `entidade?`, `entidadeId?`, `de?`, `ate?` (AAAA-MM-DD), `limite?` (ate 200), `pagina?` | `data[]`, `total`, `pagina`, `limite` |
 | POST | `/api/relatorios/exportacoes` | Anota uma exportacao antes de o arquivo ser gerado | `CONSULTAR_RELATORIOS` | `formato` (csv, xlsx, pdf), `filtros?`, `completa?` (direcao e ADM) | `204`, ou `data[]` com o texto quando `completa` |
 | POST | `/api/ocorrencias/:id/ciencia/novo-link` | Gera outro link de ciencia; o anterior deixa de valer | `CONSULTAR_OCORRENCIAS` (no escopo) | - | `data` (com `expiraEm`) |
+| GET/POST | `/api/lgpd/solicitacoes` | Pedidos de titulares (`situacao?`, `vencendo?=1`) | `GERENCIAR_LGPD` | `tipo`, `alunoId?`, `solicitante`, `vinculo?`, `recebidaEm` | `data` |
+| PATCH | `/api/lgpd/solicitacoes/:id` | Responde o pedido | `GERENCIAR_LGPD` | `situacao`, `resposta?` | `data` |
+| GET/POST/PUT | `/api/lgpd/incidentes[/:id]` | Registro de incidentes | `GERENCIAR_LGPD` | itens do art. 48 | `data` |
+| GET | `/api/lgpd/alunos/:id/exportacao` | Dados do aluno, sem nomes de terceiros | `GERENCIAR_LGPD` | - | `data` |
+| POST | `/api/usuarios/encerrar-sessoes` | Derruba todas as sessoes | `GERENCIAR_USUARIOS` | - | `data.contas` |
+| PUT | `/api/escola/prazo-guarda` | Prazo de guarda aplicado pela tarefa mensal | `GERENCIAR_CONFIGURACOES` | `anos` (ou null) | `data.anos` |
+| GET | `/api/tarefas/prazo-de-guarda` | Tarefa do agendador | `Authorization: Bearer CRON_SECRET` | - | `data` |
 | PUT | `/api/escola/aviso-responsavel` | Prioridade minima do e-mail e categoria no aviso | `GERENCIAR_CONFIGURACOES` | `prioridadeMinima`, `mostrarCategoria` | `data` |
 | PUT | `/api/escola/privacidade` | Dados mostrados na pagina de privacidade | `GERENCIAR_CONFIGURACOES` | `controlador`, `encarregadoNome`, `encarregadoEmail`, `baseLegal`, `canalAtendimento` | `data` |
 | GET | `/api/publico/escola` | Nome da escola e dados de privacidade | Publico | - | `data` |

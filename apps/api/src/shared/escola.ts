@@ -91,3 +91,11 @@ export const lerAvisoResponsavel = (configuracoes: { get(chave: string): Promise
 
 export const lerPrivacidade = (configuracoes: { get(chave: string): Promise<string | null> }) =>
   lerJson(configuracoes, PRIVACIDADE, PRIVACIDADE_PADRAO);
+
+// Prazo de guarda dos dados de alunos desativados, em anos, aplicado pela tarefa mensal.
+export const PRAZO_GUARDA = "alunos_guarda_anos";
+
+export async function lerPrazoGuarda(configuracoes: { get(chave: string): Promise<string | null> }): Promise<number | null> {
+  const anos = Number(await configuracoes.get(PRAZO_GUARDA));
+  return Number.isInteger(anos) && anos >= 1 ? anos : null;
+}

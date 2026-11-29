@@ -80,7 +80,8 @@ describe("LGPD: apagar dados pessoais do aluno", () => {
       historico: 1,
       faltas: 1,
       outrasOcorrencias: 1,
-      auditoria: 0
+      auditoria: 0,
+      solicitacoes: 0
     });
   });
 

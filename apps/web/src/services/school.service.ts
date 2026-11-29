@@ -30,6 +30,7 @@ import type {
   UpdateUsuarioPayload,
   Usuario,
   AvisoResponsavel,
+  DadosPublicosEscola,
   Categoria,
   DadosPrivacidade,
   LinhaRelatorio
@@ -415,9 +416,8 @@ export async function definirCategoriaAtiva(id: string, ativa: boolean): Promise
 }
 
 // So e verdadeiro quando o servidor tem e-mail configurado.
-export async function recuperacaoPorEmailDisponivel(): Promise<boolean> {
-  const response = await apiRequest<ApiData<{ recuperacaoPorEmail?: boolean }>>("/publico/escola");
-  return response.data.recuperacaoPorEmail === true;
+export async function getEscolaPublica(): Promise<DadosPublicosEscola> {
+  return (await apiRequest<ApiData<DadosPublicosEscola>>("/publico/escola")).data;
 }
 
 export async function pedirNovaSenha(email: string): Promise<void> {
@@ -426,4 +426,12 @@ export async function pedirNovaSenha(email: string): Promise<void> {
 
 export async function criarNovaSenha(token: string, novaSenha: string): Promise<void> {
   await apiRequest("/auth/redefinir-senha", { method: "POST", body: JSON.stringify({ token, novaSenha }) });
+}
+
+export async function definirPrazoGuarda(anos: number | null): Promise<number | null> {
+  const response = await apiRequest<ApiData<{ anos: number | null }>>("/escola/prazo-guarda", {
+    method: "PUT",
+    body: JSON.stringify({ anos })
+  });
+  return response.data.anos;
 }
