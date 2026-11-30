@@ -32,7 +32,7 @@ export class PostgresAnonimizacaoRepository implements AnonimizacaoRepository {
       await client.query(
         `UPDATE alunos
            SET nome = $1, matricula = $2, responsavel_nome = $3, responsavel_contato = $4, responsavel_email = $5,
-               atualizado_em = $6
+               atualizado_em = $6, consentimento_em = NULL, consentimento_por_id = NULL, consentimento_termo = NULL
          WHERE id = $7`,
         [
           aluno.nome,
@@ -64,15 +64,10 @@ export class PostgresAnonimizacaoRepository implements AnonimizacaoRepository {
           WHERE id = ANY($2::bpchar[])`,
         [TEXTO_REMOVIDO, await this.observacoesARemover(client, exclusivas, compartilhadas, termos)]
       );
-      const faltas = await client.query(
-        "UPDATE faltas SET justificativa = NULL WHERE aluno_id = $1 AND justificativa IS NOT NULL",
-        [aluno.id]
-      );
 
       const linhas: LinhasAnonimizadas = {
         ocorrencias: ocorrencias.rowCount ?? 0,
         historico: historico.rowCount ?? 0,
-        faltas: faltas.rowCount ?? 0,
         outrasOcorrencias: await this.limparOutrasOcorrencias(client, exclusivas, termos),
         auditoria: await this.limparAuditoria(client, termos),
         solicitacoes: await this.limparSolicitacoes(client, aluno.id, termos)
@@ -118,20 +113,33 @@ export class PostgresAnonimizacaoRepository implements AnonimizacaoRepository {
     return alteradas;
   }
 
-  // O pedido fica como prova de atendimento, sem o nome de quem pediu.
+  // O pedido fica como prova de atendimento, sem o nome de quem pediu nem o contato. Os da pagina
+  // publica ainda sem aluno ligado perdem as mencoes.
   private async limparSolicitacoes(client: PoolClient, alunoId: string, termos: string[]): Promise<number> {
-    const { rows } = await client.query<{ id: string; resposta: string }>(
-      "SELECT id, resposta FROM solicitacoes_titular WHERE aluno_id = $1",
-      [alunoId]
+    const { rows } = await client.query<{ id: string; aluno_id: string | null; resposta: string; aluno_informado: string; detalhes: string }>(
+      "SELECT id, aluno_id, resposta, aluno_informado, detalhes FROM solicitacoes_titular"
     );
+    let alteradas = 0;
     for (const row of rows) {
-      await client.query("UPDATE solicitacoes_titular SET solicitante = $1, resposta = $2 WHERE id = $3", [
-        SOLICITANTE_REMOVIDO,
-        trocarMencoes(row.resposta, termos, MENCAO_REMOVIDA),
+      if (row.aluno_id === alunoId) {
+        await client.query(
+          "UPDATE solicitacoes_titular SET solicitante = $1, contato = '', aluno_informado = '', detalhes = '', resposta = $2 WHERE id = $3",
+          [SOLICITANTE_REMOVIDO, trocarMencoes(row.resposta, termos, MENCAO_REMOVIDA), row.id]
+        );
+        alteradas += 1;
+        continue;
+      }
+      const alunoInformado = trocarMencoes(row.aluno_informado, termos, MENCAO_REMOVIDA);
+      const detalhes = trocarMencoes(row.detalhes, termos, MENCAO_REMOVIDA);
+      if (alunoInformado === row.aluno_informado && detalhes === row.detalhes) continue;
+      await client.query("UPDATE solicitacoes_titular SET aluno_informado = left($1, 120), detalhes = left($2, 600) WHERE id = $3", [
+        alunoInformado,
+        detalhes,
         row.id
       ]);
+      alteradas += 1;
     }
-    return rows.length;
+    return alteradas;
   }
 
   private async limparAuditoria(client: PoolClient, termos: string[]): Promise<number> {

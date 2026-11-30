@@ -8,6 +8,8 @@ export type Permission =
   | "ocorrencias:status:resolver"
   | "ocorrencias:status:encerrar"
   | "ocorrencias:status:devolver"
+  | "ocorrencias:retificar"
+  | "ocorrencias:conviva"
   | "alunos:view"
   | "alunos:manage"
   | "turmas:view"
@@ -28,6 +30,8 @@ const COORDENACAO: Permission[] = [
   "ocorrencias:create",
   "ocorrencias:status:analise",
   "ocorrencias:status:resolver",
+  "ocorrencias:retificar",
+  "ocorrencias:conviva",
   "alunos:view",
   "turmas:view",
   "relatorios:view"
@@ -39,6 +43,10 @@ const DIRECAO: Permission[] = [
   "ocorrencias:create",
   "ocorrencias:status:encerrar",
   "ocorrencias:status:devolver",
+  "ocorrencias:retificar",
+  "ocorrencias:conviva",
+  // A ficha do aluno e onde a direcao exporta os dados dele (a API ja permitia a consulta).
+  "alunos:view",
   "usuarios:senha",
   "relatorios:view",
   "relatorios:exportar-completo",
@@ -56,6 +64,7 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     "dashboard:view",
     "ocorrencias:view",
     "ocorrencias:create",
+    "ocorrencias:conviva",
     "alunos:view",
     "alunos:manage",
     "turmas:view",

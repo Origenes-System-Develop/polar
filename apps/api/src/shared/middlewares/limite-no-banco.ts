@@ -19,7 +19,10 @@ export class LimiteNoBanco implements Store {
 
   async increment(key: string) {
     const chave = createHash("sha256").update(`${this.prefix}:${key}`).digest("hex");
-    return { totalHits: await this.tentativas.registrar(chave, new Date(), this.janelaMs), resetTime: undefined };
+    const agora = new Date();
+    const totalHits = await this.tentativas.registrar(chave, agora, this.janelaMs);
+    // O repositorio so devolve a contagem: o fim da janela informado no cabecalho e o maximo dela.
+    return { totalHits, resetTime: new Date(agora.getTime() + this.janelaMs) };
   }
 
   // Sem uso: todo pedido conta (nao ha skipSuccessfulRequests) e a janela vence sozinha.

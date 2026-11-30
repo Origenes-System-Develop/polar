@@ -247,36 +247,6 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS idx_notificacoes_ocorrencia_id ON notificacoes_ocorrencia (ocorrencia_id);
 
-CREATE TABLE IF NOT EXISTS notas (
-  id CHAR(36) NOT NULL,
-  aluno_id CHAR(36) NOT NULL,
-  disciplina VARCHAR(120) NOT NULL,
-  valor NUMERIC(4,2) NOT NULL,
-  etapa VARCHAR(40) NOT NULL,
-  professor_id CHAR(36) NOT NULL,
-  data DATE NOT NULL,
-  criado_em TIMESTAMPTZ(3) NOT NULL,
-  CONSTRAINT pk_notas PRIMARY KEY (id),
-  CONSTRAINT fk_notas_aluno FOREIGN KEY (aluno_id) REFERENCES alunos (id),
-  CONSTRAINT fk_notas_professor FOREIGN KEY (professor_id) REFERENCES users (id),
-  CONSTRAINT ck_notas_valor CHECK (valor >= 0 AND valor <= 10)
-);
-
-CREATE INDEX IF NOT EXISTS idx_notas_aluno_id ON notas (aluno_id);
-
-CREATE TABLE IF NOT EXISTS faltas (
-  id CHAR(36) NOT NULL,
-  aluno_id CHAR(36) NOT NULL,
-  data DATE NOT NULL,
-  justificativa TEXT NULL,
-  registrada_por_id CHAR(36) NOT NULL,
-  criado_em TIMESTAMPTZ(3) NOT NULL,
-  CONSTRAINT pk_faltas PRIMARY KEY (id),
-  CONSTRAINT uq_faltas_aluno_data UNIQUE (aluno_id, data),
-  CONSTRAINT fk_faltas_aluno FOREIGN KEY (aluno_id) REFERENCES alunos (id),
-  CONSTRAINT fk_faltas_registrada_por FOREIGN KEY (registrada_por_id) REFERENCES users (id)
-);
-
 CREATE TABLE IF NOT EXISTS configuracoes (
   chave VARCHAR(60) NOT NULL,
   valor TEXT NOT NULL,
@@ -608,3 +578,14 @@ CREATE TRIGGER trg_ocorrencias_ciencia
 
 -- Nos avisos ao responsavel, de qual aluno (sem dado pessoal: so o identificador).
 ALTER TABLE notificacoes_ocorrencia ADD COLUMN IF NOT EXISTS aluno_id CHAR(36) NULL;
+
+-- Consentimento do responsavel (so usado se a escola ligar o registro em Configuracoes).
+ALTER TABLE alunos ADD COLUMN IF NOT EXISTS consentimento_em TIMESTAMPTZ(3) NULL;
+ALTER TABLE alunos ADD COLUMN IF NOT EXISTS consentimento_por_id CHAR(36) NULL;
+ALTER TABLE alunos ADD COLUMN IF NOT EXISTS consentimento_termo TEXT NULL;
+
+-- Pedidos pela pagina publica: sem autor no sistema, com o contato para a resposta.
+ALTER TABLE solicitacoes_titular ALTER COLUMN criado_por_id DROP NOT NULL;
+ALTER TABLE solicitacoes_titular ADD COLUMN IF NOT EXISTS contato VARCHAR(160) NOT NULL DEFAULT '';
+ALTER TABLE solicitacoes_titular ADD COLUMN IF NOT EXISTS aluno_informado VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE solicitacoes_titular ADD COLUMN IF NOT EXISTS detalhes VARCHAR(600) NOT NULL DEFAULT '';

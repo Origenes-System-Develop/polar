@@ -6,7 +6,7 @@
 // pela API. Este script e uma ferramenta de operacao, nao um caminho da aplicacao.
 //
 // As tabelas que referenciam users por FK sao limpas junto, na ordem das dependencias.
-// Isso significa que ocorrencias, historico, notas, faltas e auditoria tambem sao
+// Isso significa que ocorrencias, historico e auditoria tambem sao
 // apagados: e um reset de base de teste, nao uma migracao de dados.
 //
 // Trava: com NODE_ENV=production ou banco fora desta maquina, o script recusa sem
@@ -33,8 +33,6 @@ const TABELAS_DEPENDENTES = [
   "ocorrencia_historico",
   "notificacoes_ocorrencia",
   "ocorrencia_alunos",
-  "notas",
-  "faltas",
   "audit_logs",
   "ocorrencias"
 ];

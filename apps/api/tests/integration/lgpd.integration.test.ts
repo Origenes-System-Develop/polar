@@ -77,11 +77,6 @@ describe("Exportar os dados de um aluno", () => {
       .set("Cookie", auth.coordenador)
       .send({ status: "EM_ANALISE", observacao: "Colega Alheio confirmou." })
       .expect(200);
-    // Falta guardada de quando o sistema as lancava: continua no direito de acesso do titular.
-    await db.transaction((state) => {
-      state.faltas.push({ id: "falta-antiga", alunoId: ids.aluno, data: "2026-03-10", justificativa: "Consulta", registradaPorId: ids.professor, criadoEm: new Date().toISOString() });
-    });
-
     const exportar = (cookie: string) => request(app).get(`/api/lgpd/alunos/${ids.aluno}/exportacao`).set("Cookie", cookie);
     await exportar(auth.coordenador).expect(403);
     const { data } = (await exportar(auth.diretor).expect(200)).body;
@@ -91,7 +86,8 @@ describe("Exportar os dados de um aluno", () => {
     expect(data.ocorrencias[0].testemunhas).toBe("[terceiro]");
     expect(data.ocorrencias[0].historico.map((h: { observacao: string }) => h.observacao)).toContain("[terceiro] confirmou.");
     expect(data.ocorrencias[0].historico[0].perfilDeQuemFez).toBe("PROFESSOR");
-    expect(data.faltas).toEqual([{ data: "2026-03-10", justificativa: "Consulta" }]);
+    expect(data).not.toHaveProperty("faltas");
+    expect(data.consentimento).toBeNull();
     for (const nome of ["Colega Alheio", "Fulano", "Coordenador"]) expect(JSON.stringify(data)).not.toContain(nome);
     expect((await db.read()).auditLogs.filter((l) => l.acao === "ALUNO_DADOS_EXPORTADOS")).toHaveLength(1);
     await request(app).get("/api/lgpd/alunos/nao-existe/exportacao").set("Cookie", auth.diretor).expect(404);

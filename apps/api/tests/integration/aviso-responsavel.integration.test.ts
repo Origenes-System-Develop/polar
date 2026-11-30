@@ -102,7 +102,8 @@ describe("Dados da escola para a privacidade", () => {
     encarregadoNome: "Pessoa Encarregada",
     encarregadoEmail: "encarregado@escola.test",
     baseLegal: "Execucao de politicas publicas",
-    canalAtendimento: "Secretaria da escola"
+    canalAtendimento: "Secretaria da escola",
+    controladorContato: ""
   };
 
   it("o ADM informa, qualquer visitante le e a auditoria guarda so os campos mudados", async () => {

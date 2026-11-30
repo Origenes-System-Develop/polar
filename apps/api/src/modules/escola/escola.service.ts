@@ -1,23 +1,7 @@
 import type { AppConfig } from "../../shared/config.js";
 import type { AuditRepository } from "../../shared/database/repositories/audit.repository.js";
 import type { ConfiguracaoRepository } from "../../shared/database/repositories/configuracao.repository.js";
-import {
-  CURSOS_TECNICOS,
-  NOME_ESCOLA,
-  AVISO_RESPONSAVEL,
-  PRAZO_AUDITORIA,
-  PRAZO_GUARDA,
-  PRIVACIDADE,
-  lerAvisoResponsavel,
-  lerCursosTecnicos,
-  lerPrivacidade,
-  lerPrazoAuditoria,
-  lerPrazoGuarda,
-  nomeDaEscola,
-  type AvisoResponsavel,
-  type CursosTecnicos,
-  type DadosPrivacidade
-} from "../../shared/escola.js";
+import { CURSOS_TECNICOS, NOME_ESCOLA, AVISO_RESPONSAVEL, PRAZO_AUDITORIA, PRAZO_GUARDA, PRIVACIDADE, lerAvisoResponsavel, lerCursosTecnicos, lerPrivacidade, lerPrazoAuditoria, lerPrazoGuarda, nomeDaEscola, type AvisoResponsavel, type CursosTecnicos, type DadosPrivacidade, CONSENTIMENTO, lerConsentimento, type Consentimento } from "../../shared/escola.js";
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
 
 export class EscolaService {
@@ -34,8 +18,10 @@ export class EscolaService {
     prazoGuardaAnos: number | null;
     avisoResponsavel: AvisoResponsavel;
     privacidade: DadosPrivacidade;
+    consentimento: Consentimento;
   }> {
     return {
+      consentimento: await lerConsentimento(this.configuracoes),
       nome: await nomeDaEscola(this.configuracoes, this.config.schoolName),
       cursosTecnicos: await lerCursosTecnicos(this.configuracoes),
       prazoAuditoriaAnos: await lerPrazoAuditoria(this.configuracoes),
@@ -64,6 +50,11 @@ export class EscolaService {
 
   async definirAvisoResponsavel(valor: AvisoResponsavel, usuarioId: string): Promise<AvisoResponsavel> {
     await this.salvar(AVISO_RESPONSAVEL, valor, "AVISO_RESPONSAVEL_DEFINIDO", usuarioId, { ...valor });
+    return valor;
+  }
+
+  async definirConsentimento(valor: Consentimento, usuarioId: string): Promise<Consentimento> {
+    await this.salvar(CONSENTIMENTO, valor, "CONSENTIMENTO_CONFIGURADO", usuarioId, { exigido: valor.exigido });
     return valor;
   }
 

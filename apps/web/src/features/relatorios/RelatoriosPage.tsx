@@ -6,7 +6,7 @@ import { Card } from "../../components/ui/Card";
 import { CampoData, paraIso } from "../../components/ui/CampoData";
 import { Select } from "../../components/ui/Select";
 import { Table } from "../../components/ui/Table";
-import type { LinhaRelatorio, RelatorioOcorrencias, Turma } from "../../services/domain";
+import { PAPEL_ALUNO_LABEL, type LinhaRelatorio, type PapelAluno, type RelatorioOcorrencias, type Turma } from "../../services/domain";
 import { canAccess } from "../../app/permissions";
 import { useAuth } from "../../app/providers";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
@@ -292,6 +292,16 @@ export function RelatoriosPage() {
           </Card>
           <Card title="Por status">
             {total > 0 ? <PilhaDeStatus porStatus={relatorio?.byStatus ?? {}} /> : <p className="muted">Nenhuma ocorrência com esses filtros.</p>}
+          </Card>
+          <Card title="Alunos por papel no fato">
+            {total > 0 ? (
+              <BarrasHorizontais
+                dados={Object.entries(relatorio?.byPapel ?? {}).map(([papel, quantos]) => ({ nome: PAPEL_ALUNO_LABEL[papel as PapelAluno], total: quantos }))}
+                rotulo="Participações por papel no fato"
+              />
+            ) : (
+              <p className="muted">Nenhuma ocorrência com esses filtros.</p>
+            )}
           </Card>
           <Card title="Categorias mais comuns">
             {dadosCategoria.length > 0 ? <BarrasHorizontais dados={dadosCategoria} rotulo="Ocorrências por categoria" /> : <p className="muted">Nenhuma ocorrência com esses filtros.</p>}

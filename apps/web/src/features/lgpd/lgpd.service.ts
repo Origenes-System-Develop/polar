@@ -22,6 +22,11 @@ export interface Solicitacao {
   alunoId: string | null;
   solicitante: string;
   vinculo: string;
+  // Preenchidos nos pedidos feitos pela pagina publica.
+  contato?: string;
+  alunoInformado?: string;
+  detalhes?: string;
+  criadoPorId?: string | null;
   recebidaEm: string;
   prazoEm: string;
   situacao: Situacao;
@@ -57,8 +62,21 @@ export async function registrarSolicitacao(dados: NovaSolicitacao): Promise<Soli
   return (await apiRequest<Dados<Solicitacao>>("/lgpd/solicitacoes", enviar("POST", dados))).data;
 }
 
-export async function responderSolicitacao(id: string, situacao: Situacao, resposta: string): Promise<Solicitacao> {
-  return (await apiRequest<Dados<Solicitacao>>(`/lgpd/solicitacoes/${id}`, enviar("PATCH", { situacao, resposta }))).data;
+export async function responderSolicitacao(id: string, situacao: Situacao, resposta: string, alunoId?: string | null): Promise<Solicitacao> {
+  const corpo = { situacao, resposta, ...(alunoId !== undefined && { alunoId }) };
+  return (await apiRequest<Dados<Solicitacao>>(`/lgpd/solicitacoes/${id}`, enviar("PATCH", corpo))).data;
+}
+
+export type PedidoPublico = Pick<Solicitacao, "tipo" | "solicitante" | "vinculo"> & {
+  contato: string;
+  alunoInformado: string;
+  detalhes: string;
+  // Armadilha contra envio automatico: fica vazio.
+  site: string;
+};
+
+export async function enviarPedidoPublico(dados: PedidoPublico): Promise<{ protocolo: string; prazoEm: string }> {
+  return (await apiRequest<Dados<{ protocolo: string; prazoEm: string }>>("/publico/solicitacoes", enviar("POST", dados))).data;
 }
 
 export async function exportarDadosDoAluno(alunoId: string): Promise<unknown> {
@@ -76,6 +94,17 @@ export async function salvarIncidente(dados: DadosIncidente, id?: string): Promi
 
 export async function encerrarTodasAsSessoes(): Promise<void> {
   await apiRequest("/usuarios/encerrar-sessoes", { method: "POST" });
+}
+
+// Arquivo JSON com tudo do aluno, para entregar a quem pediu.
+export async function baixarDadosDoAluno(alunoId: string): Promise<void> {
+  const conteudo = await exportarDadosDoAluno(alunoId);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(conteudo, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `dados-do-aluno-${alunoId.slice(0, 8)}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 // "2026-11-29" em "29/11/2026", sem passar por fuso.

@@ -146,6 +146,10 @@ export interface Aluno {
   responsavelContato: string;
   responsavelEmail: string;
   ativo: boolean;
+  // Consentimento do responsavel, quando a escola liga o registro (LGPD, art. 14, par. 1o).
+  consentimentoEm?: string | null;
+  consentimentoPorId?: string | null;
+  consentimentoTermo?: string | null;
   criadoEm: string;
   atualizadoEm: string;
 }
@@ -186,26 +190,6 @@ export interface OcorrenciaHistorico {
   criadoEm: string;
 }
 
-export interface Nota {
-  id: string;
-  alunoId: string;
-  disciplina: string;
-  valor: number;
-  etapa: string;
-  professorId: string;
-  data: string;
-  criadoEm: string;
-}
-
-export interface Falta {
-  id: string;
-  alunoId: string;
-  data: string;
-  justificativa: string | null;
-  registradaPorId: string;
-  criadoEm: string;
-}
-
 export interface AuditLog {
   id: string;
   usuarioId: string | null;
@@ -238,8 +222,6 @@ export interface DatabaseState {
   ocorrencias: Ocorrencia[];
   ocorrenciaHistorico: OcorrenciaHistorico[];
   notificacoesOcorrencia: NotificacaoOcorrencia[];
-  notas: Nota[];
-  faltas: Falta[];
   auditLogs: AuditLog[];
   // Ajustes da escola em chave/valor (hoje so "nome_escola").
   configuracoes: Record<string, string>;
@@ -289,6 +271,11 @@ export interface SolicitacaoTitular {
   alunoId: string | null;
   solicitante: string;
   vinculo: string;
+  // Pedido feito na pagina publica: como responder, o aluno citado e o que a pessoa escreveu. A
+  // equipe confirma a identidade e liga o pedido ao cadastro.
+  contato: string;
+  alunoInformado: string;
+  detalhes: string;
   // Dias civis (AAAA-MM-DD).
   recebidaEm: string;
   prazoEm: string;
@@ -296,7 +283,8 @@ export interface SolicitacaoTitular {
   resposta: string;
   responsavelId: string | null;
   concluidaEm: string | null;
-  criadoPorId: string;
+  // null = enviado pela pagina publica.
+  criadoPorId: string | null;
   criadoEm: string;
   atualizadoEm: string;
 }

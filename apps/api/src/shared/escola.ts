@@ -59,6 +59,8 @@ export interface DadosPrivacidade {
   encarregadoEmail: string;
   baseLegal: string;
   canalAtendimento: string;
+  // Como falar com o controlador (o encarregado tem campo proprio).
+  controladorContato: string;
 }
 
 export const PRIVACIDADE = "privacidade";
@@ -68,8 +70,20 @@ export const PRIVACIDADE_PADRAO: DadosPrivacidade = {
   encarregadoNome: "",
   encarregadoEmail: "",
   baseLegal: "",
-  canalAtendimento: ""
+  canalAtendimento: "",
+  controladorContato: ""
 };
+
+// Registro do consentimento do responsavel: so vale se a base legal for o consentimento, por isso
+// vem desligado.
+export interface Consentimento {
+  exigido: boolean;
+  termo: string;
+}
+
+export const CONSENTIMENTO = "consentimento";
+
+export const SEM_CONSENTIMENTO: Consentimento = { exigido: false, termo: "" };
 
 // Valor guardado como JSON; ausente ou ilegivel volta ao padrao.
 async function lerJson<T extends object>(
@@ -88,6 +102,9 @@ async function lerJson<T extends object>(
 
 export const lerAvisoResponsavel = (configuracoes: { get(chave: string): Promise<string | null> }) =>
   lerJson(configuracoes, AVISO_RESPONSAVEL, AVISO_PADRAO);
+
+export const lerConsentimento = (configuracoes: { get(chave: string): Promise<string | null> }) =>
+  lerJson(configuracoes, CONSENTIMENTO, SEM_CONSENTIMENTO);
 
 export const lerPrivacidade = (configuracoes: { get(chave: string): Promise<string | null> }) =>
   lerJson(configuracoes, PRIVACIDADE, PRIVACIDADE_PADRAO);

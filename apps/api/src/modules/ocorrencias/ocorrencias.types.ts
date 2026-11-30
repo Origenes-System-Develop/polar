@@ -83,6 +83,12 @@ export const updateOcorrenciaSchema = z.object({
   confirmarModeracao: z.boolean().optional()
 });
 
+export const retificacaoSchema = z.object({
+  texto: textoLimpo(500).pipe(z.string().min(10, "Escreva a retificacao com pelo menos 10 caracteres."))
+});
+
+export const resumoConvivaSchema = z.object({ comRelato: z.boolean().default(false) });
+
 export const updateStatusSchema = z.object({
   status: z.nativeEnum(StatusOcorrencia),
   observacao: textoLimpo(500).optional()

@@ -13,7 +13,7 @@ import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Select } from "../../components/ui/Select";
 import { Table } from "../../components/ui/Table";
 import type { AlunoDetalhadoComResumoOcorrencias, Turma } from "../../services/domain";
-import { ALUNO_ANONIMIZADO, anonimizarAluno, createAluno, listAlunosDetalhados, listTurmas, updateAluno } from "../../services/school.service";
+import { ALUNO_ANONIMIZADO, anonimizarAluno, createAluno, listAlunosDetalhados, listTurmas, updateAluno, definirConsentimentoDoAluno, getEscola } from "../../services/school.service";
 import { calcularIndicadorAluno } from "../../services/domain";
 
 const initialAlunoForm = {
@@ -157,6 +157,26 @@ export function AlunosPage() {
   }
 
   // LGPD: so para aluno desativado; apaga nome, responsavel e o texto das ocorrencias.
+  // So aparece quando a escola liga o registro em Configuracoes.
+  const [consentimentoExigido, setConsentimentoExigido] = useState(false);
+  useEffect(() => {
+    if (!canManage) return;
+    getEscola().then(
+      (escola) => setConsentimentoExigido(escola.consentimento?.exigido ?? false),
+      () => undefined
+    );
+  }, [canManage]);
+
+  async function alternarConsentimento(id: string, dado: boolean) {
+    setError("");
+    try {
+      await definirConsentimentoDoAluno(id, dado);
+      await refreshData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível salvar o consentimento. Tente de novo.");
+    }
+  }
+
   async function handleConfirmApagar() {
     if (!apagarTarget) return;
     setApagando(true);
@@ -214,6 +234,29 @@ export function AlunosPage() {
                     );
                   }
                 },
+                ...(consentimentoExigido
+                  ? [
+                      {
+                        key: "consentimento",
+                        header: "Consentimento",
+                        render: (item: (typeof data)[number]) => (
+                          <div className="actions-row">
+                            {/* A situacao fica escrita ao lado do botao: quem falta aparece na propria lista. */}
+                            <span className={`status-dot status-dot--${item.consentimentoEm ? "verde" : "amarelo"}`}>
+                              {item.consentimentoEm ? "Registrado" : "Falta"}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              onClick={() => void alternarConsentimento(item.id, !item.consentimentoEm)}
+                              aria-label={`${item.consentimentoEm ? "Revogar" : "Registrar"} consentimento de ${item.nome}`}
+                            >
+                              {item.consentimentoEm ? "Revogar" : "Registrar"}
+                            </Button>
+                          </div>
+                        )
+                      }
+                    ]
+                  : []),
                 {
                   key: "acao",
                   header: "Ação",

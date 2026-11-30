@@ -1,4 +1,4 @@
-import { PapelUsuario, type Incidente, type SituacaoSolicitacao, type SolicitacaoTitular } from "../../shared/domain.js";
+import { PapelUsuario, type Incidente, type SituacaoSolicitacao, type SolicitacaoTitular, PAPEIS_DIRECAO } from "../../shared/domain.js";
 import type { Repositories } from "../../shared/services.js";
 import type { EnviarEmail } from "../../shared/email.js";
 import { badRequest, notFound } from "../../shared/errors/app-error.js";
@@ -7,7 +7,7 @@ import { agoraIso, novoId } from "../../shared/utils/ids.js";
 import { semEmails } from "../../shared/utils/logs.js";
 import { trocarMencoes } from "../../shared/utils/mencoes.js";
 import type { AlunosService } from "../alunos/alunos.service.js";
-import type { DadosIncidente, NovaSolicitacao } from "./lgpd.types.js";
+import { type DadosIncidente, type NovaSolicitacao, PedidoPublico } from "./lgpd.types.js";
 
 // Art. 19, II: declaracao completa em ate 15 dias do requerimento.
 export const PRAZO_RESPOSTA_DIAS = 15;
@@ -67,11 +67,61 @@ export class LgpdService {
     return solicitacao;
   }
 
+  // Pedido feito pela pagina publica. Nada e entregue por aqui: a equipe confirma quem pediu.
+  async registrarPedidoPublico({ site, ...dados }: PedidoPublico): Promise<{ protocolo: string; prazoEm: string }> {
+    const recebidaEm = hoje();
+    const prazoEm = somarDias(recebidaEm, PRAZO_RESPOSTA_DIAS);
+    const id = novoId();
+    // Armadilha preenchida: responde como se tivesse aceitado, sem gravar.
+    if (site) return { protocolo: id.slice(0, 8), prazoEm };
+    const agora = agoraIso();
+    await this.repos.lgpd.solicitacoes.create({
+      id,
+      ...dados,
+      alunoId: null,
+      recebidaEm,
+      prazoEm,
+      situacao: "ABERTA",
+      resposta: "",
+      responsavelId: null,
+      concluidaEm: null,
+      criadoPorId: null,
+      criadoEm: agora,
+      atualizadoEm: agora
+    });
+    await this.registrar(null, "SOLICITACAO_REGISTRADA", "solicitacoes", id, { tipo: dados.tipo, ator: "titular" });
+    await this.avisarPedido();
+    return { protocolo: id.slice(0, 8), prazoEm };
+  }
+
+  // Sem dado pessoal no e-mail: o pedido se le dentro do sistema. Falha de envio nao desfaz o pedido.
+  private async avisarPedido(): Promise<void> {
+    if (!this.enviarEmail) return;
+    const destinos = (await this.repos.users.list()).filter(
+      (u) => u.ativo && (u.papel === PapelUsuario.ADM || PAPEIS_DIRECAO.includes(u.papel))
+    );
+    const envios = await Promise.allSettled(
+      destinos.map((u) =>
+        this.enviarEmail!({
+          para: u.email,
+          assunto: "Novo pedido sobre dados no Polar",
+          texto: `Chegou um pedido pela página de privacidade. O prazo de resposta é de ${PRAZO_RESPOSTA_DIAS} dias. Abra "Pedidos sobre dados" no Polar.`
+        })
+      )
+    );
+    for (const envio of envios) {
+      if (envio.status === "rejected") console.error("Falha ao avisar o pedido sobre dados:", semEmails(String(envio.reason)));
+    }
+  }
+
   async atualizarSolicitacao(
     id: string,
-    dados: { situacao: SituacaoSolicitacao; resposta: string },
+    dados: { situacao: SituacaoSolicitacao; resposta: string; alunoId?: string | null | undefined },
     usuarioId: string
   ): Promise<SolicitacaoTitular> {
+    if (dados.alunoId && !(await this.repos.alunos.findById(dados.alunoId))) {
+      throw badRequest("Aluno nao encontrado.");
+    }
     const atual = await this.repos.lgpd.solicitacoes.findById(id);
     if (!atual) throw notFound("Solicitacao nao encontrada.");
     if (dados.situacao !== "ABERTA" && dados.resposta.length < 3) {
@@ -81,7 +131,9 @@ export class LgpdService {
     const concluida = dados.situacao !== "ABERTA";
     const salva = await this.repos.lgpd.solicitacoes.update({
       ...atual,
-      ...dados,
+      situacao: dados.situacao,
+      resposta: dados.resposta,
+      alunoId: dados.alunoId === undefined ? atual.alunoId : dados.alunoId,
       responsavelId: usuarioId,
       concluidaEm: concluida ? agora : null,
       atualizadoEm: agora
@@ -120,12 +172,10 @@ export class LgpdService {
   // textual, por isso o arquivo avisa para revisar antes de entregar.
   async exportarAluno(alunoId: string, usuarioId: string) {
     const aluno = await this.alunos.get(alunoId);
-    const [todosAlunos, usuarios, ocorrencias, notas, faltas, turma] = await Promise.all([
+    const [todosAlunos, usuarios, ocorrencias, turma] = await Promise.all([
       this.repos.alunos.list(),
       this.repos.users.list(),
       this.repos.ocorrencias.list(),
-      this.repos.notas.listByAluno(alunoId),
-      this.repos.faltas.listByAluno(alunoId),
       this.repos.turmas.findById(aluno.turmaId)
     ]);
     const proprios = new Set([aluno.nome, aluno.matricula, aluno.responsavelNome].map((t) => t.toLowerCase()));
@@ -187,9 +237,8 @@ export class LgpdService {
         ativo: aluno.ativo,
         cadastradoEm: aluno.criadoEm
       },
-      ocorrencias: registros,
-      notas: notas.map((n) => ({ disciplina: n.disciplina, etapa: n.etapa, valor: n.valor, data: n.data })),
-      faltas: faltas.map((f) => ({ data: f.data, justificativa: limpar(f.justificativa) }))
+      consentimento: aluno.consentimentoEm ? { registradoEm: aluno.consentimentoEm, termo: aluno.consentimentoTermo ?? "" } : null,
+      ocorrencias: registros
     };
   }
 
@@ -220,7 +269,7 @@ export class LgpdService {
   }
 
   private async registrar(
-    usuarioId: string,
+    usuarioId: string | null,
     acao: string,
     entidade: string,
     entidadeId: string,
