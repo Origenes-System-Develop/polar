@@ -9,10 +9,12 @@ das versões foram conferidos no histórico do Git. Cada versão tem uma
 
 ## [Não lançado]
 
-**Antes de publicar:** aplicar o `database/schema.sql` no banco de produção e agendar a limpeza de
-`tentativas_login` e da auditoria (`docs/deploy/supabase.md`, passo 7). Quem estiver conectado precisará
-entrar de novo, e quem entrava com o nome passa a entrar com o e-mail. **Só depois de publicar**, rodar uma
-vez o `database/remover-notas-faltas.sql` (apaga as tabelas; não tem volta).
+## [v3.4] - 2026-11-30
+
+**Ao atualizar uma instalação da v3.3:** aplicar o `database/schema.sql` no banco antes de publicar o código e
+agendar a limpeza de `tentativas_login` e da auditoria (`docs/deploy/supabase.md`, passo 7). Quem estiver
+conectado precisa entrar de novo, e quem entrava com o nome passa a entrar com o e-mail. **Só depois de
+publicar**, rodar uma vez o `database/remover-notas-faltas.sql` (apaga as tabelas; não tem volta).
 
 ### Adicionado
 
@@ -29,7 +31,7 @@ vez o `database/remover-notas-faltas.sql` (apaga as tabelas; não tem volta).
   discriminação; o ADM escolhe em quais categorias ele é pedido. Sai nas planilhas e no arquivo do aluno.
 - `scripts/e2e.mjs --url`: o roteiro ponta a ponta roda contra um ambiente de teste publicado
   (`docs/deploy/ambiente-de-teste.md`); recusa o endereço de produção.
-- Acessibilidade: auditoria com axe-core no CI (25 telas em quatro janelas, falha com qualquer violação),
+- Acessibilidade: auditoria com axe-core no CI (28 telas em quatro janelas, falha com qualquer violação),
   roteiro manual de 20 itens e página `/acessibilidade`.
 - Os testes de contrato do banco passam a rodar também no banco em arquivo.
 - LGPD: pedidos de titulares com prazo de 15 dias, exportação dos dados de um aluno (sem nomes de terceiros),
@@ -302,7 +304,8 @@ vez o `database/remover-notas-faltas.sql` (apaga as tabelas; não tem volta).
 
 - Diversos ajustes na API e na execução dos serviços Python (`runPython`).
 
-[Não lançado]: https://github.com/Origenes-System-Develop/polar/compare/v3.3...develop
+[Não lançado]: https://github.com/Origenes-System-Develop/polar/compare/v3.4...develop
+[v3.4]: https://github.com/Origenes-System-Develop/polar/releases/tag/v3.4
 [v3.3]: https://github.com/Origenes-System-Develop/polar/releases/tag/v3.3
 [v3.2]: https://github.com/Origenes-System-Develop/polar/releases/tag/v3.2
 [v3.1]: https://github.com/Origenes-System-Develop/polar/releases/tag/v3.1

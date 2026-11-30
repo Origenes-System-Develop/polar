@@ -1,6 +1,6 @@
 {
   "name": "pola",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "private": true,
   "description": "Sistema escolar para registro, acompanhamento e auditoria de ocorrencias institucionais.",
   "packageManager": "pnpm@9.15.4",
