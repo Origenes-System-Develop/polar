@@ -1,4 +1,4 @@
-import { Search, UserRound, X } from "lucide-react";
+import { Search, UserRound } from "lucide-react";
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { iniciaisDe } from "../../components/layout/iniciais";
 import type { AlunoDetalhado } from "../../services/domain";
@@ -9,21 +9,20 @@ function normalizar(texto: string): string {
 
 interface BuscaAlunoProps {
   alunos: AlunoDetalhado[];
-  value: string;
-  onChange: (alunoId: string) => void;
+  onEscolher: (alunoId: string) => void;
+  rotulo?: string;
+  obrigatorio?: boolean;
+  focar?: boolean;
   loading?: boolean;
-  travado?: boolean;
   error?: string;
 }
 
-// Escolha do aluno em dois estados: busca com lista de cartoes (um clique escolhe) e,
-// depois de escolhido, um cartao com o aluno e "Trocar". A lista e um listbox de verdade
-// (setas, Enter e leitor de tela) ligado ao campo de busca.
-export function BuscaAluno({ alunos, value, onChange, loading, travado, error }: BuscaAlunoProps) {
+// Busca com lista de cartoes: um clique escolhe. A lista e um listbox de verdade (setas, Enter e
+// leitor de tela) ligado ao campo de busca.
+export function BuscaAluno({ alunos, onEscolher, rotulo: texto = "Aluno", obrigatorio = true, focar, loading, error }: BuscaAlunoProps) {
   const id = useId();
   const [busca, setBusca] = useState("");
   const [ativo, setAtivo] = useState(0);
-  const escolhido = alunos.find((aluno) => aluno.id === value);
 
   // Dois alunos com o mesmo nome na mesma turma: a matricula desempata.
   const opcoes = useMemo(() => {
@@ -37,7 +36,7 @@ export function BuscaAluno({ alunos, value, onChange, loading, travado, error }:
   }, [alunos, busca]);
 
   function escolher(alunoId: string) {
-    onChange(alunoId);
+    onEscolher(alunoId);
     setBusca("");
     setAtivo(0);
   }
@@ -58,33 +57,10 @@ export function BuscaAluno({ alunos, value, onChange, loading, travado, error }:
 
   const rotulo = (
     <span className="busca-aluno__rotulo" id={`${id}-rotulo`}>
-      Aluno
-      <i className="ui-field__obrigatorio" aria-hidden="true"> *</i>
+      {texto}
+      {obrigatorio ? <i className="ui-field__obrigatorio" aria-hidden="true"> *</i> : null}
     </span>
   );
-
-  if (escolhido) {
-    return (
-      <div className="busca-aluno">
-        {rotulo}
-        <div className="busca-aluno__escolhido">
-          <span className="busca-aluno__avatar" aria-hidden="true">
-            {iniciaisDe(escolhido.nome)}
-          </span>
-          <div className="busca-aluno__dados">
-            <strong>{escolhido.nome}</strong>
-            <span>Turma: {escolhido.turma}</span>
-          </div>
-          {travado ? null : (
-            <button type="button" className="busca-aluno__trocar" onClick={() => onChange("")}>
-              <X size={16} aria-hidden="true" />
-              Trocar aluno
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="busca-aluno">
@@ -108,6 +84,7 @@ export function BuscaAluno({ alunos, value, onChange, loading, travado, error }:
             onKeyDown={teclado}
             placeholder="Digite o nome, a turma ou a matrícula"
             autoComplete="off"
+            autoFocus={focar}
             disabled={loading}
           />
         </span>

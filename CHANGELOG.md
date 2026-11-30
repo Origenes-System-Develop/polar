@@ -15,6 +15,11 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Adicionado
 
+- Vários alunos na mesma ocorrência, sem limite, cada um com o papel no fato. Com mais de um, o papel de todos
+  é obrigatório. O autor pode incluir e retirar alunos enquanto a ocorrência estiver registrada.
+- Cada responsável recebe o próprio aviso e link de ciência e vê só o nome do próprio aluno. Apagar os dados
+  de um aluno retira as menções a ele; o texto só sai inteiro quando todos os envolvidos forem apagados.
+- Planilha e CSV com uma linha por aluno e a coluna "Registro"; os totais contam a ocorrência uma vez.
 - Perfis Funcionário, Vice-coordenação e Vice-direção. Funcionário registra e vê só o que registrou; os vices
   têm as mesmas permissões do titular. Coordenação e direção passam a registrar ocorrências.
 - Quem registrou não analisa, resolve nem encerra a própria ocorrência quando há outra conta ativa da mesma

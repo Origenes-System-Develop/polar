@@ -81,7 +81,7 @@ export function OcorrenciasListPage() {
       ocorrencias
         .filter(
           (item) =>
-            item.aluno.toLowerCase().includes(aluno.toLowerCase()) &&
+            item.alunos.some((envolvido) => envolvido.nome.toLowerCase().includes(aluno.toLowerCase())) &&
             (!status || item.status === status) &&
             (pendentes.length === 0 || pendentes.includes(item.status)) &&
             (!prioridade || item.prioridade === prioridade) &&
@@ -202,8 +202,8 @@ export function OcorrenciasListPage() {
                   key: "categoria",
                   header: "Categoria",
                   render: (item) =>
-                    item.papelAluno && item.papelAluno !== "NAO_INFORMADO"
-                      ? `${item.categoria} (aluno: ${PAPEL_ALUNO_LABEL[item.papelAluno].toLowerCase()})`
+                    item.alunos.length === 1 && item.alunos[0]!.papel !== "NAO_INFORMADO"
+                      ? `${item.categoria} (aluno: ${PAPEL_ALUNO_LABEL[item.alunos[0]!.papel].toLowerCase()})`
                       : item.categoria
                 },
                 { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} /> },

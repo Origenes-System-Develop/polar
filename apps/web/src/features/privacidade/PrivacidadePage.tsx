@@ -88,7 +88,8 @@ export function PrivacidadePage() {
         <h2>O que vai nos e-mails</h2>
         <p>
           O responsável recebe o nome do aluno e a data{escola?.mostrarCategoriaNoAviso ? ", além da categoria da ocorrência" : ""},
-          nunca o relato escrito por quem registrou. A coordenação e a direção recebem nome, categoria e prioridade.
+          nunca o relato escrito por quem registrou. Quando a ocorrência envolve mais de um aluno, cada responsável é avisado só sobre o
+          próprio. A coordenação e a direção recebem nome, categoria e prioridade.
         </p>
 
         <h2>Com quem os dados são compartilhados</h2>

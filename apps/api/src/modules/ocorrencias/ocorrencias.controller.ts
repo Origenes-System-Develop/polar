@@ -6,7 +6,8 @@ import type { AuthenticatedUser } from "../auth/auth.types.js";
 import { createOcorrenciaSchema, updateOcorrenciaSchema, updateStatusSchema } from "./ocorrencias.types.js";
 
 const idParamSchema = z.object({ id: z.string().min(1) });
-const compartilhamentoSchema = z.object({ canal: z.enum(["copiar", "whatsapp"]) });
+const alunoSchema = z.object({ alunoId: z.string().min(1).max(64).optional() });
+const compartilhamentoSchema = alunoSchema.extend({ canal: z.enum(["copiar", "whatsapp"]) });
 
 function requireActor(req: Request): AuthenticatedUser {
   const actor = req.usuario;
@@ -47,7 +48,7 @@ export class OcorrenciasController {
   compartilharCiencia = async (req: Request, res: Response): Promise<Response> => {
     const actor = requireActor(req);
     const params = idParamSchema.parse(req.params);
-    const { canal } = compartilhamentoSchema.parse(req.body);
+    const { canal, alunoId } = compartilhamentoSchema.parse(req.body);
     // Mesmo escopo de quem pode ver a ocorrencia.
     const ocorrencia = await this.services.ocorrencias.get(params.id, actor);
     await this.services.auditoria.registrar({
@@ -55,7 +56,7 @@ export class OcorrenciasController {
       acao: "CIENCIA_LINK_COMPARTILHADO",
       entidade: "ocorrencias",
       entidadeId: ocorrencia.id,
-      metadata: { canal }
+      metadata: { canal, alunoId: this.services.ocorrencias.envolvidoDa(ocorrencia, alunoId) }
     });
     return res.status(204).end();
   };
@@ -92,7 +93,8 @@ export class OcorrenciasController {
   renovarLinkCiencia = async (req: Request, res: Response): Promise<Response> => {
     const actor = requireActor(req);
     const params = idParamSchema.parse(req.params);
-    return res.json({ data: await this.services.ocorrencias.renovarLinkCiencia(params.id, actor) });
+    const { alunoId } = alunoSchema.parse(req.body ?? {});
+    return res.json({ data: await this.services.ocorrencias.renovarLinkCiencia(params.id, actor, alunoId) });
   };
 
   historico = async (req: Request, res: Response): Promise<Response> => {

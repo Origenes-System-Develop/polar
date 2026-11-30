@@ -27,8 +27,8 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | DELETE | `/api/alunos/:id` | **Inativa** aluno preservando historico | `GERENCIAR_ALUNOS` | - | `data` |
 | GET | `/api/ocorrencias` | Lista com escopo por papel: professor e funcionario veem **so as proprias**, demais veem todas | `CONSULTAR_OCORRENCIAS` | - | `data[]` |
 | GET | `/api/ocorrencias/:id` | Detalhe (fora do escopo do papel → `403`) | `CONSULTAR_OCORRENCIAS` | - | `data` |
-| POST | `/api/ocorrencias` | Registra ocorrencia (nasce `REGISTRADA`; autor/data do backend) | `REGISTRAR_OCORRENCIA` | `alunoId`, `categoria`, `prioridade`, `descricao`, `local?`, `testemunhas?`, `papelAluno?` (`AUTOR`, `VITIMA`, `ENVOLVIDO`, `NAO_INFORMADO`; obrigatorio nas categorias marcadas) | `data` |
-| PATCH | `/api/ocorrencias/:id` | Edita: **so o autor, so em `REGISTRADA`**, gera historico | `REGISTRAR_OCORRENCIA` | campos parciais | `data` |
+| POST | `/api/ocorrencias` | Registra ocorrencia (nasce `REGISTRADA`; autor/data do backend) | `REGISTRAR_OCORRENCIA` | `envolvidos` (lista de `{alunoId, papel}`, sem limite; `papel`: `AUTOR`, `VITIMA`, `ENVOLVIDO` ou `NAO_INFORMADO`, obrigatorio para todos quando ha mais de um e nas categorias marcadas; para um aluno so tambem vale `alunoId` com `papelAluno?`), `categoria`, `prioridade`, `descricao`, `local?`, `testemunhas?` | `data` (com `envolvidos`) |
+| PATCH | `/api/ocorrencias/:id` | Edita: **so o autor, so em `REGISTRADA`**, gera historico | `REGISTRAR_OCORRENCIA` | campos parciais; `envolvidos` substitui a lista de alunos | `data` |
 | PATCH | `/api/ocorrencias/:id/status` | Avanca status (coordenacao ou vice; direcao ou vice). Quem registrou recebe `403` se houver outra conta ativa da mesma funcao | Papel da etapa | `status`, `observacao?` (gravada no historico) | `data` |
 | GET | `/api/ocorrencias/:id/historico` | Historico append-only | `CONSULTAR_HISTORICO` | - | `data[]` |
 | PUT/PATCH | `/api/ocorrencias/:id/historico/:historicoId` | Bloqueado sempre | Autenticado | qualquer | `405` |
@@ -37,7 +37,7 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | GET | `/api/relatorios/alunos/:id` | Relatorio do aluno (reincidencia) | `CONSULTAR_RELATORIOS` | - | aluno + ocorrencias |
 | GET | `/api/auditoria` | Registros filtrados e paginados, do mais novo ao mais antigo | `ACESSAR_AUDITORIA` | query: `usuarioId?`, `acao?`, `entidade?`, `entidadeId?`, `de?`, `ate?` (AAAA-MM-DD), `limite?` (ate 200), `pagina?` | `data[]`, `total`, `pagina`, `limite` |
 | POST | `/api/relatorios/exportacoes` | Anota uma exportacao antes de o arquivo ser gerado | `CONSULTAR_RELATORIOS` | `formato` (csv, xlsx, pdf), `filtros?`, `completa?` (direcao e ADM) | `204`, ou `data[]` com o texto quando `completa` |
-| POST | `/api/ocorrencias/:id/ciencia/novo-link` | Gera outro link de ciencia; o anterior deixa de valer | `CONSULTAR_OCORRENCIAS` (no escopo) | - | `data` (com `expiraEm`) |
+| POST | `/api/ocorrencias/:id/ciencia/novo-link` | Gera outro link de ciencia para um responsavel; o anterior dele deixa de valer | `CONSULTAR_OCORRENCIAS` (no escopo) | `alunoId?` (sem informar, o primeiro) | `data` (com `expiraEm` e `responsaveis[]`) |
 | GET/POST | `/api/lgpd/solicitacoes` | Pedidos de titulares (`situacao?`, `vencendo?=1`) | `GERENCIAR_LGPD` | `tipo`, `alunoId?`, `solicitante`, `vinculo?`, `recebidaEm` | `data` |
 | PATCH | `/api/lgpd/solicitacoes/:id` | Responde o pedido | `GERENCIAR_LGPD` | `situacao`, `resposta?` | `data` |
 | GET/POST/PUT | `/api/lgpd/incidentes[/:id]` | Registro de incidentes | `GERENCIAR_LGPD` | itens do art. 48 | `data` |
@@ -51,7 +51,7 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | GET | `/api/categorias/todas` | Categorias, inclusive desativadas | `GERENCIAR_CONFIGURACOES` | - | `data[]` |
 | POST | `/api/categorias` | Cria categoria | `GERENCIAR_CONFIGURACOES` | `nome` | `data` |
 | PATCH | `/api/categorias/:id` | Ativa ou desativa categoria, ou define se ela pede o papel do aluno (um por pedido) | `GERENCIAR_CONFIGURACOES` | `ativa` ou `exigePapelAluno` | `data` |
-| POST | `/api/ocorrencias/:id/ciencia/compartilhamento` | Anota o envio do link de ciencia | `CONSULTAR_OCORRENCIAS` (no escopo) | `canal` (copiar, whatsapp) | `204` |
+| POST | `/api/ocorrencias/:id/ciencia/compartilhamento` | Anota o envio do link de ciencia | `CONSULTAR_OCORRENCIAS` (no escopo) | `canal` (copiar, whatsapp), `alunoId?` | `204` |
 | PUT | `/api/escola/prazo-auditoria` | Prazo de guarda da auditoria, em anos | `GERENCIAR_CONFIGURACOES` | `anos` (1 a 50 ou null) | `data.anos` |
 | GET | `/api/health` | Health check (tambem responde em `/health`) | Publico | - | `status`, `timestamp` |
 | GET | `/api` | Identificacao da API | Publico | - | `name`, `version` |

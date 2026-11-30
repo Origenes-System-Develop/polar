@@ -9,6 +9,9 @@ export interface LinkCiencia {
   geradoEm: string | null;
 }
 
+// Aluno sem link proprio gravado: o do registro, que vence a partir da data da ocorrencia.
+export const LINK_DO_REGISTRO: LinkCiencia = { nonce: "", geradoEm: null };
+
 export function expiracaoCiencia(criadoEm: string, link: LinkCiencia): Date {
   return new Date(Date.parse(link.geradoEm ?? criadoEm) + VALIDADE_CIENCIA_DIAS * 24 * 60 * 60 * 1000);
 }
@@ -19,27 +22,29 @@ export function segredoDaCiencia(cienciaSecret: string | undefined, jwtSecret: s
   return cienciaSecret ?? createHmac("sha256", jwtSecret).update("polar-ciencia").digest("base64url");
 }
 
-// Link de ciencia do responsavel: /ciencia/<id>/<assinatura>. A assinatura cobre o id, a data de
-// vencimento e o nonce, entao nao precisa de login e nao da para adivinhar nem esticar o prazo.
-function assinar(ocorrenciaId: string, segredo: string, expiraEm: Date, nonce: string): string {
+// Link de ciencia do responsavel: /ciencia/<id>/<assinatura>. A assinatura cobre a ocorrencia, o
+// aluno, a data de vencimento e o nonce, entao nao precisa de login e nao da para adivinhar nem
+// esticar o prazo. O endereco nao diz qual e o aluno: a API descobre pela assinatura.
+function assinar(ocorrenciaId: string, alunoId: string, segredo: string, expiraEm: Date, nonce: string): string {
   return createHmac("sha256", segredo)
-    .update(`ciencia:${ocorrenciaId}:${expiraEm.getTime()}:${nonce}`)
+    .update(`ciencia:${ocorrenciaId}:${alunoId}:${expiraEm.getTime()}:${nonce}`)
     .digest("base64url")
     .slice(0, 32);
 }
 
-export function caminhoCiencia(ocorrenciaId: string, segredo: string, criadoEm: string, link: LinkCiencia): string {
-  return `/ciencia/${ocorrenciaId}/${assinar(ocorrenciaId, segredo, expiracaoCiencia(criadoEm, link), link.nonce)}`;
+export function caminhoCiencia(ocorrenciaId: string, alunoId: string, segredo: string, criadoEm: string, link: LinkCiencia): string {
+  return `/ciencia/${ocorrenciaId}/${assinar(ocorrenciaId, alunoId, segredo, expiracaoCiencia(criadoEm, link), link.nonce)}`;
 }
 
 export function assinaturaCienciaValida(
   ocorrenciaId: string,
+  alunoId: string,
   assinatura: string,
   segredo: string,
   criadoEm: string,
   link: LinkCiencia
 ): boolean {
-  const esperada = Buffer.from(assinar(ocorrenciaId, segredo, expiracaoCiencia(criadoEm, link), link.nonce));
+  const esperada = Buffer.from(assinar(ocorrenciaId, alunoId, segredo, expiracaoCiencia(criadoEm, link), link.nonce));
   const recebida = Buffer.from(assinatura);
   return recebida.length === esperada.length && timingSafeEqual(recebida, esperada);
 }

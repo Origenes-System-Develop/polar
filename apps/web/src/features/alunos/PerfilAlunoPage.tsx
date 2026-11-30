@@ -5,7 +5,7 @@ import { Card } from "../../components/ui/Card";
 import { Carregando } from "../../components/ui/Carregando";
 import { Table } from "../../components/ui/Table";
 import { Tabs } from "../../components/ui/Tabs";
-import type { AlunoDetalhado, AlunoTurmaHistorico, OcorrenciaDetalhada, Turma } from "../../services/domain";
+import { PAPEL_ALUNO_LABEL, type AlunoDetalhado, type AlunoTurmaHistorico, type OcorrenciaDetalhada, type Turma } from "../../services/domain";
 import { getAlunoDetalhado, listHistoricoTurmas, listOcorrenciasDetalhadas, listTurmas } from "../../services/school.service";
 import { PrioridadeBadge, StatusBadge } from "../ocorrencias/status";
 
@@ -33,7 +33,7 @@ export function PerfilAlunoPage() {
         ]);
         if (!activeRequest) return;
         setAluno(nextAluno);
-        setOcorrencias(nextOcorrencias.filter((item) => item.alunoId === id));
+        setOcorrencias(nextOcorrencias.filter((item) => item.envolvidos.some((envolvido) => envolvido.alunoId === id)));
         setHistoricoTurmas(nextHistoricoTurmas);
         setTurmas(nextTurmas);
         setError("");
@@ -109,6 +109,11 @@ export function PerfilAlunoPage() {
                     data={ocorrencias}
                     columns={[
                       { key: "categoria", header: "Categoria", render: (item) => item.categoria },
+                      {
+                        key: "papel",
+                        header: "Papel",
+                        render: (item) => PAPEL_ALUNO_LABEL[item.envolvidos.find((e) => e.alunoId === id)?.papel ?? "NAO_INFORMADO"]
+                      },
                       { key: "prioridade", header: "Prioridade", render: (item) => <PrioridadeBadge prioridade={item.prioridade} /> },
                       { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} /> }
                     ]}

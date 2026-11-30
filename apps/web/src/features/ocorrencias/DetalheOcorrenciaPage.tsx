@@ -17,7 +17,7 @@ import {
   type OcorrenciaHistorico,
   type StatusOcorrencia
 } from "../../services/domain";
-import { getCienciaOcorrencia, listNotificacoesOcorrencia, listOcorrenciasDetalhadas, registrarCompartilhamento, renovarLinkCiencia, type CienciaOcorrencia } from "../../services/school.service";
+import { getCienciaOcorrencia, listNotificacoesOcorrencia, listOcorrenciasDetalhadas, registrarCompartilhamento, renovarLinkCiencia, type CienciaOcorrencia, type CienciaResponsavel } from "../../services/school.service";
 import { getOcorrenciaDetalhada, listHistoricoOcorrencia, updateOcorrenciaStatus } from "./ocorrencias.service";
 import { statusPendentes } from "./pendencias";
 import { PrioridadeBadge, StatusBadge } from "./status";
@@ -109,7 +109,8 @@ export function DetalheOcorrenciaPage() {
   const [error, setError] = useState("");
   const [observacao, setObservacao] = useState("");
   const [ciencia, setCiencia] = useState<CienciaOcorrencia | null>(null);
-  const [linkCopiado, setLinkCopiado] = useState(false);
+  // De qual aluno foi o ultimo link copiado.
+  const [linkCopiado, setLinkCopiado] = useState("");
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -226,21 +227,46 @@ export function DetalheOcorrenciaPage() {
         {error ? <Card className="state-message state-message--danger">{error}</Card> : null}
         <div className="grid-2">
           <Card title="Dados gerais">
-            <p>
-              <strong>Aluno:</strong> {ocorrencia.aluno}
-            </p>
-            <p>
-              <strong>Turma:</strong> {ocorrencia.turma}
-            </p>
+            {ocorrencia.alunos.length === 1 ? (
+              <>
+                <p>
+                  <strong>Aluno:</strong> {ocorrencia.aluno}
+                </p>
+                <p>
+                  <strong>Turma:</strong> {ocorrencia.turma}
+                </p>
+              </>
+            ) : null}
             <p>
               <strong>Bimestre:</strong> {ocorrencia.bimestre ? `${ocorrencia.bimestre}º` : "Não informado"}
             </p>
             <p>
               <strong>Categoria:</strong> {ocorrencia.categoria}
             </p>
-            <p>
-              <strong>Papel do aluno:</strong> {PAPEL_ALUNO_LABEL[ocorrencia.papelAluno ?? "NAO_INFORMADO"]}
-            </p>
+            {ocorrencia.alunos.length === 1 ? (
+              <p>
+                <strong>Papel do aluno:</strong> {PAPEL_ALUNO_LABEL[ocorrencia.alunos[0]!.papel]}
+              </p>
+            ) : (
+              <>
+                <h3 className="envolvidos__titulo">Alunos envolvidos ({ocorrencia.alunos.length})</h3>
+                <ul className="envolvidos__resumo" aria-label="Alunos envolvidos">
+                  {ocorrencia.alunos.map((envolvido) => (
+                    <li key={envolvido.alunoId}>
+                      {canAccess(user?.papel, "alunos:view") ? (
+                        <Link className="row-link" to={`/alunos/${envolvido.alunoId}`}>
+                          {envolvido.nome}
+                        </Link>
+                      ) : (
+                        <strong>{envolvido.nome}</strong>
+                      )}
+                      <span>{PAPEL_ALUNO_LABEL[envolvido.papel]}</span>
+                      <small className="muted">{envolvido.turma}</small>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <div className="actions-row">
               <StatusBadge status={ocorrencia.status} />
               <PrioridadeBadge prioridade={ocorrencia.prioridade} />
@@ -359,7 +385,18 @@ export function DetalheOcorrenciaPage() {
             if (encerrar) void changeStatus(encerrar);
           }}
         />
-        {ciencia ? <CardCiencia ocorrenciaId={ocorrencia.id} onRenovado={(nova) => { setCiencia(nova); setLinkCopiado(false); }} ciencia={ciencia} aluno={ocorrencia.aluno} copiado={linkCopiado} onCopiado={() => setLinkCopiado(true)} /> : null}
+        {ciencia?.responsaveis?.length ? (
+          <CartaoCiencia
+            ocorrenciaId={ocorrencia.id}
+            responsaveis={ciencia.responsaveis}
+            copiado={linkCopiado}
+            onCopiado={setLinkCopiado}
+            onRenovado={(nova) => {
+              setCiencia(nova);
+              setLinkCopiado("");
+            }}
+          />
+        ) : null}
         <Card title="Avisos enviados">
           {notificacoes.length === 0 ? (
             <p className="muted">Nenhum aviso foi enviado para esta ocorrência.</p>
@@ -367,7 +404,12 @@ export function DetalheOcorrenciaPage() {
             <ul className="timeline">
               {notificacoes.map((notificacao) => (
                 <li key={notificacao.id}>
-                  <strong>{DESTINATARIO_LABEL[notificacao.destinatario]}</strong>
+                  <strong>
+                    {DESTINATARIO_LABEL[notificacao.destinatario]}
+                    {ocorrencia.alunos.length > 1 && notificacao.alunoId
+                      ? ` de ${ocorrencia.alunos.find((e) => e.alunoId === notificacao.alunoId)?.nome ?? "aluno retirado"}`
+                      : ""}
+                  </strong>
                   <span className="muted">{RESULTADO_LABEL[notificacao.resultado]}</span>
                   <time className="muted" dateTime={notificacao.criadoEm}>{formatarDataHora(notificacao.criadoEm)}</time>
                 </li>
@@ -380,21 +422,48 @@ export function DetalheOcorrenciaPage() {
   );
 }
 
-function CardCiencia({
+interface CienciaProps {
+  ocorrenciaId: string;
+  onRenovado: (ciencia: CienciaOcorrencia) => void;
+  onCopiado: (alunoId: string) => void;
+}
+
+// Com um aluno, o cartao de sempre; com varios, um bloco que abre para cada responsavel.
+function CartaoCiencia({ responsaveis, copiado, ...acoes }: CienciaProps & { responsaveis: CienciaResponsavel[]; copiado: string }) {
+  if (responsaveis.length === 1) {
+    const unico = responsaveis[0]!;
+    return (
+      <Card title="Ciência do responsável">
+        <Ciencia {...acoes} ciencia={unico} copiado={copiado === unico.alunoId} />
+      </Card>
+    );
+  }
+  const confirmados = responsaveis.filter((r) => r.cienciaEm).length;
+  return (
+    <Card title="Ciência dos responsáveis">
+      <p className="muted">
+        {confirmados} de {responsaveis.length} confirmaram. Cada responsável tem o próprio link e vê só o nome do próprio aluno.
+      </p>
+      {responsaveis.map((r) => (
+        <details key={r.alunoId} className="envolvidos__ciencia">
+          <summary>
+            {r.aluno}: {r.cienciaEm ? "confirmado" : "sem confirmação"}
+          </summary>
+          <Ciencia {...acoes} ciencia={r} copiado={copiado === r.alunoId} />
+        </details>
+      ))}
+    </Card>
+  );
+}
+
+function Ciencia({
   ocorrenciaId,
   onRenovado,
   ciencia,
-  aluno,
   copiado,
   onCopiado
-}: {
-  ocorrenciaId: string;
-  onRenovado: (ciencia: CienciaOcorrencia) => void;
-  ciencia: CienciaOcorrencia;
-  aluno: string;
-  copiado: boolean;
-  onCopiado: () => void;
-}) {
+}: CienciaProps & { ciencia: CienciaResponsavel; copiado: boolean }) {
+  const aluno = ciencia.aluno;
   const link = ciencia.caminho ? `${window.location.origin}${ciencia.caminho}` : null;
   // Vai por um canal de fora da escola: so o primeiro nome do aluno.
   const primeiroNome = aluno.trim().split(/\s+/)[0] ?? aluno;
@@ -409,7 +478,7 @@ function CardCiencia({
   async function gerarNovo() {
     setRenovando(true);
     try {
-      onRenovado(await renovarLinkCiencia(ocorrenciaId));
+      onRenovado(await renovarLinkCiencia(ocorrenciaId, ciencia.alunoId));
       setErro("");
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Não foi possível gerar um link novo. Tente de novo.");
@@ -427,11 +496,11 @@ function CardCiencia({
     const aba = canal === "whatsapp" ? window.open("", "_blank") : null;
     if (aba) aba.opener = null;
     try {
-      await registrarCompartilhamento(ocorrenciaId, canal);
+      await registrarCompartilhamento(ocorrenciaId, canal, ciencia.alunoId);
       setErro("");
       if (canal === "copiar") {
         await navigator.clipboard?.writeText(link!);
-        onCopiado();
+        onCopiado(ciencia.alunoId);
       } else if (aba && whatsapp) {
         aba.location.href = whatsapp;
       } else {
@@ -444,7 +513,7 @@ function CardCiencia({
   }
 
   return (
-    <Card title="Ciência do responsável">
+    <>
       {ciencia.cienciaEm ? (
         <p>
           {ciencia.responsavelNome || "O responsável"} confirmou que recebeu o aviso em{" "}
@@ -493,6 +562,6 @@ function CardCiencia({
         }}
         onCancel={() => setConfirmando(false)}
       />
-    </Card>
+    </>
   );
 }

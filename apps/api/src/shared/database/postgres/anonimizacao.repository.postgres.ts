@@ -8,6 +8,7 @@ import {
   type LinhasAnonimizadas,
   type PedidoAnonimizacao
 } from "../repositories/anonimizacao.repository.js";
+import { ALUNO_ANONIMIZADO } from "../../domain.js";
 import { trocarMencoes, trocarMencoesEmValor } from "../../utils/mencoes.js";
 import { PostgresAuditRepository } from "./audit.repository.postgres.js";
 import { dbDateTime, withTransaction } from "./postgres-client.js";
@@ -43,15 +44,25 @@ export class PostgresAnonimizacaoRepository implements AnonimizacaoRepository {
           aluno.id
         ]
       );
+      // Ocorrencia so dele (ou cujos outros alunos ja foram apagados): o texto sai inteiro. Com
+      // outros alunos, saem apenas as mencoes a ele.
+      const dele = await client.query<{ ocorrencia_id: string; exclusiva: boolean }>(
+        `SELECT e.ocorrencia_id,
+                NOT EXISTS (SELECT 1 FROM ocorrencia_alunos o2 JOIN alunos a ON a.id = o2.aluno_id
+                             WHERE o2.ocorrencia_id = e.ocorrencia_id AND a.nome <> $2) AS exclusiva
+           FROM ocorrencia_alunos e WHERE e.aluno_id = $1`,
+        [aluno.id, ALUNO_ANONIMIZADO]
+      );
+      const exclusivas = dele.rows.filter((r) => r.exclusiva).map((r) => r.ocorrencia_id);
+      const compartilhadas = dele.rows.filter((r) => !r.exclusiva).map((r) => r.ocorrencia_id);
       const ocorrencias = await client.query(
-        "UPDATE ocorrencias SET descricao = $1, local = '', testemunhas = '' WHERE aluno_id = $2",
-        [TEXTO_REMOVIDO, aluno.id]
+        "UPDATE ocorrencias SET descricao = $1, local = '', testemunhas = '' WHERE id = ANY($2::bpchar[])",
+        [TEXTO_REMOVIDO, exclusivas]
       );
       const historico = await client.query(
         `UPDATE ocorrencia_historico SET observacao = $1
-          WHERE ocorrencia_id IN (SELECT id FROM ocorrencias WHERE aluno_id = $2)
-            AND observacao IS NOT NULL AND observacao <> $1`,
-        [TEXTO_REMOVIDO, aluno.id]
+          WHERE id = ANY($2::bpchar[])`,
+        [TEXTO_REMOVIDO, await this.observacoesARemover(client, exclusivas, compartilhadas, termos)]
       );
       const faltas = await client.query(
         "UPDATE faltas SET justificativa = NULL WHERE aluno_id = $1 AND justificativa IS NOT NULL",
@@ -62,7 +73,7 @@ export class PostgresAnonimizacaoRepository implements AnonimizacaoRepository {
         ocorrencias: ocorrencias.rowCount ?? 0,
         historico: historico.rowCount ?? 0,
         faltas: faltas.rowCount ?? 0,
-        outrasOcorrencias: await this.limparOutrasOcorrencias(client, aluno.id, termos),
+        outrasOcorrencias: await this.limparOutrasOcorrencias(client, exclusivas, termos),
         auditoria: await this.limparAuditoria(client, termos),
         solicitacoes: await this.limparSolicitacoes(client, aluno.id, termos)
       };
@@ -71,12 +82,25 @@ export class PostgresAnonimizacaoRepository implements AnonimizacaoRepository {
     });
   }
 
+  // Historico: tudo das exclusivas; das compartilhadas, so as observacoes que citam o aluno (o
+  // gatilho so aceita trocar a observacao inteira).
+  private async observacoesARemover(client: PoolClient, exclusivas: string[], compartilhadas: string[], termos: string[]): Promise<string[]> {
+    const { rows } = await client.query<{ id: string; ocorrencia_id: string; observacao: string }>(
+      `SELECT id, ocorrencia_id, observacao FROM ocorrencia_historico
+        WHERE ocorrencia_id = ANY($1::bpchar[]) AND observacao IS NOT NULL AND observacao <> $2`,
+      [[...exclusivas, ...compartilhadas], TEXTO_REMOVIDO]
+    );
+    return rows
+      .filter((r) => exclusivas.includes(r.ocorrencia_id) || trocarMencoes(r.observacao, termos, MENCAO_REMOVIDA) !== r.observacao)
+      .map((r) => r.id);
+  }
+
   // shortcut: le as linhas e compara aqui, a mesma regra do banco em arquivo; uma escola tem poucas
   // mil linhas. Se crescer, filtrar antes no banco com unaccent.
-  private async limparOutrasOcorrencias(client: PoolClient, alunoId: string, termos: string[]): Promise<number> {
+  private async limparOutrasOcorrencias(client: PoolClient, exclusivas: string[], termos: string[]): Promise<number> {
     const { rows } = await client.query<{ id: string; descricao: string; testemunhas: string }>(
-      "SELECT id, descricao, testemunhas FROM ocorrencias WHERE aluno_id <> $1",
-      [alunoId]
+      "SELECT id, descricao, testemunhas FROM ocorrencias WHERE NOT (id = ANY($1::bpchar[]))",
+      [exclusivas]
     );
     let alteradas = 0;
     for (const row of rows) {

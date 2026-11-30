@@ -488,8 +488,34 @@ await caso("T45", "RF04", "Papel do aluno na ocorrência", "Professor registra d
   const c = await nova(t.PROF);
   const linhas = (await api("GET", "/relatorios/ocorrencias", { token: t.COORD })).j?.data?.ocorrencias ?? [];
   const noRelatorio = linhas.find((o) => o.id === b.j?.data?.id)?.papelAluno;
-  const ok = a.s === 400 && b.s === 201 && b.j.data.papelAluno === "VITIMA" && c.s === 201 && c.j.data.papelAluno === "NAO_INFORMADO" && noRelatorio === "VITIMA";
-  return { ok, obtido: `sem o papel ${a.s}; como vítima ${b.s}; atraso ${c.s} (${c.j?.data?.papelAluno}); no relatório: ${noRelatorio ?? "ausente"}` };
+  const papelDe = (x) => x.j?.data?.envolvidos?.[0]?.papel;
+  const ok = a.s === 400 && b.s === 201 && papelDe(b) === "VITIMA" && c.s === 201 && papelDe(c) === "NAO_INFORMADO" && noRelatorio === "VITIMA";
+  return { ok, obtido: `sem o papel ${a.s}; como vítima ${b.s}; atraso ${c.s} (${papelDe(c)}); no relatório: ${noRelatorio ?? "ausente"}` };
+});
+
+await caso("T46", "RF04 RF21", "Vários alunos na mesma ocorrência", "Professor registra uma ocorrência com todos os alunos ativos (mais de cinco), primeiro sem o papel de um deles; a coordenação abre os links de ciência e o relatório; o professor retira alunos.", "400 sem o papel de todos; 201 com todos; um link por aluno, que mostra só o próprio; ciência gravada só para ele; relatório com uma linha por aluno e uma ocorrência no total; edição retira alunos e o link deles deixa de valer.", async () => {
+  const ativos = (await api("GET", "/alunos", { token: t.PROF })).j.data.filter((a) => a.ativo);
+  const papeis = ["AUTOR", "VITIMA", "ENVOLVIDO"];
+  const lista = ativos.map((a, i) => ({ alunoId: a.id, papel: papeis[i % 3] }));
+  const semUm = lista.map((e, i) => (i === lista.length - 1 ? { alunoId: e.alunoId } : e));
+  const antes = (await api("GET", "/relatorios/ocorrencias", { token: t.COORD })).j.data.total;
+  const recusada = await nova(t.PROF, { alunoId: undefined, envolvidos: semUm });
+  const criada = await nova(t.PROF, { alunoId: undefined, envolvidos: lista });
+  const id = criada.j?.data?.id;
+  const ciencia = (await api("GET", `/ocorrencias/${id}/ciencia`, { token: t.COORD })).j.data.responsaveis;
+  const vista = await api("POST", ciencia[1].caminho);
+  const soODele = vista.j.data.aluno === ativos[1].nome && !JSON.stringify(vista.j).includes(`"${ativos[0].nome}"`);
+  const cientes = (await api("GET", `/ocorrencias/${id}`, { token: t.COORD })).j.data.envolvidos.filter((e) => e.cienciaEm);
+  const relatorio = (await api("GET", "/relatorios/ocorrencias", { token: t.COORD })).j.data;
+  const linhas = relatorio.ocorrencias.filter((o) => o.id === id).length;
+  const edicao = await api("PATCH", `/ocorrencias/${id}`, { token: t.PROF, body: { envolvidos: lista.slice(0, 2) } });
+  const retirado = await api("GET", ciencia[2].caminho);
+  const mantido = await api("GET", ciencia[1].caminho);
+  const ok = ativos.length > 5 && recusada.s === 400 && criada.s === 201 && criada.j.data.envolvidos.length === ativos.length &&
+    new Set(ciencia.map((r) => r.caminho)).size === ativos.length && vista.s === 200 && soODele &&
+    cientes.length === 1 && cientes[0].alunoId === ativos[1].id && linhas === ativos.length && relatorio.total === antes + 1 &&
+    edicao.s === 200 && edicao.j.data.envolvidos.length === 2 && retirado.s === 404 && mantido.s === 200;
+  return { ok, obtido: `${ativos.length} alunos; sem um papel ${recusada.s}; registro ${criada.s}; links ${ciencia.length}; página do responsável ${vista.s}, ${soODele ? "só o próprio aluno" : "mostrou outro aluno"}; cientes ${cientes.length}; linhas no relatório ${linhas}, ocorrências a mais no total ${relatorio.total - antes}; retirada ${edicao.s}; link retirado ${retirado.s}; link mantido ${mantido.s}` };
 });
 
 await caso("T41", "RNF09", "Limite de tentativas por endereço", "Errar 21 vezes o login de um identificador inexistente a partir do mesmo endereço.", "As 20 primeiras recusadas com 401; a 21ª com 429.", async () => {

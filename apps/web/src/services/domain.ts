@@ -101,9 +101,17 @@ export interface AlunoComResumoOcorrencias extends Aluno {
 
 export interface AlunoDetalhadoComResumoOcorrencias extends AlunoDetalhado, AlunoComResumoOcorrencias {}
 
+export interface EnvolvidoOcorrencia {
+  alunoId: string;
+  papel: PapelAluno;
+  cienciaEm?: string | null;
+}
+
 export interface Ocorrencia {
   id: string;
+  // O primeiro de `envolvidos`.
   alunoId: string;
+  envolvidos: EnvolvidoOcorrencia[];
   categoria: string;
   prioridade: PrioridadeOcorrencia;
   bimestre: number;
@@ -111,7 +119,6 @@ export interface Ocorrencia {
   local?: string;
   testemunhas?: string;
   status: StatusOcorrencia;
-  papelAluno?: PapelAluno;
   criadoPorId: string;
   // A API marca quando quem esta vendo registrou e outra pessoa precisa tratar.
   autorImpedido?: boolean;
@@ -120,8 +127,10 @@ export interface Ocorrencia {
 }
 
 export interface OcorrenciaDetalhada extends Ocorrencia {
+  // Resumo para listas: "Nome" ou "Nome e mais 3"; as turmas envolvidas.
   aluno: string;
   turma: string;
+  alunos: Array<EnvolvidoOcorrencia & { nome: string; turma: string }>;
 }
 
 export interface OcorrenciaHistorico {
@@ -139,6 +148,8 @@ export interface NotificacaoOcorrencia {
   id: string;
   ocorrenciaId: string;
   destinatario: "PAET" | "COORDENACAO" | "DIRECAO" | "RESPONSAVEL";
+  // Nos avisos ao responsavel, de qual aluno.
+  alunoId?: string | null;
   resultado: "ENVIADO" | "FALHOU" | "NAO_ENVIADO";
   criadoEm: string;
 }
@@ -172,20 +183,19 @@ export interface RelatorioOcorrencias {
 }
 
 export interface CreateOcorrenciaPayload {
-  alunoId: string;
+  envolvidos: Array<{ alunoId: string; papel: PapelAluno }>;
   categoria: string;
   prioridade: PrioridadeOcorrencia;
   bimestre: number;
   descricao: string;
   local?: string;
   testemunhas?: string;
-  papelAluno?: PapelAluno;
   confirmarModeracao?: boolean;
 }
 
 // Campos que o autor pode alterar enquanto a ocorrencia esta REGISTRADA.
 export type UpdateOcorrenciaPayload = Partial<
-  Pick<CreateOcorrenciaPayload, "categoria" | "prioridade" | "descricao" | "local" | "testemunhas" | "papelAluno" | "confirmarModeracao">
+  Pick<CreateOcorrenciaPayload, "categoria" | "prioridade" | "descricao" | "local" | "testemunhas" | "envolvidos" | "confirmarModeracao">
 >;
 
 export interface CreateAlunoPayload {
@@ -301,9 +311,9 @@ export interface Categoria {
   exigePapelAluno: boolean;
 }
 
-// Linha do relatorio: o texto livre so vem na exportacao completa.
-export type LinhaRelatorio = Omit<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas"> &
-  Partial<Pick<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas">>;
+// Linha do relatorio, uma por aluno de cada ocorrencia: o texto livre so vem na exportacao completa.
+export type LinhaRelatorio = Omit<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas" | "alunos"> &
+  Partial<Pick<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas">> & { papelAluno?: PapelAluno };
 
 // O que a pagina de privacidade mostra a qualquer visitante.
 export interface DadosPublicosEscola {

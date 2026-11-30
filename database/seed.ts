@@ -12,6 +12,7 @@ import dotenv from "dotenv";
 import { createJsonDatabase } from "../apps/api/src/shared/database/database.js";
 import { createJsonRepositories, type Repositories } from "../apps/api/src/shared/services.js";
 import {
+  PapelAluno,
   PapelUsuario,
   PrioridadeOcorrencia,
   StatusOcorrencia,
@@ -164,6 +165,7 @@ async function inserirOcorrencia(repos: Repositories, seed: OcorrenciaSeed): Pro
   const ocorrencia: Ocorrencia = {
     id: novoId(),
     alunoId: seed.alunoId,
+    envolvidos: [{ alunoId: seed.alunoId, papel: PapelAluno.NAO_INFORMADO }],
     categoria: seed.categoria,
     bimestre: bimestreDaData(criadoEm),
     prioridade: seed.prioridade,

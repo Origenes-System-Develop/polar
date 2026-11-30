@@ -48,11 +48,21 @@ function alunoDetalhado<T extends Aluno>(aluno: T, turmas: Turma[]): T & { turma
 
 
 function ocorrenciaDetalhada(ocorrencia: Ocorrencia, alunos: Aluno[], turmas: Turma[]): OcorrenciaDetalhada {
-  const aluno = alunos.find((item) => item.id === ocorrencia.alunoId);
+  const porId = new Map(alunos.map((item) => [item.id, item]));
+  const envolvidos = ocorrencia.envolvidos.map((envolvido) => {
+    const aluno = porId.get(envolvido.alunoId);
+    return {
+      ...envolvido,
+      nome: aluno?.nome ?? "Aluno nao encontrado",
+      turma: aluno ? turmaName(turmas, aluno.turmaId) : "Turma nao encontrada"
+    };
+  });
+  const [primeiro, ...outros] = envolvidos;
   return {
     ...ocorrencia,
-    aluno: aluno?.nome ?? "Aluno nao encontrado",
-    turma: aluno ? turmaName(turmas, aluno.turmaId) : "Turma nao encontrada"
+    alunos: envolvidos,
+    aluno: `${primeiro?.nome ?? "Aluno nao encontrado"}${outros.length ? ` e mais ${outros.length}` : ""}`,
+    turma: [...new Set(envolvidos.map((e) => e.turma))].join(", ")
   };
 }
 
@@ -197,13 +207,21 @@ export async function listHistoricoOcorrencia(id: string): Promise<OcorrenciaHis
   return response.data;
 }
 
-export interface CienciaOcorrencia {
+// A ciencia do responsavel de um aluno.
+export interface CienciaResponsavel {
+  alunoId: string;
+  aluno: string;
   caminho: string | null;
   expiraEm: string;
   cienciaEm: string | null;
   responsavelNome: string;
   responsavelContato: string;
   responsavelEmail: string;
+}
+
+// Um item por aluno da ocorrencia (os campos soltos repetem o aluno pedido, ou o primeiro).
+export interface CienciaOcorrencia extends CienciaResponsavel {
+  responsaveis: CienciaResponsavel[];
 }
 
 export async function getCienciaOcorrencia(id: string): Promise<CienciaOcorrencia> {
@@ -369,12 +387,17 @@ export async function exportarCompleto(formato: "csv" | "xlsx", filtros: Relator
   return response.data;
 }
 
-export async function registrarCompartilhamento(ocorrenciaId: string, canal: "copiar" | "whatsapp"): Promise<void> {
-  await apiRequest(`/ocorrencias/${ocorrenciaId}/ciencia/compartilhamento`, { method: "POST", body: JSON.stringify({ canal }) });
+export async function registrarCompartilhamento(ocorrenciaId: string, canal: "copiar" | "whatsapp", alunoId: string): Promise<void> {
+  await apiRequest(`/ocorrencias/${ocorrenciaId}/ciencia/compartilhamento`, { method: "POST", body: JSON.stringify({ canal, alunoId }) });
 }
 
-export async function renovarLinkCiencia(ocorrenciaId: string): Promise<CienciaOcorrencia> {
-  return (await apiRequest<ApiData<CienciaOcorrencia>>(`/ocorrencias/${ocorrenciaId}/ciencia/novo-link`, { method: "POST" })).data;
+export async function renovarLinkCiencia(ocorrenciaId: string, alunoId: string): Promise<CienciaOcorrencia> {
+  return (
+    await apiRequest<ApiData<CienciaOcorrencia>>(`/ocorrencias/${ocorrenciaId}/ciencia/novo-link`, {
+      method: "POST",
+      body: JSON.stringify({ alunoId })
+    })
+  ).data;
 }
 
 export async function definirAvisoResponsavel(valor: AvisoResponsavel): Promise<AvisoResponsavel> {

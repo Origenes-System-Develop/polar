@@ -111,14 +111,14 @@ describe("Papel do aluno na ocorrencia", () => {
   it("e opcional nas categorias comuns e obrigatorio em discriminacao", async () => {
     const { app, auth, registrar } = await contexto();
     const comum = await registrar(auth.professor).expect(201);
-    expect(comum.body.data.papelAluno).toBe("NAO_INFORMADO");
+    expect(comum.body.data.envolvidos[0].papel).toBe("NAO_INFORMADO");
 
     const recusada = await registrar(auth.professor, { categoria: DISCRIMINACAO }).expect(400);
     expect(recusada.body.error.code).toBe("VALIDATION_ERROR");
     await registrar(auth.professor, { categoria: DISCRIMINACAO, papelAluno: "NAO_INFORMADO" }).expect(400);
     await registrar(auth.professor, { categoria: DISCRIMINACAO, papelAluno: "OUTRO" }).expect(400);
     const aceita = await registrar(auth.professor, { categoria: DISCRIMINACAO, papelAluno: "VITIMA" }).expect(201);
-    expect(aceita.body.data.papelAluno).toBe("VITIMA");
+    expect(aceita.body.data.envolvidos[0].papel).toBe("VITIMA");
 
     // Na edicao a regra vale para a categoria que vai ficar.
     const editar = (id: string, corpo: object) => request(app).patch(`/api/ocorrencias/${id}`).set("Cookie", auth.professor).send(corpo);

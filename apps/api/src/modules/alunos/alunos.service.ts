@@ -1,5 +1,5 @@
 import { badRequest, conflict, notFound } from "../../shared/errors/app-error.js";
-import { PrioridadeOcorrencia, type Aluno } from "../../shared/domain.js";
+import { PrioridadeOcorrencia, type Aluno, ALUNO_ANONIMIZADO } from "../../shared/domain.js";
 import type { AlunoRepository } from "../../shared/database/repositories/aluno.repository.js";
 import type { AlunoTurmaHistoricoRepository } from "../../shared/database/repositories/aluno-turma-historico.repository.js";
 import type { TurmaRepository } from "../../shared/database/repositories/turma.repository.js";
@@ -8,7 +8,6 @@ import type { AuditRepository } from "../../shared/database/repositories/audit.r
 import type { AnonimizacaoRepository } from "../../shared/database/repositories/anonimizacao.repository.js";
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
 
-export const ALUNO_ANONIMIZADO = "Aluno anonimizado";
 
 export interface AlunoInput {
   nome?: string | undefined;
@@ -41,17 +40,13 @@ export class AlunosService {
     const resumoPorAluno = new Map<string, { totalOcorrencias: number; temOcorrenciaGrave: boolean }>();
 
     for (const ocorrencia of ocorrencias) {
-      const resumo = resumoPorAluno.get(ocorrencia.alunoId) ?? {
-        totalOcorrencias: 0,
-        temOcorrenciaGrave: false
-      };
-
-      resumo.totalOcorrencias += 1;
-      resumo.temOcorrenciaGrave ||= (
-        ocorrencia.prioridade === PrioridadeOcorrencia.ALTA ||
-        ocorrencia.prioridade === PrioridadeOcorrencia.URGENTE
-      );
-      resumoPorAluno.set(ocorrencia.alunoId, resumo);
+      const grave = ocorrencia.prioridade === PrioridadeOcorrencia.ALTA || ocorrencia.prioridade === PrioridadeOcorrencia.URGENTE;
+      for (const { alunoId } of ocorrencia.envolvidos) {
+        const resumo = resumoPorAluno.get(alunoId) ?? { totalOcorrencias: 0, temOcorrenciaGrave: false };
+        resumo.totalOcorrencias += 1;
+        resumo.temOcorrenciaGrave ||= grave;
+        resumoPorAluno.set(alunoId, resumo);
+      }
     }
 
     return alunos.map((aluno) => ({
@@ -170,7 +165,7 @@ export class AlunosService {
     }
 
     const ocorrencias = await this.ocorrencias.list();
-    const hasHistory = ocorrencias.some((ocorrencia) => ocorrencia.alunoId === id);
+    const hasHistory = ocorrencias.some((ocorrencia) => ocorrencia.envolvidos.some((e) => e.alunoId === id));
     const now = agoraIso();
     const updated = await this.alunos.update(id, (current) => ({
       ...current,

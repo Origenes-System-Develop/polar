@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { OcorrenciaDetalhada } from "../../services/domain";
+import type { LinhaRelatorio } from "../../services/domain";
 import { ocorrenciasParaXlsx } from "./planilha";
 
-const base: OcorrenciaDetalhada = {
+const base: LinhaRelatorio = {
   id: "o1",
   alunoId: "a1",
+  envolvidos: [{ alunoId: "a1", papel: "NAO_INFORMADO" }],
   aluno: "Estudante 01",
   turma: "8A",
   categoria: "Atraso",

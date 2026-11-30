@@ -15,7 +15,8 @@ Base para o relatório de impacto (LGPD, art. 38). Tirado do `database/schema.sq
 | `users` | Nome, e-mail, resumo da senha, perfil, imagem de perfil, último acesso | Equipe | ADM (cadastro); a própria pessoa | Não há; a conta é desativada |
 | `alunos` | Nome, matrícula, turma; nome, telefone e e-mail do responsável | Aluno e responsável | Todos os perfis (nome, matrícula, turma); ADM (cadastro) | Anonimização |
 | `alunos_turmas_historico` | Turmas do aluno por ano | Aluno | Quem consulta a ficha | Fica, ligado ao registro anonimizado |
-| `ocorrencias` | Categoria, papel do aluno, prioridade, bimestre, descrição, local, testemunhas, data da ciência | Aluno e pessoas citadas | Autor, coordenação, direção, ADM | Texto apagado na anonimização; menções ao nome e à matrícula trocadas em outras ocorrências |
+| `ocorrencias` | Categoria, prioridade, bimestre, descrição, local, testemunhas | Alunos envolvidos e pessoas citadas | Autor, coordenação, direção, ADM | Texto apagado quando todos os envolvidos são anonimizados; antes disso, só as menções ao nome e à matrícula são trocadas, nesta e em outras ocorrências |
+| `ocorrencia_alunos` | Alunos de cada ocorrência, papel no fato e ciência do responsável | Aluno e responsável | Autor, coordenação, direção, ADM | Fica, ligado ao registro anonimizado |
 | `ocorrencia_historico` | Ação, observação, autor, data | Aluno, equipe | Coordenação, direção, ADM, autor | Observações apagadas na anonimização |
 | `notas`, `faltas` (fora de uso) | Nota, disciplina, data, justificativa de falta lançadas em versões anteriores | Aluno | Só na exportação dos dados do aluno (direção e ADM) | Justificativas apagadas na anonimização; as tabelas aguardam exclusão |
 | `notificacoes_ocorrencia` | Perfil do destinatário e resultado do envio (sem endereço) | Equipe e responsável | Quem vê a ocorrência | Não é apagado; sem dado pessoal direto |

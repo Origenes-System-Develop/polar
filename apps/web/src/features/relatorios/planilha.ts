@@ -10,6 +10,7 @@ const STATUS_LABEL: Record<OcorrenciaDetalhada["status"], string> = {
 
 const COLUNAS: ColunaXlsx[] = [
   { titulo: "Data", largura: 17 },
+  { titulo: "Registro", largura: 11 },
   { titulo: "Aluno", largura: 28 },
   { titulo: "Turma", largura: 14 },
   { titulo: "Bimestre", largura: 10 },
@@ -32,6 +33,7 @@ function dataHora(valor: string): string {
 export function ocorrenciasParaXlsx(ocorrencias: LinhaRelatorio[], completa = false): Uint8Array {
   const linhas = ocorrencias.map((item) => [
     dataHora(item.criadoEm),
+    item.id.slice(0, 8),
     item.aluno,
     item.turma,
     item.bimestre,

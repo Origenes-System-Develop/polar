@@ -2,8 +2,8 @@ import { AppError, notFound } from "../../shared/errors/app-error.js";
 import type { AlunoRepository } from "../../shared/database/repositories/aluno.repository.js";
 import type { AuditRepository } from "../../shared/database/repositories/audit.repository.js";
 import type { OcorrenciaRepository } from "../../shared/database/repositories/ocorrencia.repository.js";
-import { assinaturaCienciaValida, expiracaoCiencia } from "../../shared/ciencia.js";
-import type { Ocorrencia } from "../../shared/domain.js";
+import { LINK_DO_REGISTRO, assinaturaCienciaValida, expiracaoCiencia } from "../../shared/ciencia.js";
+import type { EnvolvidoOcorrencia, Ocorrencia } from "../../shared/domain.js";
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
 import type { EscolaService } from "../escola/escola.service.js";
 
@@ -31,14 +31,15 @@ export class CienciaService {
   ) {}
 
   async resumo(ocorrenciaId: string, assinatura: string): Promise<ResumoCiencia> {
-    return this.montar(await this.validar(ocorrenciaId, assinatura));
+    const { ocorrencia, envolvido } = await this.validar(ocorrenciaId, assinatura);
+    return this.montar(ocorrencia, envolvido);
   }
 
   async confirmar(ocorrenciaId: string, assinatura: string): Promise<ResumoCiencia> {
-    const antes = await this.validar(ocorrenciaId, assinatura);
+    const { ocorrencia: antes, envolvido } = await this.validar(ocorrenciaId, assinatura);
     const agora = agoraIso();
-    const depois = (await this.ocorrencias.registrarCiencia(ocorrenciaId, agora)) ?? antes;
-    if (!antes.cienciaEm) {
+    const depois = (await this.ocorrencias.registrarCiencia(ocorrenciaId, envolvido.alunoId, agora)) ?? antes;
+    if (!envolvido.cienciaEm) {
       await this.audit.create({
         id: novoId(),
         usuarioId: null,
@@ -46,29 +47,35 @@ export class CienciaService {
         entidade: "ocorrencias",
         entidadeId: ocorrenciaId,
         // Sem conta no sistema: o registro diz quem agiu.
-        metadata: { ator: "responsavel" },
+        metadata: { ator: "responsavel", alunoId: envolvido.alunoId },
         criadoEm: agora
       });
     }
-    return this.montar(depois);
+    return this.montar(depois, depois.envolvidos.find((e) => e.alunoId === envolvido.alunoId) ?? envolvido);
   }
 
   // Link adulterado, trocado por um novo ou de ocorrencia inexistente dao a mesma resposta: nada
-  // revela quais ids existem. So o link certo e vencido responde 410.
-  private async validar(ocorrenciaId: string, assinatura: string): Promise<Ocorrencia> {
+  // revela quais ids existem. So o link certo e vencido responde 410. A assinatura diz de qual
+  // aluno da ocorrencia e o link.
+  private async validar(ocorrenciaId: string, assinatura: string): Promise<{ ocorrencia: Ocorrencia; envolvido: EnvolvidoOcorrencia }> {
     const ocorrencia = await this.ocorrencias.findById(ocorrenciaId);
-    const link = ocorrencia && (await this.ocorrencias.lerLinkCiencia(ocorrenciaId));
-    if (!ocorrencia || !link || !assinaturaCienciaValida(ocorrenciaId, assinatura, this.segredo, ocorrencia.criadoEm, link)) {
-      throw notFound("Link de ciencia invalido ou expirado.");
+    if (ocorrencia) {
+      const links = await this.ocorrencias.lerLinksCiencia(ocorrenciaId);
+      for (const envolvido of ocorrencia.envolvidos) {
+        const link = links.get(envolvido.alunoId) ?? LINK_DO_REGISTRO;
+        if (!assinaturaCienciaValida(ocorrenciaId, envolvido.alunoId, assinatura, this.segredo, ocorrencia.criadoEm, link)) continue;
+        if (expiracaoCiencia(ocorrencia.criadoEm, link).getTime() < Date.now()) {
+          throw new AppError("Este link de ciencia venceu. Peca um novo a escola.", 410, "LINK_VENCIDO");
+        }
+        return { ocorrencia, envolvido };
+      }
     }
-    if (expiracaoCiencia(ocorrencia.criadoEm, link).getTime() < Date.now()) {
-      throw new AppError("Este link de ciencia venceu. Peca um novo a escola.", 410, "LINK_VENCIDO");
-    }
-    return ocorrencia;
+    throw notFound("Link de ciencia invalido ou expirado.");
   }
 
-  private async montar(ocorrencia: Ocorrencia): Promise<ResumoCiencia> {
-    const aluno = await this.alunos.findById(ocorrencia.alunoId);
+  // So o aluno do responsavel: os outros envolvidos nao aparecem.
+  private async montar(ocorrencia: Ocorrencia, envolvido: EnvolvidoOcorrencia): Promise<ResumoCiencia> {
+    const aluno = await this.alunos.findById(envolvido.alunoId);
     const escola = await this.escola.publico();
     return {
       escola: escola.nome,
@@ -76,7 +83,7 @@ export class CienciaService {
       data: ocorrencia.criadoEm,
       categoria: escola.mostrarCategoriaNoAviso ? ocorrencia.categoria : null,
       encarregadoEmail: escola.privacidade.encarregadoEmail,
-      cienciaEm: ocorrencia.cienciaEm ?? null
+      cienciaEm: envolvido.cienciaEm ?? null
     };
   }
 }

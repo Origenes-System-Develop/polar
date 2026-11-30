@@ -135,3 +135,52 @@ describe("Quem registrou a ocorrencia", () => {
     expect(screen.queryByRole("button", { name: "Marcar resolvida" })).not.toBeInTheDocument();
   });
 });
+
+describe("Ocorrencia com varios alunos", () => {
+  const responsavel = (alunoId: string, aluno: string, cienciaEm: string | null) => ({
+    alunoId,
+    aluno,
+    caminho: `/ciencia/o1/${alunoId}`,
+    expiraEm: "2099-01-01T00:00:00.000Z",
+    cienciaEm,
+    responsavelNome: `Familia ${aluno}`,
+    responsavelContato: "",
+    responsavelEmail: ""
+  });
+
+  it("mostra cada aluno com o papel, a ciencia por responsavel e copia o link certo", async () => {
+    logarComo("COORDENADOR");
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input);
+      const json = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200 });
+      if (/\/ocorrencias\/o1$/.test(url) && !init?.method) {
+        const corpo = (await (await original(input, init)).json()) as { data: object };
+        return json({ ...corpo.data, envolvidos: [{ alunoId: "a1", papel: "AUTOR" }, { alunoId: "a2", papel: "VITIMA" }] });
+      }
+      if (url.endsWith("/ocorrencias/o1/ciencia")) {
+        const lista = [responsavel("a1", "Estudante 01", "2026-05-21T10:00:00.000Z"), responsavel("a2", "Estudante 02", null)];
+        return json({ ...lista[0], responsaveis: lista });
+      }
+      if (url.endsWith("/ciencia/compartilhamento")) return new Response(null, { status: 204 });
+      return original(input, init);
+    });
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Routes>
+        <Route path="/ocorrencias/:id" element={<DetalheOcorrenciaPage />} />
+      </Routes>,
+      ["/ocorrencias/o1"]
+    );
+
+    const lista = await screen.findByRole("list", { name: "Alunos envolvidos" });
+    expect(within(lista).getByRole("link", { name: "Estudante 02" })).toHaveAttribute("href", "/alunos/a2");
+    expect(within(lista).getByText("Vítima")).toBeInTheDocument();
+    expect(await screen.findByText(/1 de 2 confirmaram/)).toBeInTheDocument();
+
+    await user.click(screen.getByText("Estudante 02: sem confirmação"));
+    await user.click(screen.getByRole("button", { name: "Copiar link" }));
+    const envio = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith("/ciencia/compartilhamento"));
+    expect(JSON.parse(String(envio?.[1]?.body))).toEqual({ canal: "copiar", alunoId: "a2" });
+  });
+});

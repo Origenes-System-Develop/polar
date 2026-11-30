@@ -65,13 +65,13 @@ Professores e funcionários veem indicadores das próprias ocorrências. Coorden
 1. No menu lateral, abra **Ocorrências**.
 2. Clique em **Nova ocorrência**.
 3. Preencha o formulário conforme a tabela abaixo.
-4. Revise o aluno selecionado, os dados e a descrição.
+4. Revise os alunos selecionados, os papéis, os dados e a descrição.
 5. Clique em **Registrar** e aguarde a confirmação.
 6. Após o sucesso, o sistema abre o detalhe da ocorrência criada.
 
 | Campo | Como preencher |
 | --- | --- |
-| Aluno | Selecione o estudante relacionado ao fato. O cadastro deve estar ativo |
+| Aluno | Selecione o estudante relacionado ao fato; o cadastro deve estar ativo. Use **Adicionar outro aluno** quantas vezes precisar. Com mais de um, informe se cada um foi autor, vítima ou envolvido |
 | Bimestre | Selecione do 1º ao 4º bimestre |
 | Turma | Confira a turma preenchida ao selecionar o aluno. O vínculo oficial usado no registro vem do cadastro do aluno |
 | Categoria | Informe a classificação do fato, como “Uso indevido de equipamento eletrônico” |
@@ -87,6 +87,8 @@ O autor, a data e o status inicial são definidos automaticamente. Toda nova oco
 Descreva fatos observáveis, o contexto e as medidas já tomadas. Evite julgamentos pessoais, rótulos e informações sem relação com a ocorrência.
 
 **Exemplo:** “O aluno utilizou o celular durante a explicação da matéria, após orientação para guardá-lo. Foi realizada nova orientação em sala.”
+
+Quando há vários alunos, a descrição é uma só, mas cada responsável recebe o próprio aviso e link de ciência, sem o nome dos outros. Na ocorrência, **Ciência dos responsáveis** mostra quem já confirmou.
 
 O sistema bloqueia registros duplicados com o mesmo autor, aluno, categoria e descrição em um intervalo de cinco minutos. Antes de tentar novamente após uma falha de conexão, consulte a lista para verificar se o registro foi criado.
 

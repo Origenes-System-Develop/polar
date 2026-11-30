@@ -44,6 +44,18 @@ export interface Categoria {
 // Categorias da lista inicial que ja comecam exigindo o papel do aluno.
 export const CATEGORIAS_COM_PAPEL_OBRIGATORIO: readonly string[] = ["Discriminação (racismo, homofobia etc.)"];
 
+// Nome que fica no cadastro depois de apagados os dados pessoais.
+export const ALUNO_ANONIMIZADO = "Aluno anonimizado";
+
+// Cada aluno de uma ocorrencia, com o papel no fato e a ciencia do responsavel dele. Com mais de um,
+// o papel de todos e obrigatorio.
+export interface EnvolvidoOcorrencia {
+  alunoId: string;
+  papel: PapelAluno;
+  /** Quando o responsavel deste aluno confirmou que recebeu o aviso (link do e-mail/WhatsApp). */
+  cienciaEm?: string | null;
+}
+
 // Lista inicial das categorias. A que vale e a do banco (tabela categorias_ocorrencia, populada
 // com esta mesma lista pelo database/schema.sql); o banco em arquivo comeca por esta.
 // Ocorrencias antigas mantem o texto livre que ja tinham.
@@ -148,20 +160,20 @@ export interface AlunoTurmaHistorico {
 
 export interface Ocorrencia {
   id: string;
+  /** O primeiro de `envolvidos`: mantido na coluna aluno_id. */
   alunoId: string;
+  /** Pelo menos um, sem limite, na ordem em que foram informados. */
+  envolvidos: EnvolvidoOcorrencia[];
   categoria: string;
   prioridade: PrioridadeOcorrencia;
   bimestre: number;
   descricao: string;
   local?: string;
   testemunhas?: string;
-  papelAluno?: PapelAluno;
   status: StatusOcorrencia;
   criadoPorId: string;
   criadoEm: string;
   atualizadoEm: string;
-  /** Quando o responsavel confirmou que recebeu o aviso (link do e-mail/WhatsApp). */
-  cienciaEm?: string | null;
 }
 
 export interface OcorrenciaHistorico {
@@ -213,6 +225,8 @@ export interface NotificacaoOcorrencia {
   ocorrenciaId: string;
   destinatario: DestinatarioNotificacao;
   resultado: ResultadoNotificacao;
+  /** Nos avisos ao responsavel, de qual aluno. */
+  alunoId?: string | null;
   criadoEm: string;
 }
 
@@ -232,7 +246,7 @@ export interface DatabaseState {
   // Janelas do limite de login, pela chave (resumo SHA-256).
   tentativasLogin: Record<string, { contagem: number; expiraEm: string }>;
   categorias: Categoria[];
-  // Links de ciencia gerados de novo, por ocorrencia.
+  // Links de ciencia gerados de novo, por "<ocorrencia>:<aluno>".
   linksCiencia: Record<string, { nonce: string; geradoEm: string | null }>;
   recuperacoesSenha: Array<{ tokenHash: string; usuarioId: string; versaoToken: number; expiraEm: string }>;
   solicitacoes: SolicitacaoTitular[];

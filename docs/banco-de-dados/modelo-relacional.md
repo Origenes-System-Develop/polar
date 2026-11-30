@@ -12,7 +12,8 @@ erDiagram
     users ||--o{ faltas : "registra (registrada_por_id)"
     users ||--o{ audit_logs : "gera"
     turmas ||--o{ alunos : "agrupa"
-    alunos ||--o{ ocorrencias : "sofre"
+    alunos ||--o{ ocorrencia_alunos : "participa"
+    ocorrencias ||--|{ ocorrencia_alunos : "envolve"
     alunos ||--o{ notas : "possui"
     alunos ||--o{ faltas : "possui"
     ocorrencias ||--o{ ocorrencia_historico : "gera (append-only)"
@@ -58,6 +59,13 @@ erDiagram
         text descricao
         enum status "REGISTRADA|EM_ANALISE|RESOLVIDA|ENCERRADA"
         char36 criado_por_id FK
+    }
+    ocorrencia_alunos {
+        char36 ocorrencia_id PK
+        char36 aluno_id PK
+        enum papel "NAO_INFORMADO|AUTOR|VITIMA|ENVOLVIDO"
+        int ordem
+        datetime ciencia_em
     }
     ocorrencia_historico {
         char36 id PK
@@ -112,6 +120,7 @@ erDiagram
 | `alunos` | Entidade de dados (não autentica) | PK `id`; UNIQUE `matricula`; FK `turma_id`; inativação lógica |
 | `categorias_ocorrencia` | Tipos oficiais de ocorrência | PK `id`; UNIQUE `nome`; desativa sem excluir |
 | `ocorrencias` | Núcleo do domínio | FKs `aluno_id`, `criado_por_id`; ENUMs de status/prioridade; sem DELETE |
+| `ocorrencia_alunos` | Alunos de cada ocorrência, sem limite, com o papel no fato e a ciência do responsável | PK `(ocorrencia_id, aluno_id)`; `ocorrencias.aluno_id` guarda o primeiro da lista |
 | `ocorrencia_historico` | Trilha imutável | FKs; **append-only: só INSERT em todas as camadas**, com gatilho no banco |
 | `notificacoes_ocorrencia` | Encaminhamentos automáticos | FK da ocorrência; destinatário validado e resultado do envio registrado |
 | `notas` | Módulo acadêmico (bônus) | FK aluno/professor; CHECK `valor` 0–10 |
@@ -128,7 +137,7 @@ erDiagram
 
 ## Regras de integridade que o banco garante
 
-1. FKs impedem ocorrência sem aluno, aluno sem turma, histórico sem ocorrência.
+1. FKs impedem aluno inexistente em uma ocorrência, ocorrência sem aluno, aluno sem turma, histórico sem ocorrência.
 2. Os tipos `status_ocorrencia`, `papel_usuario`, `prioridade_ocorrencia` e `tipo_ensino` impedem valores fora do domínio (defesa em profundidade — o backend valida antes).
 3. UNIQUEs impedem e-mail, matrícula e nome de turma duplicados, e falta duplicada por dia.
 4. CHECK impede nota fora de 0–10.
