@@ -16,7 +16,7 @@ import {
   SITUACOES,
   TIPOS_SOLICITACAO,
   diaBr,
-  exportarDadosDoAluno,
+  baixarDadosDoAluno,
   listarSolicitacoes,
   registrarSolicitacao,
   responderSolicitacao,
@@ -35,16 +35,6 @@ const novoPedido = (): NovaSolicitacao => ({
   recebidaEm: paraIso(new Date())
 });
 
-// Arquivo JSON com tudo do aluno, para entregar a quem pediu.
-function baixar(nome: string, conteudo: unknown) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(conteudo, null, 2)], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = nome;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 export function SolicitacoesPage() {
   const [filtro, setFiltro] = useState<"todas" | "abertas" | "vencendo">("abertas");
   const [itens, setItens] = useState<Solicitacao[]>([]);
@@ -53,7 +43,7 @@ export function SolicitacoesPage() {
   const [error, setError] = useState("");
   const [pedido, setPedido] = useState<NovaSolicitacao>(novoPedido);
   const [salvando, setSalvando] = useState(false);
-  const [respondendo, setRespondendo] = useState<{ item: Solicitacao; situacao: Situacao; resposta: string } | null>(null);
+  const [respondendo, setRespondendo] = useState<{ item: Solicitacao; situacao: Situacao; resposta: string; alunoId: string | null } | null>(null);
   const [erroResposta, setErroResposta] = useState("");
 
   const carregar = useCallback(async () => {
@@ -94,7 +84,8 @@ export function SolicitacoesPage() {
     evento.preventDefault();
     if (!respondendo) return;
     try {
-      await responderSolicitacao(respondendo.item.id, respondendo.situacao, respondendo.resposta);
+      const { item, situacao, resposta, alunoId } = respondendo;
+      await responderSolicitacao(item.id, situacao, resposta, alunoId === item.alunoId ? undefined : alunoId);
       setRespondendo(null);
       await carregar();
     } catch (erro) {
@@ -104,7 +95,7 @@ export function SolicitacoesPage() {
 
   async function exportar(alunoId: string) {
     try {
-      baixar(`dados-do-aluno-${alunoId.slice(0, 8)}.json`, await exportarDadosDoAluno(alunoId));
+      await baixarDadosDoAluno(alunoId);
       setError("");
     } catch (erro) {
       setError(mensagem(erro, "Não foi possível exportar os dados."));
@@ -170,7 +161,16 @@ export function SolicitacoesPage() {
               empty="Nenhum pedido com esse filtro."
               columns={[
                 { key: "tipo", header: "Pedido", render: (i) => TIPOS_SOLICITACAO[i.tipo] },
-                { key: "quem", header: "Quem pediu", render: (i) => (i.vinculo ? `${i.solicitante} (${i.vinculo})` : i.solicitante) },
+                {
+                  key: "quem",
+                  header: "Quem pediu",
+                  render: (i) => (
+                    <>
+                      {i.vinculo ? `${i.solicitante} (${i.vinculo})` : i.solicitante}
+                      {i.criadoPorId === null ? <small className="muted"> pela página de privacidade</small> : null}
+                    </>
+                  )
+                },
                 { key: "aluno", header: "Aluno", render: (i) => nomeDoAluno(i.alunoId) },
                 {
                   key: "prazo",
@@ -191,7 +191,7 @@ export function SolicitacoesPage() {
                         variant="ghost"
                         onClick={() => {
                           setErroResposta("");
-                          setRespondendo({ item: i, situacao: i.situacao === "ABERTA" ? "ATENDIDA" : i.situacao, resposta: i.resposta });
+                          setRespondendo({ item: i, situacao: i.situacao === "ABERTA" ? "ATENDIDA" : i.situacao, resposta: i.resposta, alunoId: i.alunoId });
                         }}
                       >
                         Responder
@@ -217,6 +217,26 @@ export function SolicitacoesPage() {
         {respondendo ? (
           <form onSubmit={responder}>
             <div className="ui-modal__body">
+              {respondendo.item.contato || respondendo.item.detalhes || respondendo.item.alunoInformado ? (
+                <div className="pedido-dados">
+                  <p>
+                    <strong>Responder para:</strong> {respondendo.item.contato || "não informado"}
+                  </p>
+                  <p>
+                    <strong>Aluno citado:</strong> {respondendo.item.alunoInformado || "não informado"}
+                  </p>
+                  <p>
+                    <strong>Pedido:</strong> {respondendo.item.detalhes || "sem detalhes"}
+                  </p>
+                  <p className="muted">Confirme a identidade de quem pediu antes de entregar qualquer dado.</p>
+                </div>
+              ) : null}
+              <Select
+                label="Aluno ligado ao pedido"
+                value={respondendo.alunoId ?? ""}
+                onChange={(e) => setRespondendo({ ...respondendo, alunoId: e.target.value || null })}
+                options={[{ value: "", label: "Nenhum" }, ...alunos.map((a) => ({ value: a.id, label: `${a.nome} (${a.matricula})` }))]}
+              />
               <Select
                 label="Situação"
                 value={respondendo.situacao}

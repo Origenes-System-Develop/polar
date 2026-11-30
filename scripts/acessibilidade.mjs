@@ -18,6 +18,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// --teclado-e-zoom troca o axe pelas conferencias do roteiro manual que dao para automatizar: ordem
+// e foco pelo teclado, zoom (reflow) e espacamento de texto. Nao substitui leitor de tela nem pessoas.
+const TECLADO_E_ZOOM = process.argv.includes("--teclado-e-zoom");
 const ferramentas = path.resolve(process.argv[2] ?? process.env.FERRAMENTAS ?? ".");
 const exigir = createRequire(path.join(ferramentas, "package.json"));
 const { chromium } = exigir("playwright-core");
@@ -130,6 +133,107 @@ async function preparar() {
 
 const resultados = [];
 
+// WCAG 1.4.10: sem rolagem horizontal na largura da janela (320 px = zoom de 400% em 1280 px).
+const semRolagem = (pagina) => pagina.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1);
+
+// WCAG 1.4.12: com o espacamento aumentado, nenhum texto fica cortado.
+async function textoCortado(pagina) {
+  const estilo = await pagina.addStyleTag({
+    content: "*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}"
+  });
+  await pagina.waitForTimeout(150);
+  const cortados = await pagina.evaluate(() =>
+    [...document.querySelectorAll("body *")]
+      .filter((el) => {
+        const s = getComputedStyle(el);
+        if (el.clientWidth <= 1 || el.clientHeight <= 1 || s.visibility === "hidden") return false;
+        // O nome no pe do menu e abreviado de proposito: inteiro, ele aparece ao abrir o menu da conta.
+        if (el.classList.contains("user-menu__name")) return false;
+        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return false;
+        const corta = (valor) => valor === "hidden" || valor === "clip";
+        return (corta(s.overflowX) && el.scrollWidth > el.clientWidth + 2) || (corta(s.overflowY) && el.scrollHeight > el.clientHeight + 2);
+      })
+      .map((el) => `${el.tagName.toLowerCase()}.${el.className}`)
+  );
+  const rola = !(await semRolagem(pagina));
+  await estilo.evaluate((no) => no.remove());
+  return { cortados, rola };
+}
+
+// WCAG 2.1.1, 2.1.2 e 2.4.7: percorre com Tab; cada parada tem de estar visivel, mostrar o foco e
+// nao prender o teclado.
+async function teclado(pagina) {
+  await pagina.evaluate(() => document.activeElement?.blur());
+  const focaveis = await pagina.evaluate(
+    () => document.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select, textarea, summary, [tabindex="0"]').length
+  );
+  const problemas = new Set();
+  let anterior = "";
+  let repetido = 0;
+  let paradas = 0;
+  for (let i = 0; i < 120; i++) {
+    await pagina.keyboard.press("Tab");
+    await pagina.waitForTimeout(40);
+    const atual = await pagina.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      el.dataset.polarParada ??= String(Math.random());
+      const marca = (no) => {
+        if (!no) return false;
+        // Os links de linha desenham o foco no ::after, que cobre a linha toda.
+        return [null, "::after"].some((pseudo) => {
+          const s = getComputedStyle(no, pseudo);
+          return (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none";
+        });
+      };
+      // Radios e caixas desenhados no rotulo mostram o foco no elemento vizinho ou no pai.
+      const alvos = [el, el.nextElementSibling, el.parentElement, el.parentElement?.parentElement];
+      const area = [el, el.nextElementSibling, el.parentElement].map((no) => no?.getBoundingClientRect()).find((r) => r && r.width > 1 && r.height > 1);
+      return {
+        chave: el.dataset.polarParada,
+        nome: `${el.tagName.toLowerCase()} ${el.getAttribute("aria-label") || el.textContent?.trim().slice(0, 30) || el.getAttribute("name") || ""}`,
+        visivel: !!area,
+        foco: alvos.some(marca)
+      };
+    });
+    if (!atual) continue;
+    paradas += 1;
+    if (!atual.visivel) problemas.add(`parada invisivel: ${atual.nome}`);
+    if (!atual.foco) problemas.add(`foco sem indicacao: ${atual.nome}`);
+    repetido = atual.chave === anterior ? repetido + 1 : 0;
+    // Campos de data e afins consomem alguns Tabs; preso e ficar muito tempo no mesmo, havendo outros
+    // lugares para ir (numa pagina com um link so, o Tab volta sempre para ele).
+    if (repetido >= 6 && focaveis > 1) problemas.add(`teclado preso em: ${atual.nome}`);
+    anterior = atual.chave;
+  }
+  if (paradas === 0) problemas.add("nada recebe o foco pelo teclado");
+  return [...problemas];
+}
+
+async function conferirManual(pagina, tela) {
+  const largura = pagina.viewportSize().width;
+  const achados = [];
+  if (!(await semRolagem(pagina))) {
+    // Os elementos mais largos que a janela, para achar o culpado.
+    const largos = await pagina.evaluate(() =>
+      [...document.querySelectorAll("body *")]
+        .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
+        .slice(-4)
+        .map((el) => `${el.tagName.toLowerCase()}.${el.className} até ${Math.round(el.getBoundingClientRect().right)}px`)
+    );
+    achados.push({ regra: "reflow", elementos: [`rolagem horizontal em ${largura}px`, ...largos] });
+  }
+  if (largura >= 1000) {
+    const espacamento = await textoCortado(pagina);
+    if (espacamento.cortados.length) achados.push({ regra: "espacamento-corta-texto", elementos: espacamento.cortados.slice(0, 5) });
+    if (espacamento.rola) achados.push({ regra: "espacamento-cria-rolagem", elementos: [] });
+    const doTeclado = await teclado(pagina);
+    if (doTeclado.length) achados.push({ regra: "teclado", elementos: doTeclado.slice(0, 6) });
+  }
+  resultados.push({ tela, violacoes: achados });
+  console.log(`${tela}: ${achados.length ? achados.map((a) => `${a.regra} (${a.elementos.join("; ")})`).join(" | ") : "sem problema"}`);
+}
+
 async function auditar(pagina, tela, rota, acao) {
   if (rota) await pagina.goto(WEB + rota);
   await pagina.waitForLoadState("networkidle");
@@ -138,6 +242,7 @@ async function auditar(pagina, tela, rota, acao) {
   // Tela redirecionada (sem permissao, nao encontrada) passaria sem ter sido auditada.
   const aberta = new URL(pagina.url()).pathname;
   if (rota && aberta !== rota.split("#")[0]) throw new Error(`${tela}: esperava ${rota} e abriu ${aberta}`);
+  if (TECLADO_E_ZOOM) return conferirManual(pagina, tela);
   await pagina.evaluate(axe);
   const r = await pagina.evaluate((tags) => window.axe.run(document, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] }), TAGS);
   const violacoes = r.violations.map((v) => ({
@@ -157,7 +262,9 @@ try {
   const dados = await preparar();
   navegador = await chromium.launch({ channel: "chrome" });
 
-  for (const [tema, largura, altura] of JANELAS) {
+  // No modo manual: computador, zoom de 200% e zoom de 400%.
+  const janelas = TECLADO_E_ZOOM ? [["light", 1366, 900], ["light", 683, 450], ["light", 320, 640]] : JANELAS;
+  for (const [tema, largura, altura] of janelas) {
     const janela = ` [${tema === "dark" ? "escuro " : ""}${largura}x${altura}]`;
     const abrir = async (papel) => {
       const contexto = await navegador.newContext({ viewport: { width: largura, height: altura }, locale: "pt-BR", colorScheme: tema, reducedMotion: "reduce" });
@@ -182,6 +289,7 @@ try {
       ["Esqueci minha senha", "/esqueci-senha"],
       ["Nova senha", "/redefinir-senha#token-de-teste-da-auditoria"],
       ["Privacidade", "/privacidade"],
+      ["Pedido sobre dados", "/pedido-sobre-dados"],
       ["Acessibilidade", "/acessibilidade"],
       ["Sobre", "/sobre"],
       ["Ciencia do responsavel", dados.ciencia]
@@ -234,7 +342,7 @@ try {
   rmSync(banco, { force: true });
 }
 
-writeFileSync(path.join(saida, "acessibilidade.json"), JSON.stringify({ executadoEm: new Date().toISOString(), resultados }, null, 2));
+writeFileSync(path.join(saida, TECLADO_E_ZOOM ? "teclado-e-zoom.json" : "acessibilidade.json"), JSON.stringify({ executadoEm: new Date().toISOString(), resultados }, null, 2));
 const comViolacao = resultados.filter((r) => r.violacoes.length).length;
 console.log(`\n${resultados.length - comViolacao}/${resultados.length} verificacoes sem violacao`);
 if (comViolacao) process.exitCode = 1;

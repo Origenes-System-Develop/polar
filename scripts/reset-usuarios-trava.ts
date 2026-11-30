@@ -1,5 +1,5 @@
 // Trava do reset de contas (item 8 do relatorio do TCC). O reset apaga ocorrencias,
-// historico, notas, faltas, auditoria e usuarios. Um .env apontando para a producao
+// historico, auditoria e usuarios. Um .env apontando para a producao
 // destruiria tudo sem perguntar. Fica separado do script para ser testado sem banco.
 
 export const FLAG_CONFIRMACAO = "--confirmo-apagar-tudo";

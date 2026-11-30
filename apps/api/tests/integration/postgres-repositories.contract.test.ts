@@ -63,7 +63,7 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     // TRUNCATE unico com CASCADE: o Postgres resolve a ordem das FKs sozinho,
     // sem precisar desligar a checagem de chave estrangeira como no MySQL.
     await pool.query(
-      "SET LOCAL polar.excecao = 'reset'; TRUNCATE TABLE audit_logs, solicitacoes_titular, incidentes, notificacoes_ocorrencia, faltas, notas, ocorrencia_historico, ocorrencias, alunos_turmas_historico, alunos, turmas, users RESTART IDENTITY CASCADE"
+      "SET LOCAL polar.excecao = 'reset'; TRUNCATE TABLE audit_logs, solicitacoes_titular, incidentes, notificacoes_ocorrencia, ocorrencia_historico, ocorrencias, alunos_turmas_historico, alunos, turmas, users RESTART IDENTITY CASCADE"
     );
   });
 
@@ -109,57 +109,6 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
   // DECIMAL(4,2) virou NUMERIC(4,2). O driver pg devolve NUMERIC como string por
   // padrao, e o dominio tipa `valor: number` -- este teste guarda o parser de tipo
   // registrado em postgres-client.ts. Sem ele, a quebra e silenciosa.
-  it("devolve nota NUMERIC como number, e nao string", async () => {
-    const now = agoraIso();
-    const usuario = novoUsuario();
-    await repos.users.create(usuario);
-
-    const turma: Turma = {
-      id: novoId(),
-      nome: `Turma Nota ${novoId().slice(0, 6)}`,
-      anoLetivo: 2026,
-      turno: "Manhã",
-      tipoEnsino: TipoEnsino.REGULAR,
-      ativa: true,
-      criadoEm: now,
-      atualizadoEm: now
-    };
-    await repos.turmas.create(turma);
-
-    const aluno: Aluno = {
-      id: novoId(),
-      nome: "Aluno Nota",
-      matricula: `M-${novoId().slice(0, 8)}`,
-      turmaId: turma.id,
-      responsavelNome: "",
-      responsavelContato: "",
-      responsavelEmail: "",
-      ativo: true,
-      criadoEm: now,
-      atualizadoEm: now
-    };
-    await repos.alunos.create(aluno);
-
-    await repos.notas.create({
-      id: novoId(),
-      alunoId: aluno.id,
-      disciplina: "Banco de Dados",
-      valor: 8.5,
-      etapa: "1º bimestre",
-      professorId: usuario.id,
-      data: "2026-03-10",
-      criadoEm: now
-    });
-
-    const notas = await repos.notas.listByAluno(aluno.id);
-    expect(notas).toHaveLength(1);
-    expect(typeof notas[0]?.valor).toBe("number");
-    expect(notas[0]?.valor).toBe(8.5);
-    // DATE e dia civil: precisa voltar exatamente como foi gravado, sem
-    // deslocamento de fuso ao passar por Date.
-    expect(notas[0]?.data).toBe("2026-03-10");
-  });
-
   it("preserva acentuacao PT-BR em turmas, alunos e ocorrencias (UTF8)", async () => {
     const now = agoraIso();
     const usuario = novoUsuario();
@@ -417,44 +366,6 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     expect(outroCriador).toBeNull();
   });
 
-  // T36: a restricao uq_faltas_aluno_data virava 500 INTERNAL_ERROR.
-  it("recusa segunda falta do mesmo aluno no mesmo dia (409, nao 500)", async () => {
-    const now = agoraIso();
-    const usuario = novoUsuario();
-    await repos.users.create(usuario);
-
-    const turma: Turma = {
-      id: novoId(),
-      nome: `Turma Falta ${novoId().slice(0, 6)}`,
-      anoLetivo: 2026,
-      turno: "Manhã",
-      tipoEnsino: TipoEnsino.REGULAR,
-      ativa: true,
-      criadoEm: now,
-      atualizadoEm: now
-    };
-    await repos.turmas.create(turma);
-
-    const aluno: Aluno = {
-      id: novoId(),
-      nome: "Aluno Falta",
-      matricula: `M-${novoId().slice(0, 8)}`,
-      turmaId: turma.id,
-      responsavelNome: "",
-      responsavelContato: "",
-      responsavelEmail: "",
-      ativo: true,
-      criadoEm: now,
-      atualizadoEm: now
-    };
-    await repos.alunos.create(aluno);
-
-    const base = { alunoId: aluno.id, data: "2026-11-20", justificativa: null, registradaPorId: usuario.id, criadoEm: now };
-    await repos.faltas.create({ ...base, id: novoId() });
-    await expect(repos.faltas.create({ ...base, id: novoId() })).rejects.toMatchObject({ statusCode: 409, code: "CONFLICT" });
-    expect(await repos.faltas.listByAluno(aluno.id)).toHaveLength(1);
-  });
-
   async function ocorrenciaComHistorico(nomeDoAluno: string, descricao: string) {
     const now = agoraIso();
     const usuario = novoUsuario();
@@ -548,15 +459,6 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     const nome = `Zuleide Contrato ${novoId().slice(0, 6)}`;
     const dele = await ocorrenciaComHistorico(nome, "Relato sobre o próprio aluno.");
     const outra = await ocorrenciaComHistorico("Colega Contrato", `Discutiu com ${nome.toUpperCase()} no pátio.`);
-    await repos.faltas.create({
-      id: novoId(),
-      alunoId: dele.aluno.id,
-      data: "2026-03-10",
-      justificativa: "Consulta médica",
-      registradaPorId: dele.usuario.id,
-      criadoEm: agoraIso()
-    });
-
     const linhas = await repos.anonimizacao.anonimizar(
       {
         aluno: { ...dele.aluno, nome: "Aluno anonimizado", matricula: `ANON-${novoId().slice(0, 8)}`, responsavelEmail: "" },
@@ -565,10 +467,9 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
       (contagem) => ({ ...dele.log, id: novoId(), acao: "ALUNO_ANONIMIZADO", metadata: { ...contagem } })
     );
 
-    expect(linhas).toEqual({ ocorrencias: 1, historico: 1, faltas: 1, outrasOcorrencias: 1, auditoria: 1, solicitacoes: 0 });
+    expect(linhas).toEqual({ ocorrencias: 1, historico: 1, outrasOcorrencias: 1, auditoria: 1, solicitacoes: 0 });
     expect((await repos.ocorrencias.listHistorico(dele.ocorrencia.id))[0]?.observacao).toMatch(/^\[Texto removido/);
     expect((await repos.ocorrencias.findById(outra.ocorrencia.id))?.descricao).toBe("Discutiu com [aluno anonimizado] no pátio.");
-    expect((await repos.faltas.listByAluno(dele.aluno.id))[0]?.justificativa).toBeNull();
     const auditoria = await repos.audit.list();
     expect(auditoria.find((item) => item.id === dele.log.id)?.metadata).toEqual({ nota: "cadastro de [aluno anonimizado]" });
     // Fim da transacao: a excecao nao vaza para a conexao devolvida ao pool.
@@ -767,6 +668,9 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
       alunoId: aluno.id,
       solicitante: "Responsável Çé",
       vinculo: "",
+      contato: "",
+      alunoInformado: "",
+      detalhes: "",
       recebidaEm: "2026-11-01",
       prazoEm: "2026-11-16",
       situacao: "ABERTA" as const,
@@ -812,6 +716,37 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     const contas = await repos.users.encerrarTodasAsSessoes();
     expect(contas).toBe((await repos.users.list()).length);
     expect((await repos.users.findById(usuario.id))?.versaoToken).toBe(1);
+  });
+
+  it("grava pedido publico sem autor e o consentimento do responsavel", async () => {
+    const { aluno, usuario } = await ocorrenciaComHistorico(`Aluno Consentimento ${novoId().slice(0, 6)}`, "Registro de apoio.");
+    const agora = agoraIso();
+    const pedido = {
+      id: novoId(),
+      tipo: "ACESSO" as const,
+      alunoId: null,
+      solicitante: "Responsável Público",
+      vinculo: "mãe",
+      contato: "familia@exemplo.test",
+      alunoInformado: "João Ção",
+      detalhes: "Quero saber o que existe.",
+      recebidaEm: "2026-11-29",
+      prazoEm: "2026-12-14",
+      situacao: "ABERTA" as const,
+      resposta: "",
+      responsavelId: null,
+      concluidaEm: null,
+      criadoPorId: null,
+      criadoEm: agora,
+      atualizadoEm: agora
+    };
+    await repos.lgpd.solicitacoes.create(pedido);
+    expect(await repos.lgpd.solicitacoes.findById(pedido.id)).toEqual(pedido);
+
+    await repos.alunos.update(aluno.id, (atual) => ({ ...atual, consentimentoEm: agora, consentimentoPorId: usuario.id, consentimentoTermo: "Termo de consentimento." }));
+    expect(await repos.alunos.findById(aluno.id)).toMatchObject({ consentimentoEm: agora, consentimentoPorId: usuario.id, consentimentoTermo: "Termo de consentimento." });
+    await repos.alunos.update(aluno.id, (atual) => ({ ...atual, consentimentoEm: null, consentimentoPorId: null, consentimentoTermo: null }));
+    expect((await repos.alunos.findById(aluno.id))?.consentimentoEm).toBeNull();
   });
 
   it("grava e le a versao do token", async () => {

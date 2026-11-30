@@ -81,7 +81,7 @@ const entrar = (email, senha) => api("POST", "/auth/login", { body: { email, sen
 
 const casos = [];
 // Precisam reiniciar a API ou apontar o envio de e-mail para um servidor local.
-const SO_LOCAL = new Set(["T10", "T42"]);
+const SO_LOCAL = new Set(["T10", "T42", "T47"]);
 async function caso(id, requisitos, nome, passos, esperado, fn) {
   if (remoto !== null && SO_LOCAL.has(id)) {
     casos.push({ id, requisitos, nome, passos, esperado, obtido: "Exige controlar o servidor.", situacao: "Não executado" });
@@ -516,6 +516,53 @@ await caso("T46", "RF04 RF21", "Vários alunos na mesma ocorrência", "Professor
     cientes.length === 1 && cientes[0].alunoId === ativos[1].id && linhas === ativos.length && relatorio.total === antes + 1 &&
     edicao.s === 200 && edicao.j.data.envolvidos.length === 2 && retirado.s === 404 && mantido.s === 200;
   return { ok, obtido: `${ativos.length} alunos; sem um papel ${recusada.s}; registro ${criada.s}; links ${ciencia.length}; página do responsável ${vista.s}, ${soODele ? "só o próprio aluno" : "mostrou outro aluno"}; cientes ${cientes.length}; linhas no relatório ${linhas}, ocorrências a mais no total ${relatorio.total - antes}; retirada ${edicao.s}; link retirado ${retirado.s}; link mantido ${mantido.s}` };
+});
+
+await caso("T48", "RF04 RF21", "Pedido do titular pela página pública", "Sem login, uma pessoa envia um pedido; a direção lista e responde ligando ao aluno.", "201 com número e prazo, sem devolver os dados; o pedido aparece sem autor no sistema; a resposta liga o aluno.", async () => {
+  const corpo = { tipo: "ACESSO", solicitante: "Pessoa do Roteiro", vinculo: "responsável", contato: "pessoa@familia.test", alunoInformado: "", detalhes: "Quero ver os registros." };
+  const a = await api("POST", "/publico/solicitacoes", { body: corpo });
+  const ruim = await api("POST", "/publico/solicitacoes", { body: { ...corpo, contato: "" } });
+  const lista = (await api("GET", "/lgpd/solicitacoes", { token: t.DIR })).j.data;
+  const dele = lista.find((s) => s.solicitante === corpo.solicitante);
+  const aluno2 = (await api("GET", "/alunos", { token: t.ADM })).j.data.find((x) => x.ativo);
+  const resposta = await api("PATCH", `/lgpd/solicitacoes/${dele?.id}`, { token: t.DIR, body: { situacao: "ATENDIDA", resposta: "Entregue.", alunoId: aluno2.id } });
+  const ok = a.s === 201 && !!a.j.data.protocolo && !JSON.stringify(a.j).includes(corpo.solicitante) && ruim.s === 400 && dele?.criadoPorId === null && resposta.s === 200 && resposta.j.data.alunoId === aluno2.id;
+  return { ok, obtido: `envio ${a.s}; sem contato ${ruim.s}; autor no sistema: ${dele?.criadoPorId ?? "nenhum"}; resposta ${resposta.s}` };
+});
+
+await caso("T49", "RF08 RF17", "Retificação e resumo para a Conviva", "Com a ocorrência em análise, a coordenação anota uma retificação e copia o resumo; o professor tenta as duas ações.", "201 sem mudar o status; histórico com a retificação; resumo sem o nome do aluno e sem o relato quando não pedido; professor 403.", async () => {
+  const o = (await nova(t.PROF)).j.data;
+  const cedo = await api("POST", `/ocorrencias/${o.id}/retificacoes`, { token: t.COORD, body: { texto: "Antes de sair de registrada." } });
+  await status(t.COORD, o.id, "EM_ANALISE");
+  const a = await api("POST", `/ocorrencias/${o.id}/retificacoes`, { token: t.COORD, body: { texto: "Onde se lê sala 3, leia-se sala 4." } });
+  const p = await api("POST", `/ocorrencias/${o.id}/retificacoes`, { token: t.PROF, body: { texto: "Tentativa do professor." } });
+  const depois = (await api("GET", `/ocorrencias/${o.id}`, { token: t.COORD })).j.data;
+  const ultima = (await historico(o.id)).at(-1);
+  const resumo = await api("POST", `/ocorrencias/${o.id}/resumo-conviva`, { token: t.COORD, body: {} });
+  const negado = await api("POST", `/ocorrencias/${o.id}/resumo-conviva`, { token: t.PROF, body: {} });
+  const texto = resumo.j?.data?.texto ?? "";
+  const ok = cedo.s === 409 && a.s === 201 && p.s === 403 && depois.status === "EM_ANALISE" && depois.descricao === o.descricao && ultima.acao === "Retificacao do registro" && resumo.s === 200 && !texto.includes(aluno.nome) && !texto.includes(o.descricao) && negado.s === 403;
+  return { ok, obtido: `registrada ${cedo.s}; retificação ${a.s}; professor ${p.s}; status ${depois.status}; resumo ${resumo.s} (nome: ${texto.includes(aluno.nome) ? "sim" : "não"}, relato: ${texto.includes(o.descricao) ? "sim" : "não"}); professor no resumo ${negado.s}` };
+});
+
+await caso("T47", "RNF09", "Limite compartilhado entre duas instâncias", "Subir uma segunda API no mesmo banco e alternar 21 tentativas de login de um identificador inexistente entre as duas.", "As 20 primeiras recusadas com 401; a 21ª, na outra instância, com 429.", async () => {
+  const porta = PORTA + 1;
+  const outra = spawn(process.execPath, ["dist/server.js"], { cwd: path.join(raiz, "apps/api"), env: { ...env, PORT: String(porta) }, stdio: "ignore" });
+  const enderecos = [base, `http://127.0.0.1:${porta}/api`];
+  try {
+    for (let i = 0; i < 100; i++) {
+      try { if ((await fetch(enderecos[1] + "/health")).ok) break; } catch {}
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const r = [];
+    for (let i = 0; i < 21; i++) {
+      const x = await fetch(enderecos[i % 2] + "/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: `duas-${sufixo44}@escola.polar`, senha: "senha-errada-123" }) });
+      r.push(x.status);
+    }
+    return { ok: r.slice(0, 20).every((s) => s === 401) && r[20] === 429, obtido: `1ª a 20ª: ${[...new Set(r.slice(0, 20))].join("/")}; 21ª: ${r[20]}` };
+  } finally {
+    await new Promise((r) => { outra.once("exit", r); outra.kill(); });
+  }
 });
 
 await caso("T41", "RNF09", "Limite de tentativas por endereço", "Errar 21 vezes o login de um identificador inexistente a partir do mesmo endereço.", "As 20 primeiras recusadas com 401; a 21ª com 429.", async () => {

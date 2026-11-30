@@ -19,6 +19,8 @@ export function ocorrenciasRoutes(services: Services): Router {
   router.get("/:id/ciencia", authorize(Permissao.CONSULTAR_OCORRENCIAS), asyncHandler(controller.ciencia));
   router.post("/:id/ciencia/novo-link", authorize(Permissao.CONSULTAR_OCORRENCIAS), asyncHandler(controller.renovarLinkCiencia));
   router.post("/:id/ciencia/compartilhamento", authorize(Permissao.CONSULTAR_OCORRENCIAS), asyncHandler(controller.compartilharCiencia));
+  router.post("/:id/retificacoes", authorize(Permissao.CONSULTAR_OCORRENCIAS), asyncHandler(controller.retificar));
+  router.post("/:id/resumo-conviva", authorize(Permissao.CONSULTAR_OCORRENCIAS), asyncHandler(controller.resumoConviva));
   router.get("/:id/historico",authorize(Permissao.CONSULTAR_HISTORICO), asyncHandler(controller.historico));
   router.get("/:id/notificacoes", authorize(Permissao.CONSULTAR_HISTORICO), asyncHandler(controller.notificacoes));
   router.put("/:id/historico/:historicoId", asyncHandler(controller.bloquearEdicaoHistorico));

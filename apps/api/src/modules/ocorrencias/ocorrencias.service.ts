@@ -109,6 +109,8 @@ const PAPEL_NO_AVISO: Record<PapelAluno, string> = {
   ENVOLVIDO: "envolvido"
 };
 
+export const ACAO_RETIFICACAO = "Retificacao do registro";
+
 export interface OcorrenciaCreateInput {
   alunoId?: string | undefined;
   envolvidos?: EnvolvidoInput[] | undefined;
@@ -495,6 +497,67 @@ export class OcorrenciasService {
         };
       })
     );
+  }
+
+  // Correcao do relato depois que a ocorrencia saiu de Registrada: o texto original fica, e a
+  // coordenacao ou a direcao anota a retificacao no historico, sem mudar o status.
+  async retificar(id: string, texto: string, actor: AuthenticatedUser): Promise<OcorrenciaHistorico> {
+    if (!PAPEIS_COORDENACAO.includes(actor.papel) && !PAPEIS_DIRECAO.includes(actor.papel)) {
+      throw forbidden("Apenas a coordenacao e a direcao retificam ocorrencias.");
+    }
+    const ocorrencia = await this.get(id, actor);
+    if (ocorrencia.status === StatusOcorrencia.REGISTRADA) {
+      throw conflict("Enquanto estiver registrada, quem registrou edita a ocorrencia.");
+    }
+    const agora = agoraIso();
+    const historico = await this.ocorrencias.createHistorico({
+      id: novoId(),
+      ocorrenciaId: id,
+      status: ocorrencia.status,
+      acao: ACAO_RETIFICACAO,
+      observacao: texto,
+      usuarioId: actor.id,
+      criadoEm: agora
+    });
+    await this.audit.create({
+      id: novoId(),
+      usuarioId: actor.id,
+      acao: "OCORRENCIA_RETIFICADA",
+      entidade: "ocorrencias",
+      entidadeId: id,
+      metadata: {},
+      criadoEm: agora
+    });
+    return historico;
+  }
+
+  // Texto para colar na Plataforma Conviva (registro oficial da rede). Sem nomes; o relato so entra
+  // se a pessoa pedir. Quem copia fica na auditoria.
+  async resumoParaConviva(id: string, comRelato: boolean, actor: AuthenticatedUser): Promise<string> {
+    if (escopoDeOcorrencias(actor).tipo !== "global") {
+      throw forbidden("Apenas coordenacao, direcao e administracao copiam o resumo.");
+    }
+    const ocorrencia = await this.get(id, actor);
+    const quantos = new Map<PapelAluno, number>();
+    for (const { papel } of ocorrencia.envolvidos) quantos.set(papel, (quantos.get(papel) ?? 0) + 1);
+    const data = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(ocorrencia.criadoEm));
+    const linhas = [
+      `Categoria: ${ocorrencia.categoria}`,
+      `Data do registro: ${data}`,
+      `Bimestre: ${ocorrencia.bimestre}º`,
+      `Alunos envolvidos: ${ocorrencia.envolvidos.length} (${[...quantos].map(([papel, total]) => `${PAPEL_NO_AVISO[papel]}: ${total}`).join("; ")})`,
+      ...(comRelato ? [`Relato: ${ocorrencia.descricao}`] : [])
+    ];
+    await this.audit.create({
+      id: novoId(),
+      usuarioId: actor.id,
+      acao: "RESUMO_CONVIVA_COPIADO",
+      entidade: "ocorrencias",
+      entidadeId: id,
+      metadata: { comRelato },
+      criadoEm: agoraIso()
+    });
+    return linhas.join("\n");
   }
 
   // Acao propria, para a consulta por acao achar: guarda os termos e os tipos de dado, nunca o texto.

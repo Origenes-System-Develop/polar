@@ -67,6 +67,8 @@ export class RelatoriosService {
     const byPriority: Record<string, number> = {};
     const byCategory: Record<string, number> = {};
     const byTurma = new Map<string, number>();
+    // Quantas participacoes em cada papel (uma por aluno de cada ocorrencia).
+    const byPapel: Record<string, number> = {};
     const byPeriodo = new Map<string, number>();
     // Uma linha por aluno de cada ocorrencia, com nomes resolvidos: base da exportacao da web.
     // Os totais contam a ocorrencia uma vez (e uma vez em cada turma envolvida).
@@ -81,6 +83,7 @@ export class RelatoriosService {
         const turmaId = turmaNoFato(ocorrencia, envolvido.alunoId);
         const nomeTurma = (turmaId ? turmaPorId.get(turmaId)?.nome : undefined) ?? "Turma nao encontrada";
         turmasDoFato.add(nomeTurma);
+        byPapel[envolvido.papel] = (byPapel[envolvido.papel] ?? 0) + 1;
         linhas.push({
           ...ocorrencia,
           ...envolvido,
@@ -100,6 +103,7 @@ export class RelatoriosService {
       byStatus,
       byPriority,
       byCategory,
+      byPapel,
       recent: [...ocorrencias].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).slice(0, 5),
       byTurma: [...byTurma.entries()]
         .map(([nome, total]) => ({ nome, total }))

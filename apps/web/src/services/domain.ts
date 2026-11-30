@@ -15,6 +15,7 @@ export const STATUS_LABEL: Record<StatusOcorrencia, string> = {
 export function acaoLegivel(acao: string): string {
   return acao
     .replace(/^Ocorrencia /, "Ocorrência ")
+    .replace(/^Retificacao do registro$/, "Retificação do registro")
     .replace(/\b(REGISTRADA|EM_ANALISE|RESOLVIDA|ENCERRADA)\b/g, (status) => STATUS_LABEL[status as StatusOcorrencia].toLowerCase());
 }
 
@@ -78,6 +79,7 @@ export interface Aluno {
   responsavelContato?: string;
   responsavelEmail?: string;
   ativo: boolean;
+  consentimentoEm?: string | null;
   criadoEm?: string;
   atualizadoEm?: string;
 }
@@ -177,6 +179,7 @@ export interface RelatorioOcorrencias {
   byStatus: Partial<Record<StatusOcorrencia, number>>;
   byPriority: Partial<Record<PrioridadeOcorrencia, number>>;
   byCategory: Record<string, number>;
+  byPapel?: Partial<Record<PapelAluno, number>>;
   byTurma: { nome: string; total: number }[];
   byPeriodo: { periodo: string; total: number }[];
   ocorrencias: LinhaRelatorio[];
@@ -250,6 +253,13 @@ export interface DadosEscola {
   prazoGuardaAnos?: number | null;
   avisoResponsavel?: AvisoResponsavel;
   privacidade?: DadosPrivacidade;
+  consentimento?: Consentimento;
+}
+
+// Registro do consentimento do responsavel (desligado de inicio).
+export interface Consentimento {
+  exigido: boolean;
+  termo: string;
 }
 
 export interface RelatorioOcorrenciasFiltro {
@@ -302,6 +312,7 @@ export interface DadosPrivacidade {
   encarregadoEmail: string;
   baseLegal: string;
   canalAtendimento: string;
+  controladorContato: string;
 }
 
 export interface Categoria {

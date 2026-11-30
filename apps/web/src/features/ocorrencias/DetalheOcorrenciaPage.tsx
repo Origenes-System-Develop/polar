@@ -2,6 +2,8 @@ import { CheckCircle2, Clock, Copy, Lock, MessageCircle, Pencil, Undo2 } from "l
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { canAccess, type Permission } from "../../app/permissions";
+import { Retificacao } from "./Retificacao";
+import { ResumoConviva } from "./ResumoConviva";
 import { useAuth } from "../../app/providers";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { Button } from "../../components/ui/Button";
@@ -139,7 +141,10 @@ export function DetalheOcorrenciaPage() {
   }, [load]);
 
   // So o que a coordenacao e a direcao fizeram: as mudancas de status depois do registro.
-  const providencias = useMemo(() => historico.filter((item) => item.status !== "REGISTRADA" && providenciaDe(item)), [historico]);
+  const providencias = useMemo(
+    () => historico.filter((item) => item.status !== "REGISTRADA" && item.acao !== "Retificacao do registro" && providenciaDe(item)),
+    [historico]
+  );
 
   const doPerfil = useMemo(() => {
     if (!ocorrencia) return [];
@@ -385,6 +390,10 @@ export function DetalheOcorrenciaPage() {
             if (encerrar) void changeStatus(encerrar);
           }}
         />
+        {ocorrencia.status !== "REGISTRADA" && canAccess(user?.papel, "ocorrencias:retificar") ? (
+          <Retificacao ocorrenciaId={ocorrencia.id} onSalva={() => void load()} />
+        ) : null}
+        {canAccess(user?.papel, "ocorrencias:conviva") ? <ResumoConviva ocorrenciaId={ocorrencia.id} /> : null}
         {ciencia?.responsaveis?.length ? (
           <CartaoCiencia
             ocorrenciaId={ocorrencia.id}

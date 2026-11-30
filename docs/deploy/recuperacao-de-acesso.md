@@ -1,6 +1,6 @@
 # Recuperação de acesso
 
-Para quando ninguém consegue entrar com uma conta de administração. Nenhum destes caminhos apaga dados. **Nunca use o `reset:usuarios` para isso:** ele apaga ocorrências, histórico, notas, faltas e auditoria.
+Para quando ninguém consegue entrar com uma conta de administração. Nenhum destes caminhos apaga dados. **Nunca use o `reset:usuarios` para isso:** ele apaga ocorrências, histórico e auditoria.
 
 ## Antes: o que a tela resolve
 

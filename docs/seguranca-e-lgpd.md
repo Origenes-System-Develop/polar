@@ -34,13 +34,13 @@ O POLAR trata dados pessoais de **menores de idade** (nome, matrícula, turma, r
 
 ### Base legal
 
-Art. 7º, e art. 14 (dados de crianças e adolescentes tratados no seu melhor interesse): o tratamento se dá **para a execução de políticas públicas de educação** pela própria instituição de ensino, no exercício de suas atribuições legais (acompanhamento pedagógico e disciplinar previsto no regimento escolar). Não há uso comercial, compartilhamento com terceiros nem decisão automatizada.
+**A definir pela controladora** (Secretaria da Educação e assessoria jurídica). A equipe do projeto considera como hipótese a execução de políticas públicas (arts. 7º, III, e 23), sempre no melhor interesse do estudante (art. 14). O texto escolhido é preenchido em Configurações e aparece na página de privacidade. Se a base for o consentimento, o registro por aluno é ligado em Configurações. Não há uso comercial nem decisão automatizada.
 
 ### Princípios aplicados no design
 
 | Princípio (art. 6º) | Como o POLAR atende |
 | --- | --- |
-| **Minimização** | Só os dados necessários: nome, matrícula, turma e contato do responsável. **Não** coleta CPF, RG, endereço, foto, biometria ou dado sensível (art. 5º, II) |
+| **Minimização** | Só os dados necessários: nome, matrícula, turma e contato do responsável. **Não** pede CPF, RG, endereço, foto, biometria ou dado sensível (art. 5º, II), que ainda podem ser digitados nos campos livres (há orientação e aviso) |
 | **Necessidade e finalidade** | Dado usado exclusivamente para o acompanhamento institucional de ocorrências |
 | **Livre acesso / transparência** | A escola (controladora) pode extrair o histórico completo de um aluno para atender solicitação do responsável |
 | **Segurança** | Seção 1 acima; acesso segregado por papel; professor só vê o que registrou |
@@ -49,23 +49,23 @@ Art. 7º, e art. 14 (dados de crianças e adolescentes tratados no seu melhor in
 
 ### Papéis LGPD
 
-- **Controladora**: a instituição de ensino (define finalidade e meios).
-- **Operadores**: usuários do sistema (professores, coordenação, direção) no exercício da função.
-- O sistema é ferramenta interna da escola; não há transferência internacional nem compartilhamento externo de dados.
+- **Controladora**: a escola e a Secretaria da Educação, conforme definido pela rede.
+- **Operadores**: Vercel (publicação), Supabase (banco) e o provedor de e-mail. Banco e função ficam em São Paulo, mas as empresas são estrangeiras (art. 33).
+- **Equipe da escola**: usa o sistema em nome da controladora, conforme o perfil.
 
 ### Direitos do titular e incidentes
 
-Direção e ADM registram os pedidos (art. 18), com prazo de 15 dias, e exportam os dados de um aluno. Incidentes são registrados com os itens do art. 48 e o ADM pode encerrar todas as sessões. Ver [inventário de dados](lgpd/inventario-de-dados.md) e [plano de incidentes](lgpd/plano-de-incidentes.md).
+O pedido (art. 18) chega pela página pública ou é registrado pela direção e pelo ADM, com prazo de 15 dias; os dois perfis exportam os dados de um aluno. Incidentes são registrados com os itens do art. 48 e o ADM pode encerrar todas as sessões. Ver [inventário de dados](lgpd/inventario-de-dados.md) e [plano de incidentes](lgpd/plano-de-incidentes.md).
 
 ### Retenção
 
 A auditoria tem prazo próprio, definido em Configurações (sem número padrão: depende da escola ou da Secretaria). Uma tarefa mensal do banco apaga o que passou do prazo e registra quantas linhas saíram.
 
-Recomendação ao cliente: manter registros pelo período de vida escolar do aluno + prazo do regimento interno, e anonimizar após esse prazo. A anonimização (ADM, aluno desativado) apaga, numa transação só, nome, matrícula e dados do responsável, o texto das ocorrências, as observações do histórico e as justificativas de falta; troca por `[aluno anonimizado]` as menções ao nome e à matrícula em outras ocorrências e na auditoria; e registra quantas linhas mudaram. A busca de menções é textual: não encontra apelido nem abreviação, e não percorre observações do histórico de outras ocorrências. Os avisos por e-mail guardam só o papel do destinatário.
+Recomendação ao cliente: manter registros pelo período de vida escolar do aluno + prazo do regimento interno, e anonimizar após esse prazo. A anonimização (ADM, aluno desativado) apaga, numa transação só, nome, matrícula e dados do responsável, o texto das ocorrências, as observações do histórico, o consentimento e os dados dos pedidos ligados ao aluno; troca por `[aluno anonimizado]` as menções ao nome e à matrícula em outras ocorrências e na auditoria; e registra quantas linhas mudaram. A busca de menções é textual: não encontra apelido nem abreviação, e não percorre observações do histórico de outras ocorrências. Os avisos por e-mail guardam só o papel do destinatário.
 
 ### O que o sistema deliberadamente NÃO faz (redução de risco)
 
-- Não expõe dados a alunos nem responsáveis (não são usuários).
+- Não mostra registros a alunos nem a responsáveis (não são usuários); o link de ciência mostra só o aviso, e o formulário público só recebe pedidos.
 - A única saída de dados é o e-mail de encaminhamento de ocorrência (SMTP configurado pela escola, desligado sem `SMTP_HOST`). Vai para coordenação, direção e o e-mail do responsável cadastrado no aluno. O e-mail ao responsável traz nome do aluno e data, nunca a descrição, e só mostra a categoria se a escola ligar a opção; sai a partir da prioridade configurada (padrão: média). A equipe recebe nome, categoria, prioridade e o link, sem o nome no assunto. Com vários alunos, cada responsável recebe um e-mail e um link só sobre o próprio aluno. O link de ciência vence em 30 dias e pode ser trocado. Não há SMS, push nem outras APIs de terceiros.
 - Não usa IA sobre dados de alunos.
 - Não publica ranking ou comparação entre alunos.

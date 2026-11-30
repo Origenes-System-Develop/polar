@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { Download } from "lucide-react";
+import { canAccess } from "../../app/permissions";
+import { useAuth } from "../../app/providers";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { Button } from "../../components/ui/Button";
+import { baixarDadosDoAluno } from "../lgpd/lgpd.service";
 import { Card } from "../../components/ui/Card";
 import { Carregando } from "../../components/ui/Carregando";
 import { Table } from "../../components/ui/Table";
@@ -11,6 +16,7 @@ import { PrioridadeBadge, StatusBadge } from "../ocorrencias/status";
 
 export function PerfilAlunoPage() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [active, setActive] = useState("ocorrencias");
   const [aluno, setAluno] = useState<AlunoDetalhado | null>(null);
   const [ocorrencias, setOcorrencias] = useState<OcorrenciaDetalhada[]>([]);
@@ -83,7 +89,20 @@ export function PerfilAlunoPage() {
       <PageHeader title={aluno.nome} breadcrumb={[{ label: "Início", to: "/" }, { label: "Alunos", to: "/alunos" }, { label: aluno.nome }]} />
       <div className="page-grid">
         {error ? <Card className="state-message state-message--danger">{error}</Card> : null}
-        <Card title="Dados do aluno">
+        <Card
+          title="Dados do aluno"
+          action={
+            canAccess(user?.papel, "lgpd:view") ? (
+              <Button
+                variant="secondary"
+                icon={<Download size={16} />}
+                onClick={() => void baixarDadosDoAluno(aluno.id).then(() => setError(""), (falha: unknown) => setError(falha instanceof Error ? falha.message : "Não foi possível exportar os dados."))}
+              >
+                Exportar dados do aluno
+              </Button>
+            ) : null
+          }
+        >
           <div className="grid-3">
             <p>
               <strong>Matrícula:</strong> {aluno.matricula}

@@ -20,6 +20,7 @@ export function escolaRoutes(services: Services): Router {
   router.put("/prazo-guarda", authorize(Permissao.GERENCIAR_CONFIGURACOES), rateLimit(opcoesLimitePorUsuario(30)), asyncHandler(controller.definirPrazoGuarda));
   router.put("/aviso-responsavel", authorize(Permissao.GERENCIAR_CONFIGURACOES), rateLimit(opcoesLimitePorUsuario(30)), asyncHandler(controller.definirAvisoResponsavel));
   router.put("/privacidade", authorize(Permissao.GERENCIAR_CONFIGURACOES), rateLimit(opcoesLimitePorUsuario(30)), asyncHandler(controller.definirPrivacidade));
+  router.put("/consentimento", authorize(Permissao.GERENCIAR_CONFIGURACOES), rateLimit(opcoesLimitePorUsuario(30)), asyncHandler(controller.definirConsentimento));
   router.put("/cursos-tecnicos", authorize(Permissao.GERENCIAR_CONFIGURACOES), rateLimit(opcoesLimitePorUsuario(30)), asyncHandler(controller.definirCursosTecnicos));
 
   return router;

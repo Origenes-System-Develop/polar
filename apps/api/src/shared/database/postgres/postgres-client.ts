@@ -3,14 +3,13 @@ import { SUPABASE_ROOT_CA } from "./supabase-ca.js";
 
 // Parsers de tipo registrados uma unica vez, no import do modulo.
 //
-// NUMERIC (OID 1700): o driver pg devolve string por padrao para nao perder precisao.
-// notas.valor e DECIMAL(4,2) e o dominio tipa `valor: number` -- sem este parser o
-// valor chegaria como "8.50" e quebraria silenciosamente qualquer conta.
+// NUMERIC (OID 1700): o driver pg devolve string por padrao para nao perder precisao. As
+// contas do sistema cabem em `number`; sem este parser, uma soma chegaria como texto.
 pg.types.setTypeParser(pg.types.builtins.NUMERIC, (value) => Number.parseFloat(value));
 
 // DATE (OID 1082): o padrao converte para Date na timezone local do processo, o que
-// desloca o dia em qualquer fuso a oeste de Greenwich. As colunas `data` de notas e
-// faltas sao dia civil, nao instante -- devolvemos a string YYYY-MM-DD crua.
+// desloca o dia em qualquer fuso a oeste de Greenwich. Prazos de pedidos e datas de
+// incidentes sao dia civil, nao instante -- devolvemos a string YYYY-MM-DD crua.
 pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 
 export interface PostgresOptions {

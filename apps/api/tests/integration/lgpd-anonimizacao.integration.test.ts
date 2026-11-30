@@ -29,7 +29,7 @@ describe("LGPD: apagar dados pessoais do aluno", () => {
     expect(ocorrencia.body.data).toMatchObject({ categoria: "Atraso", prioridade: "ALTA" });
   });
 
-  it("apaga tambem observacoes do historico, justificativas, mencoes em outros textos e conta as linhas", async () => {
+  it("apaga tambem observacoes do historico, mencoes em outros textos e conta as linhas", async () => {
     const { app, db, ids } = await buildTestContext();
     const auth = await tokens(app);
     const outroAluno = await request(app)
@@ -55,11 +55,6 @@ describe("LGPD: apagar dados pessoais do aluno", () => {
       .set("Cookie", auth.coordenador)
       .send({ status: "EM_ANALISE", observacao: "Liguei para a familia do Estudante de teste." })
       .expect(200);
-    // Falta guardada de quando o sistema as lancava: a anonimizacao continua apagando a justificativa.
-    await db.transaction((state) => {
-      state.faltas.push({ id: "falta-antiga", alunoId: ids.aluno, data: "2026-03-10", justificativa: "Consulta medica", registradaPorId: ids.professor, criadoEm: new Date().toISOString() });
-    });
-
     await request(app).delete(`/api/alunos/${ids.aluno}`).set("Cookie", auth.adm).expect(200);
     await request(app).post(`/api/alunos/${ids.aluno}/anonimizar`).set("Cookie", auth.adm).expect(200);
 
@@ -67,7 +62,6 @@ describe("LGPD: apagar dados pessoais do aluno", () => {
     const texto = JSON.stringify({ ...estado, usuarios: [] }).toLowerCase();
     expect(texto).not.toContain("estudante de teste");
     expect(texto).not.toContain("2026001");
-    expect(texto).not.toContain("consulta medica");
     const colega = estado.ocorrencias.find((o) => o.id === doColega);
     expect(colega?.descricao).toBe("Chegou atrasado junto com [aluno anonimizado] ([aluno anonimizado]).");
     expect(colega?.testemunhas).toBe("[aluno anonimizado]");
@@ -77,7 +71,6 @@ describe("LGPD: apagar dados pessoais do aluno", () => {
     expect(estado.auditLogs.find((l) => l.acao === "ALUNO_ANONIMIZADO")?.metadata).toEqual({
       ocorrencias: 1,
       historico: 1,
-      faltas: 1,
       outrasOcorrencias: 1,
       auditoria: 0,
       solicitacoes: 0

@@ -20,6 +20,7 @@ import { RelatoriosPage } from "../features/relatorios/RelatoriosPage";
 import { TurmasPage } from "../features/turmas/TurmasPage";
 import { UsuariosPage } from "../features/usuarios/UsuariosPage";
 import { CienciaPage } from "../features/ciencia/CienciaPage";
+import { PedidoDadosPage } from "../features/privacidade/PedidoDadosPage";
 import { LandingPage } from "../features/landing/LandingPage";
 import { IncidentesPage } from "../features/lgpd/IncidentesPage";
 import { SolicitacoesPage } from "../features/lgpd/SolicitacoesPage";
@@ -42,6 +43,7 @@ const routes: RouteObject[] = [
   // Publicas: o responsavel nao tem conta; privacidade e sobre valem para qualquer visitante.
   { path: "/ciencia/:id/:assinatura", element: <CienciaPage /> },
   { path: "/privacidade", element: <PrivacidadePage /> },
+  { path: "/pedido-sobre-dados", element: <PedidoDadosPage /> },
   { path: "/acessibilidade", element: <AcessibilidadePage /> },
   { path: "/sobre", element: <LandingPage /> },
   {

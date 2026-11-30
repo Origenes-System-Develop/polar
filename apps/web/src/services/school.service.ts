@@ -10,6 +10,7 @@ import type {
   CreateOcorrenciaPayload,
   CreateTurmaPayload,
   CreateUsuarioPayload,
+  Consentimento,
   CursosTecnicos,
   DadosEscola,
   DashboardResumo,
@@ -456,4 +457,24 @@ export async function definirPrazoGuarda(anos: number | null): Promise<number | 
     body: JSON.stringify({ anos })
   });
   return response.data.anos;
+}
+
+export async function definirConsentimento(valor: Consentimento): Promise<Consentimento> {
+  return (await apiRequest<ApiData<Consentimento>>("/escola/consentimento", { method: "PUT", body: JSON.stringify(valor) })).data;
+}
+
+export async function definirConsentimentoDoAluno(alunoId: string, dado: boolean): Promise<void> {
+  await apiRequest(`/alunos/${alunoId}/consentimento`, { method: dado ? "POST" : "DELETE" });
+}
+
+export async function retificarOcorrencia(id: string, texto: string): Promise<void> {
+  await apiRequest(`/ocorrencias/${id}/retificacoes`, { method: "POST", body: JSON.stringify({ texto }) });
+}
+
+export async function resumoParaConviva(id: string, comRelato: boolean): Promise<string> {
+  const resposta = await apiRequest<ApiData<{ texto: string }>>(`/ocorrencias/${id}/resumo-conviva`, {
+    method: "POST",
+    body: JSON.stringify({ comRelato })
+  });
+  return resposta.data.texto;
 }

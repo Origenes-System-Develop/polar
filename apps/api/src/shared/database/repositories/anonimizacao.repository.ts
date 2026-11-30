@@ -17,7 +17,6 @@ export interface PedidoAnonimizacao {
 export interface LinhasAnonimizadas {
   ocorrencias: number;
   historico: number;
-  faltas: number;
   outrasOcorrencias: number;
   auditoria: number;
   solicitacoes: number;
@@ -39,7 +38,6 @@ export class JsonAnonimizacaoRepository implements AnonimizacaoRepository {
       const linhas: LinhasAnonimizadas = {
         ocorrencias: 0,
         historico: 0,
-        faltas: 0,
         outrasOcorrencias: 0,
         auditoria: 0,
         solicitacoes: 0
@@ -76,12 +74,6 @@ export class JsonAnonimizacaoRepository implements AnonimizacaoRepository {
           linhas.historico += 1;
         }
       }
-      for (const falta of state.faltas) {
-        if (falta.alunoId === aluno.id && falta.justificativa) {
-          falta.justificativa = null;
-          linhas.faltas += 1;
-        }
-      }
       for (const log of state.auditLogs) {
         const metadata = trocarMencoesEmValor(log.metadata, termos, MENCAO_REMOVIDA) as Record<string, unknown>;
         if (JSON.stringify(metadata) !== JSON.stringify(log.metadata)) {
@@ -89,12 +81,26 @@ export class JsonAnonimizacaoRepository implements AnonimizacaoRepository {
           linhas.auditoria += 1;
         }
       }
-      // O pedido fica como prova de atendimento, sem o nome de quem pediu.
+      // O pedido fica como prova de atendimento, sem o nome de quem pediu nem o contato. Os da
+      // pagina publica ainda sem aluno ligado perdem as mencoes.
       for (const pedido of state.solicitacoes) {
-        if (pedido.alunoId !== aluno.id) continue;
-        pedido.solicitante = SOLICITANTE_REMOVIDO;
-        pedido.resposta = trocarMencoes(pedido.resposta, termos, MENCAO_REMOVIDA);
-        linhas.solicitacoes += 1;
+        if (pedido.alunoId === aluno.id) {
+          Object.assign(pedido, {
+            solicitante: SOLICITANTE_REMOVIDO,
+            contato: "",
+            alunoInformado: "",
+            detalhes: "",
+            resposta: trocarMencoes(pedido.resposta, termos, MENCAO_REMOVIDA)
+          });
+          linhas.solicitacoes += 1;
+          continue;
+        }
+        const alunoInformado = trocarMencoes(pedido.alunoInformado, termos, MENCAO_REMOVIDA);
+        const detalhes = trocarMencoes(pedido.detalhes, termos, MENCAO_REMOVIDA);
+        if (alunoInformado !== pedido.alunoInformado || detalhes !== pedido.detalhes) {
+          Object.assign(pedido, { alunoInformado, detalhes });
+          linhas.solicitacoes += 1;
+        }
       }
       state.auditLogs.push(registrar(linhas));
       return linhas;

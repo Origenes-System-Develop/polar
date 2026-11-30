@@ -13,12 +13,28 @@ export const criarSolicitacaoSchema = z.object({
   alunoId: z.string().min(1).max(64).nullable().default(null),
   solicitante: obrigatorio(120, "quem pediu"),
   vinculo: texto(60).default(""),
-  recebidaEm: dia
+  recebidaEm: dia,
+  contato: texto(160).default(""),
+  alunoInformado: texto(120).default(""),
+  detalhes: texto(600).default("")
+});
+
+// Pagina publica, sem login. `site` e uma armadilha: pessoas nao veem o campo, robos o preenchem.
+export const pedidoPublicoSchema = z.object({
+  tipo: z.enum(TIPOS_SOLICITACAO),
+  solicitante: obrigatorio(120, "o seu nome"),
+  vinculo: texto(60).default(""),
+  contato: texto(160).min(5, "Informe um e-mail ou telefone para a resposta."),
+  alunoInformado: texto(120).default(""),
+  detalhes: texto(600).default(""),
+  site: z.string().max(200).default("")
 });
 
 export const atualizarSolicitacaoSchema = z.object({
   situacao: z.enum(["ABERTA", "ATENDIDA", "NEGADA"]),
-  resposta: texto(2000).default("")
+  resposta: texto(2000).default(""),
+  // A equipe liga o pedido ao cadastro depois de confirmar quem pediu.
+  alunoId: z.string().min(1).max(64).nullable().optional()
 });
 
 export const filtroSolicitacoesSchema = z.object({
@@ -42,4 +58,5 @@ export const incidenteSchema = z.object({
 });
 
 export type NovaSolicitacao = z.infer<typeof criarSolicitacaoSchema>;
+export type PedidoPublico = z.infer<typeof pedidoPublicoSchema>;
 export type DadosIncidente = z.infer<typeof incidenteSchema>;

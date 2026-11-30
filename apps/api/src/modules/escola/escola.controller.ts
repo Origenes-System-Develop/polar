@@ -35,8 +35,13 @@ export const privacidadeSchema = z.object({
   encarregadoNome: textoCurto(120),
   encarregadoEmail: z.union([z.literal(""), textoCurto(160).email("E-mail do encarregado invalido.")]),
   baseLegal: textoCurto(500),
-  canalAtendimento: textoCurto(300)
+  canalAtendimento: textoCurto(300),
+  controladorContato: textoCurto(200).default("")
 });
+
+export const consentimentoSchema = z
+  .object({ exigido: z.boolean(), termo: textoCurto(1000) })
+  .refine((v) => !v.exigido || v.termo.length >= 20, { message: "Escreva o texto do termo (pelo menos 20 caracteres).", path: ["termo"] });
 
 export class EscolaController {
   constructor(private readonly services: Services) {}
@@ -68,6 +73,11 @@ export class EscolaController {
   definirPrivacidade = async (req: Request, res: Response): Promise<Response> => {
     const valor = privacidadeSchema.parse(req.body);
     return res.json({ data: await this.services.escola.definirPrivacidade(valor, req.usuario!.id) });
+  };
+
+  definirConsentimento = async (req: Request, res: Response): Promise<Response> => {
+    const valor = consentimentoSchema.parse(req.body);
+    return res.json({ data: await this.services.escola.definirConsentimento(valor, req.usuario!.id) });
   };
 
   renomear = async (req: Request, res: Response): Promise<Response> => {

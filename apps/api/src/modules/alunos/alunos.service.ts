@@ -6,6 +6,8 @@ import type { TurmaRepository } from "../../shared/database/repositories/turma.r
 import type { OcorrenciaRepository } from "../../shared/database/repositories/ocorrencia.repository.js";
 import type { AuditRepository } from "../../shared/database/repositories/audit.repository.js";
 import type { AnonimizacaoRepository } from "../../shared/database/repositories/anonimizacao.repository.js";
+import type { ConfiguracaoRepository } from "../../shared/database/repositories/configuracao.repository.js";
+import { SEM_CONSENTIMENTO, lerConsentimento } from "../../shared/escola.js";
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
 
 
@@ -32,7 +34,8 @@ export class AlunosService {
     private readonly turmas: TurmaRepository,
     private readonly ocorrencias: OcorrenciaRepository,
     private readonly audit: AuditRepository,
-    private readonly anonimizacao: AnonimizacaoRepository
+    private readonly anonimizacao: AnonimizacaoRepository,
+    private readonly configuracoes?: ConfiguracaoRepository
   ) {}
 
   async list(): Promise<AlunoComResumoOcorrencias[]> {
@@ -196,6 +199,34 @@ export class AlunosService {
   // Os avisos por e-mail guardam so o papel do destinatario, sem dado pessoal.
   // Irreversivel; por isso so vale para aluno ja desativado.
   // actorId null: tarefa agendada (a auditoria diz que foi o sistema).
+  // Registra ou revoga o consentimento do responsavel, quando a escola ligou o registro. Revogar
+  // vale sempre (LGPD, art. 8o, par. 5o).
+  async definirConsentimento(id: string, dado: boolean, actorId: string): Promise<Aluno> {
+    const configurado = this.configuracoes ? await lerConsentimento(this.configuracoes) : SEM_CONSENTIMENTO;
+    if (dado && !configurado.exigido) {
+      throw badRequest("O registro de consentimento esta desligado nas Configuracoes.");
+    }
+    const agora = agoraIso();
+    const salvo = await this.alunos.update(id, (atual) => ({
+      ...atual,
+      consentimentoEm: dado ? agora : null,
+      consentimentoPorId: dado ? actorId : null,
+      consentimentoTermo: dado ? configurado.termo : null,
+      atualizadoEm: agora
+    }));
+    if (!salvo) throw notFound("Aluno nao encontrado.");
+    await this.audit.create({
+      id: novoId(),
+      usuarioId: actorId,
+      acao: dado ? "CONSENTIMENTO_REGISTRADO" : "CONSENTIMENTO_REVOGADO",
+      entidade: "alunos",
+      entidadeId: id,
+      metadata: {},
+      criadoEm: agora
+    });
+    return salvo;
+  }
+
   async anonimizar(id: string, actorId: string | null): Promise<Aluno> {
     const aluno = await this.alunos.findById(id);
     if (!aluno) {
@@ -212,6 +243,9 @@ export class AlunosService {
     const anonimo: Aluno = {
       ...aluno,
       nome: ALUNO_ANONIMIZADO,
+      consentimentoEm: null,
+      consentimentoPorId: null,
+      consentimentoTermo: null,
       // Matricula e unica no banco: o prefixo com o id mantem a unicidade sem guardar a original.
       matricula: `ANON-${id.slice(0, 8)}`,
       responsavelNome: "",

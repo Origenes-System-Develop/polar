@@ -40,6 +40,7 @@ export function PrivacidadePage() {
           Controlador (LGPD, art. 5º, VI): <strong>{dados?.controlador || CONTROLADOR_PADRAO}</strong>. É quem decide como os dados
           são usados e responde aos pedidos dos titulares.
         </p>
+        <p>Contato do controlador: {dados?.controladorContato || "sem contato próprio cadastrado; use a secretaria ou a direção da escola."}</p>
         <p>
           Encarregado pela proteção de dados (art. 41):{" "}
           {encarregado ? (
@@ -64,7 +65,6 @@ export function PrivacidadePage() {
           <li>Equipe da escola: nome, e-mail, perfil de acesso, imagem de perfil e registro das ações no sistema.</li>
           <li>Alunos: nome, matrícula, turma e as ocorrências registradas sobre eles.</li>
           <li>Responsáveis: nome, telefone e e-mail, usados só para avisar sobre ocorrências.</li>
-          <li>Notas e faltas lançadas em versões anteriores: não são mais usadas, mas seguem guardadas até serem apagadas.</li>
         </ul>
         <p>
           A escola pede que os textos livres não tragam diagnóstico, laudo, religião, origem, orientação sexual nem dados de
@@ -104,12 +104,20 @@ export function PrivacidadePage() {
           para operar o serviço (art. 33).
         </p>
 
+        <h2>Responsabilidades</h2>
+        <ul>
+          <li>Controlador: decide para que e como os dados são usados, atende os titulares e comunica incidentes.</li>
+          <li>Encarregado: recebe os pedidos e as reclamações, orienta a escola e fala com a Autoridade Nacional (art. 41).</li>
+          <li>Operadores: tratam os dados só para operar o sistema, seguindo o controlador (art. 39).</li>
+          <li>Equipe da escola: registra só o necessário e mantém o sigilo.</li>
+        </ul>
+
         <h2>Por quanto tempo</h2>
         <p>
           Enquanto o aluno estiver matriculado e, depois,{" "}
           {escola?.prazoGuardaAnos ? `por ${anos(escola.prazoGuardaAnos)}` : "pelo prazo de guarda definido pela escola"}. Passado
-          o prazo, são apagados o nome e a matrícula do aluno, os dados do responsável, o texto das ocorrências, as observações do
-          histórico e as justificativas de falta. O nome e a matrícula também são procurados no texto de outras ocorrências; essa
+          o prazo, são apagados o nome e a matrícula do aluno, os dados do responsável, o texto das ocorrências e as observações do
+          histórico. O nome e a matrícula também são procurados no texto de outras ocorrências; essa
           busca não encontra apelidos nem abreviações. Ficam só números sem identificação, para as estatísticas da escola.
         </p>
         <p>
@@ -135,6 +143,10 @@ export function PrivacidadePage() {
         <p>
           Como pedir: {dados?.canalAtendimento || "na secretaria ou na direção da escola."} A resposta simplificada é imediata; a
           declaração completa sai em até 15 dias do pedido (art. 19).
+        </p>
+
+        <p>
+          <Link to="/pedido-sobre-dados">Fazer um pedido pela internet</Link>
         </p>
 
         <p className="login-access__help">

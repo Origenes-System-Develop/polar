@@ -26,8 +26,6 @@ export function createInitialState(): DatabaseState {
     ocorrencias: [],
     ocorrenciaHistorico: [],
     notificacoesOcorrencia: [],
-    notas: [],
-    faltas: [],
     auditLogs: [],
     configuracoes: {},
     tentativasLogin: {},
@@ -80,8 +78,6 @@ function normalizeState(input: Partial<DatabaseState> | null): DatabaseState {
     notificacoesOcorrencia: Array.isArray(input.notificacoesOcorrencia)
       ? input.notificacoesOcorrencia
       : base.notificacoesOcorrencia,
-    notas: Array.isArray(input.notas) ? input.notas : base.notas,
-    faltas: Array.isArray(input.faltas) ? input.faltas : base.faltas,
     auditLogs: Array.isArray(input.auditLogs) ? input.auditLogs : base.auditLogs,
     configuracoes: input.configuracoes && typeof input.configuracoes === "object" ? input.configuracoes : base.configuracoes,
     tentativasLogin: input.tentativasLogin && typeof input.tentativasLogin === "object" ? input.tentativasLogin : base.tentativasLogin,
@@ -93,7 +89,9 @@ function normalizeState(input: Partial<DatabaseState> | null): DatabaseState {
         ? linksPorAluno(input.linksCiencia, input.ocorrencias ?? [])
         : base.linksCiencia,
     recuperacoesSenha: Array.isArray(input.recuperacoesSenha) ? input.recuperacoesSenha : base.recuperacoesSenha,
-    solicitacoes: Array.isArray(input.solicitacoes) ? input.solicitacoes : base.solicitacoes,
+    solicitacoes: Array.isArray(input.solicitacoes)
+      ? input.solicitacoes.map((s) => ({ ...s, contato: s.contato ?? "", alunoInformado: s.alunoInformado ?? "", detalhes: s.detalhes ?? "" }))
+      : base.solicitacoes,
     incidentes: Array.isArray(input.incidentes) ? input.incidentes : base.incidentes
   };
 }

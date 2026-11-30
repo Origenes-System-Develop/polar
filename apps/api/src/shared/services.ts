@@ -14,8 +14,6 @@ import {
   JsonOcorrenciaRepository,
   type OcorrenciaRepository
 } from "./database/repositories/ocorrencia.repository.js";
-import { JsonNotaRepository, type NotaRepository } from "./database/repositories/nota.repository.js";
-import { JsonFaltaRepository, type FaltaRepository } from "./database/repositories/falta.repository.js";
 import {
   JsonTentativaLoginRepository,
   type TentativaLoginRepository
@@ -59,8 +57,6 @@ export interface Repositories {
   viradaAno: ViradaAnoRepository;
   ocorrencias: OcorrenciaRepository;
   notificacoesOcorrencia: NotificacaoOcorrenciaRepository;
-  notas: NotaRepository;
-  faltas: FaltaRepository;
   audit: AuditRepository;
   configuracoes: ConfiguracaoRepository;
   tentativasLogin: TentativaLoginRepository;
@@ -103,8 +99,6 @@ export function createJsonRepositories(db: DatabaseClient): Repositories {
     viradaAno: new JsonViradaAnoRepository(db),
     ocorrencias: new JsonOcorrenciaRepository(db),
     notificacoesOcorrencia: new JsonNotificacaoOcorrenciaRepository(db),
-    notas: new JsonNotaRepository(db),
-    faltas: new JsonFaltaRepository(db),
     audit: new JsonAuditRepository(db),
     configuracoes: new JsonConfiguracaoRepository(db),
     tentativasLogin: new JsonTentativaLoginRepository(db),
@@ -152,7 +146,7 @@ export async function createServiceContainer(
   const auth = new AuthService(repositories.users, repositories.audit, config, repositories.configuracoes, enviarEmail);
   const escola = new EscolaService(repositories.configuracoes, repositories.audit, config);
   const segredoCiencia = segredoDaCiencia(config.cienciaSecret, config.jwtSecret);
-  const alunos = new AlunosService(repositories.alunos, repositories.alunosTurmasHistorico, repositories.turmas, repositories.ocorrencias, repositories.audit, repositories.anonimizacao);
+  const alunos = new AlunosService(repositories.alunos, repositories.alunosTurmasHistorico, repositories.turmas, repositories.ocorrencias, repositories.audit, repositories.anonimizacao, repositories.configuracoes);
   const services: Services = {
     auth,
     users: new UsersService(repositories.users, repositories.audit),

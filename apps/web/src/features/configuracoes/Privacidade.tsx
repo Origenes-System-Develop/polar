@@ -7,11 +7,19 @@ import { Input } from "../../components/ui/Input";
 import type { DadosPrivacidade } from "../../services/domain";
 import { definirPrivacidade, getEscola } from "../../services/school.service";
 
-const VAZIO: DadosPrivacidade = { controlador: "", encarregadoNome: "", encarregadoEmail: "", baseLegal: "", canalAtendimento: "" };
+const VAZIO: DadosPrivacidade = {
+  controlador: "",
+  controladorContato: "",
+  encarregadoNome: "",
+  encarregadoEmail: "",
+  baseLegal: "",
+  canalAtendimento: ""
+};
 
 // Cada campo, com o limite que a API aceita.
 const CAMPOS: Array<{ campo: keyof DadosPrivacidade; rotulo: string; max: number; tipo?: string }> = [
   { campo: "controlador", rotulo: "Controlador dos dados", max: 200 },
+  { campo: "controladorContato", rotulo: "Contato do controlador", max: 200 },
   { campo: "encarregadoNome", rotulo: "Encarregado (nome)", max: 120 },
   { campo: "encarregadoEmail", rotulo: "E-mail do encarregado", max: 160, tipo: "email" },
   { campo: "baseLegal", rotulo: "Base legal do tratamento", max: 500 },

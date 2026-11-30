@@ -10,8 +10,9 @@ das versões foram conferidos no histórico do Git. Cada versão tem uma
 ## [Não lançado]
 
 **Antes de publicar:** aplicar o `database/schema.sql` no banco de produção e agendar a limpeza de
-`tentativas_login` (`docs/deploy/supabase.md`, passo 7). Quem estiver conectado precisará entrar de novo, e
-quem entrava com o nome passa a entrar com o e-mail.
+`tentativas_login` e da auditoria (`docs/deploy/supabase.md`, passo 7). Quem estiver conectado precisará
+entrar de novo, e quem entrava com o nome passa a entrar com o e-mail. **Só depois de publicar**, rodar uma
+vez o `database/remover-notas-faltas.sql` (apaga as tabelas; não tem volta).
 
 ### Adicionado
 
@@ -38,6 +39,23 @@ quem entrava com o nome passa a entrar com o e-mail.
 - Inventário de dados e plano de incidentes em `docs/lgpd/`.
 - "Esqueci minha senha" por e-mail (link de uso único, válido por 30 minutos), quando o servidor tem e-mail
   configurado; aviso por e-mail quando uma conta de administração é bloqueada.
+- Pedido do titular sem login, na página `/pedido-sobre-dados`, com número do pedido, prazo, limite de cinco
+  envios por hora e por endereço e aviso por e-mail à direção, sem dados pessoais. A equipe liga o pedido ao
+  cadastro depois de confirmar quem pediu. Botão para exportar os dados na ficha do aluno.
+- Consentimento do responsável, desligado por padrão: a escola liga em Configurações, com o texto do termo, e
+  registra ou revoga na lista de alunos.
+- Retificação do relato por coordenação ou direção depois que a ocorrência sai de "Registrada": entra no
+  histórico, sem apagar o original.
+- "Copiar resumo para a Conviva": categoria, data, bimestre e quantidade de alunos por papel, sem nomes; o
+  relato só entra com confirmação. A cópia fica na auditoria.
+- Contato do controlador e responsabilidades de cada agente na página de privacidade; "Alunos por papel no
+  fato" nos relatórios.
+- Roteiro ponta a ponta com 49 casos (dois servidores dividindo o limite de login, pedido público,
+  retificação e resumo).
+- `node scripts/acessibilidade.mjs <ferramentas> --teclado-e-zoom`: teclado, zoom de 200% e 400% e
+  espaçamento de texto.
+- Folhas do teste de usabilidade, modelo de ata e minutas (relatório de impacto, política de acesso,
+  requerimento do titular e convivência com a Conviva), para a escola avaliar.
 - `pnpm redefinir:senha` e o guia de recuperação de acesso; a tela de Usuários avisa quando só há um
   administrador.
 - Configurações: aviso ao responsável (prioridade mínima do e-mail e categoria no aviso), categorias de
@@ -65,19 +83,23 @@ quem entrava com o nome passa a entrar com o e-mail.
   confirmação e fica na auditoria.
 - WhatsApp: pede confirmação e leva só o primeiro nome do aluno.
 - Links de ciência enviados antes desta versão deixam de funcionar.
-- O limite de tentativas de login passa a ser contado no banco.
+- Todos os limites de tentativas do grupo `/api/auth`, além do contador de login, passam a ser contados no
+  banco e valem entre instâncias.
 - O banco recusa alterar ou apagar o histórico das ocorrências e a auditoria.
-- Apagar dados pessoais do aluno passa a incluir observações do histórico, justificativas de falta e menções
-  ao nome e à matrícula em outras ocorrências e na auditoria, numa transação só.
+- Apagar dados pessoais do aluno passa a incluir observações do histórico, os dados dos pedidos do titular,
+  o consentimento e menções ao nome e à matrícula em outras ocorrências e na auditoria, numa transação só.
 - A auditoria deixa de guardar o e-mail do primeiro administrador, e os e-mails antigos são removidos.
 
 ### Removido
 
-- Notas e faltas: as rotas `/api/notas` e `/api/faltas` e as abas na ficha do aluno saem do sistema. As tabelas
-  e o que já estava gravado ficam no banco e continuam na exportação dos dados do aluno e na anonimização.
+- Notas e faltas, por decisão da escola: rotas, abas, código e tabelas. O que já estava gravado sai do banco
+  com `database/remover-notas-faltas.sql`, rodado depois da publicação.
 
 ### Corrigido
 
+- Espaçamento de texto aumentado cortava rótulos do menu; as páginas "Sobre" e "Alunos" rolavam na horizontal
+  em telas de 320 px.
+- `GET /api` informava a versão 3.0.0.
 - Banco em arquivo: aceitava categoria repetida e omitia a data de ciência vazia, diferente do PostgreSQL.
 - `pnpm reset:usuarios` falhava em base com avisos de ocorrência registrados.
 

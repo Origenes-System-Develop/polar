@@ -39,14 +39,19 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | POST | `/api/relatorios/exportacoes` | Anota uma exportacao antes de o arquivo ser gerado | `CONSULTAR_RELATORIOS` | `formato` (csv, xlsx, pdf), `filtros?`, `completa?` (direcao e ADM) | `204`, ou `data[]` com o texto quando `completa` |
 | POST | `/api/ocorrencias/:id/ciencia/novo-link` | Gera outro link de ciencia para um responsavel; o anterior dele deixa de valer | `CONSULTAR_OCORRENCIAS` (no escopo) | `alunoId?` (sem informar, o primeiro) | `data` (com `expiraEm` e `responsaveis[]`) |
 | GET/POST | `/api/lgpd/solicitacoes` | Pedidos de titulares (`situacao?`, `vencendo?=1`) | `GERENCIAR_LGPD` | `tipo`, `alunoId?`, `solicitante`, `vinculo?`, `recebidaEm` | `data` |
-| PATCH | `/api/lgpd/solicitacoes/:id` | Responde o pedido | `GERENCIAR_LGPD` | `situacao`, `resposta?` | `data` |
+| PATCH | `/api/lgpd/solicitacoes/:id` | Responde o pedido e, se for o caso, liga ao aluno | `GERENCIAR_LGPD` | `situacao`, `resposta?`, `alunoId?` | `data` |
+| POST | `/api/publico/solicitacoes` | Pedido do titular sem login (5 por hora e por endereco) | Publico | `tipo`, `solicitante`, `contato`, `vinculo?`, `alunoInformado?`, `detalhes?` | `201`, `data.protocolo`, `data.prazoEm` |
+| PUT | `/api/escola/consentimento` | Liga ou desliga o registro de consentimento | `GERENCIAR_CONFIGURACOES` | `exigido`, `termo` (20 caracteres ou mais quando exigido) | `data` |
+| POST/DELETE | `/api/alunos/:id/consentimento` | Registra ou revoga o consentimento do responsavel | `GERENCIAR_ALUNOS` | - | `data` |
+| POST | `/api/ocorrencias/:id/retificacoes` | Anota uma retificacao no historico, sem mudar o status (nao vale em `REGISTRADA`) | Coordenacao ou direcao (e vices) | `texto` | `201` |
+| POST | `/api/ocorrencias/:id/resumo-conviva` | Texto sem nomes para colar na Conviva; fica na auditoria | Coordenacao, direcao e ADM | `comRelato?` | `data.texto` |
 | GET/POST/PUT | `/api/lgpd/incidentes[/:id]` | Registro de incidentes | `GERENCIAR_LGPD` | itens do art. 48 | `data` |
 | GET | `/api/lgpd/alunos/:id/exportacao` | Dados do aluno, sem nomes de terceiros | `GERENCIAR_LGPD` | - | `data` |
 | POST | `/api/usuarios/encerrar-sessoes` | Derruba todas as sessoes | `GERENCIAR_USUARIOS` | - | `data.contas` |
 | PUT | `/api/escola/prazo-guarda` | Prazo de guarda aplicado pela tarefa mensal | `GERENCIAR_CONFIGURACOES` | `anos` (ou null) | `data.anos` |
 | GET | `/api/tarefas/prazo-de-guarda` | Tarefa do agendador | `Authorization: Bearer CRON_SECRET` | - | `data` |
 | PUT | `/api/escola/aviso-responsavel` | Prioridade minima do e-mail e categoria no aviso | `GERENCIAR_CONFIGURACOES` | `prioridadeMinima`, `mostrarCategoria` | `data` |
-| PUT | `/api/escola/privacidade` | Dados mostrados na pagina de privacidade | `GERENCIAR_CONFIGURACOES` | `controlador`, `encarregadoNome`, `encarregadoEmail`, `baseLegal`, `canalAtendimento` | `data` |
+| PUT | `/api/escola/privacidade` | Dados mostrados na pagina de privacidade | `GERENCIAR_CONFIGURACOES` | `controlador`, `controladorContato`, `encarregadoNome`, `encarregadoEmail`, `baseLegal`, `canalAtendimento` | `data` |
 | GET | `/api/publico/escola` | Nome da escola e dados de privacidade | Publico | - | `data` |
 | GET | `/api/categorias/todas` | Categorias, inclusive desativadas | `GERENCIAR_CONFIGURACOES` | - | `data[]` |
 | POST | `/api/categorias` | Cria categoria | `GERENCIAR_CONFIGURACOES` | `nome` | `data` |
@@ -67,4 +72,4 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | `405` | Tentativa de editar historico |
 | `409` | Transicao invalida (pular etapa), ocorrencia encerrada, duplicata em janela curta, e-mail/matricula ja usados |
 | `423` | Usuario bloqueado temporariamente por tentativas invalidas |
-| `429` | Rate-limit de login excedido |
+| `429` | Limite de pedidos excedido (login, recuperacao de senha, pedido publico e demais limites) |

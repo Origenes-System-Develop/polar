@@ -15,6 +15,7 @@ import { lerTema, salvarTema, type Tema } from "../../services/tema";
 import { AvisoResponsavel } from "./AvisoResponsavel";
 import { Categorias } from "./Categorias";
 import { PrazoAuditoria } from "./PrazoAuditoria";
+import { Consentimento } from "./Consentimento";
 import { Privacidade } from "./Privacidade";
 import { PrazoGuarda } from "./PrazoGuarda";
 
@@ -178,6 +179,7 @@ export function ConfiguracoesPage() {
       <AvisoResponsavel />
       <Categorias />
       <Privacidade />
+      <Consentimento />
       <PrazoGuarda />
       <PrazoAuditoria />
       </div>
