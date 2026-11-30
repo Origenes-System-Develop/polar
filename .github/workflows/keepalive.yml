@@ -3,8 +3,8 @@ name: Keepalive
 # O plano Free do Supabase pausa o projeto apos 7 dias de pouca atividade, e o
 # login fica fora do ar ate alguem restaurar no painel. Este job faz um login com
 # usuario inexistente a cada 2 dias: a API consulta o banco (SELECT em usuarios) e
-# responde 401. Nao grava nada e nao entra na auditoria. Se vier outro status
-# (500 = banco fora), o job falha e o GitHub avisa por e-mail.
+# responde 401. So grava o contador do limite de login e nao entra na auditoria. Se
+# vier outro status (500 = banco fora), o job falha e o GitHub avisa por e-mail.
 #
 # O SELECT pelo pooler nao bastou: o projeto pausou em 07/11 e 23/11/2026. Quem
 # mantem o banco acordado agora e o pg_cron gravando uma linha por dia dentro do

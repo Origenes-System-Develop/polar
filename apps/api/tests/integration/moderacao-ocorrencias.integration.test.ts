@@ -11,7 +11,7 @@ describe("Moderacao das ocorrencias na API", () => {
     const registrar = (descricao: string, extra: Record<string, unknown> = {}) =>
       request(app)
         .post("/api/ocorrencias")
-        .set("Authorization", `Bearer ${auth.professor}`)
+        .set("Cookie", auth.professor)
         .send({
           alunoId: ids.aluno,
           categoria: "Desrespeito",
@@ -21,7 +21,7 @@ describe("Moderacao das ocorrencias na API", () => {
           ...extra
         });
     const listar = () =>
-      request(app).get("/api/ocorrencias").set("Authorization", `Bearer ${auth.professor}`).expect(200);
+      request(app).get("/api/ocorrencias").set("Cookie", auth.professor).expect(200);
     return { app, auth, registrar, listar };
   }
 
@@ -67,7 +67,7 @@ describe("Moderacao das ocorrencias na API", () => {
 
     expect(response.body.data.descricao).toBe(descricao);
 
-    const auditoria = await request(app).get("/api/auditoria").set("Authorization", `Bearer ${auth.adm}`).expect(200);
+    const auditoria = await request(app).get("/api/auditoria").set("Cookie", auth.adm).expect(200);
     const criada = auditoria.body.data.find(
       (item: { acao: string; entidadeId: string }) =>
         item.acao === "OCORRENCIA_CRIADA" && item.entidadeId === response.body.data.id
@@ -82,9 +82,9 @@ describe("Moderacao das ocorrencias na API", () => {
     const id = created.body.data.id as string;
     const novo = "O estudante chamou o colega de i.d.i.o.t.a durante a aula.";
     const editar = (body: Record<string, unknown>) =>
-      request(app).patch(`/api/ocorrencias/${id}`).set("Authorization", `Bearer ${auth.professor}`).send(body);
+      request(app).patch(`/api/ocorrencias/${id}`).set("Cookie", auth.professor).send(body);
     const ler = () =>
-      request(app).get(`/api/ocorrencias/${id}`).set("Authorization", `Bearer ${auth.professor}`).expect(200);
+      request(app).get(`/api/ocorrencias/${id}`).set("Cookie", auth.professor).expect(200);
 
     const aviso = await editar({ descricao: novo }).expect(422);
     expect(aviso.body.error.code).toBe("CONTEUDO_INADEQUADO");
@@ -93,7 +93,7 @@ describe("Moderacao das ocorrencias na API", () => {
     await editar({ descricao: novo, confirmarModeracao: true }).expect(200);
     expect((await ler()).body.data.descricao).toBe(novo);
 
-    const auditoria = await request(app).get("/api/auditoria").set("Authorization", `Bearer ${auth.adm}`).expect(200);
+    const auditoria = await request(app).get("/api/auditoria").set("Cookie", auth.adm).expect(200);
     const atualizada = auditoria.body.data.find(
       (item: { acao: string; entidadeId: string }) => item.acao === "OCORRENCIA_ATUALIZADA" && item.entidadeId === id
     );
@@ -106,7 +106,7 @@ describe("Moderacao das ocorrencias na API", () => {
 
     await request(app)
       .patch(`/api/ocorrencias/${created.body.data.id}`)
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ confirmarModeracao: true })
       .expect(400);
   });

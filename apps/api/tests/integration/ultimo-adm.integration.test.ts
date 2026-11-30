@@ -1,6 +1,6 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { buildTestContext, tokens } from "./helpers.js";
+import { buildTestContext, cookieDe, login, tokens } from "./helpers.js";
 
 // Item 8 do relatorio do TCC: o unico ADM desativava a propria conta e deixava o
 // sistema sem administrador, recuperavel so pelo banco.
@@ -11,12 +11,12 @@ describe("ultimo administrador ativo", () => {
 
     const resposta = await request(app)
       .patch(`/api/usuarios/${ids.adm}`)
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({ ativo: false })
       .expect(409);
     expect(resposta.body.error.code).toBe("CONFLICT");
 
-    const lista = await request(app).get("/api/usuarios").set("Authorization", `Bearer ${auth.adm}`).expect(200);
+    const lista = await request(app).get("/api/usuarios").set("Cookie", auth.adm).expect(200);
     const adm = (lista.body.data as Array<{ id: string; ativo: boolean }>).find((u) => u.id === ids.adm);
     expect(adm?.ativo).toBe(true);
   });
@@ -27,7 +27,7 @@ describe("ultimo administrador ativo", () => {
 
     await request(app)
       .patch(`/api/usuarios/${ids.adm}`)
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({ papel: "DIRETOR" })
       .expect(409);
   });
@@ -39,11 +39,11 @@ describe("ultimo administrador ativo", () => {
 
     const criado = await request(app)
       .post("/api/usuarios")
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({ nome: "Pessoa Auditada", email: "auditada@pola.test", papel: "PROFESSOR" })
       .expect(201);
 
-    const auditoria = await request(app).get("/api/auditoria").set("Authorization", `Bearer ${auth.adm}`).expect(200);
+    const auditoria = await request(app).get("/api/auditoria").set("Cookie", auth.adm).expect(200);
     const registro = (auditoria.body.data as Array<{ acao: string; entidadeId: string; metadata: Record<string, unknown> }>).find(
       (r) => r.acao === "USUARIO_CRIADO" && r.entidadeId === criado.body.data.id
     );
@@ -57,21 +57,32 @@ describe("ultimo administrador ativo", () => {
 
     const criado = await request(app)
       .post("/api/usuarios")
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({ nome: "Segundo Admin", email: "adm2@pola.test", papel: "ADM" })
       .expect(201);
     const segundoId = criado.body.data.id as string;
+    const provisorio = await login(app, "adm2@pola.test", criado.body.senhaTemporaria as string);
+    const segundo = cookieDe(
+      await request(app)
+        .post("/api/auth/alterar-senha")
+        .set("Cookie", provisorio)
+        .send({ senhaAtual: criado.body.senhaTemporaria, novaSenha: "SegundoAdmin123" })
+        .expect(200)
+    );
 
     await request(app)
       .patch(`/api/usuarios/${ids.adm}`)
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({ ativo: false })
       .expect(200);
+
+    // A sessao de quem se desativou cai na hora.
+    await request(app).get("/api/usuarios").set("Cookie", auth.adm).expect(401);
 
     // Agora o segundo e o unico ativo: ele tambem nao pode sair.
     await request(app)
       .patch(`/api/usuarios/${segundoId}`)
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", segundo)
       .send({ ativo: false })
       .expect(409);
   });

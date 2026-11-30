@@ -1,12 +1,11 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { clearToken } from "../services/api";
 import type { AuthUser } from "../features/auth/auth.types";
-import { clearUser, getStoredUser, storeUser } from "../features/auth/auth.service";
+import { clearUser, getStoredUser, sairRequest, storeUser } from "../features/auth/auth.service";
 
 interface AuthContextValue {
   user: AuthUser | null;
   setAuthenticatedUser: (user: AuthUser) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -21,8 +20,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
         storeUser(nextUser);
         setUser(nextUser);
       },
-      logout() {
-        clearToken();
+      async logout() {
+        // Sem rede a tela sai do mesmo jeito; o cookie vence sozinho com o prazo da sessao.
+        await sairRequest().catch(() => undefined);
         clearUser();
         setUser(null);
       }

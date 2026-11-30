@@ -20,8 +20,11 @@ export function iniciaisDe(nome: string | undefined): string {
 
 const rotulosDePapel: Record<string, string> = {
   PROFESSOR: "Professor(a)",
+  FUNCIONARIO: "Funcionário(a)",
   COORDENADOR: "Coordenação",
+  VICE_COORDENADOR: "Vice-coordenação",
   DIRETOR: "Direção",
+  VICE_DIRETOR: "Vice-direção",
   ADM: "Administração"
 };
 

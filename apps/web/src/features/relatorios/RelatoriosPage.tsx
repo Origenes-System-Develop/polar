@@ -6,8 +6,11 @@ import { Card } from "../../components/ui/Card";
 import { CampoData, paraIso } from "../../components/ui/CampoData";
 import { Select } from "../../components/ui/Select";
 import { Table } from "../../components/ui/Table";
-import type { RelatorioOcorrencias, Turma } from "../../services/domain";
-import { getRelatorioOcorrencias, listTurmas } from "../../services/school.service";
+import { PAPEL_ALUNO_LABEL, type LinhaRelatorio, type PapelAluno, type RelatorioOcorrencias, type Turma } from "../../services/domain";
+import { canAccess } from "../../app/permissions";
+import { useAuth } from "../../app/providers";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
+import { exportarCompleto, getRelatorioOcorrencias, listTurmas, registrarExportacao } from "../../services/school.service";
 import { baixarCsv, ocorrenciasParaCsv } from "./csv";
 import { ocorrenciasParaXlsx } from "./planilha";
 import { baixarXlsx } from "./xlsx";
@@ -34,6 +37,52 @@ export function RelatoriosPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const filtro = {
+    turmaId: turmaId || undefined,
+    dataInicio: dataInicio || (ano ? `${ano}-01-01` : undefined),
+    dataFim: dataFim || (ano ? `${ano}-12-31` : undefined),
+    bimestre: bimestre ? Number(bimestre) : undefined
+  };
+
+  const { user } = useAuth();
+  const podeCompleta = canAccess(user?.papel, "relatorios:exportar-completo");
+  const [comTexto, setComTexto] = useState(false);
+  const [pedido, setPedido] = useState<"csv" | "xlsx" | null>(null);
+
+  // Toda saida de dados fica na auditoria: sem a anotacao, o arquivo nao e gerado.
+  async function exportar(formato: "csv" | "xlsx" | "pdf", gerar: () => void) {
+    try {
+      await registrarExportacao(formato, filtro);
+      setError("");
+      gerar();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível registrar a exportação. Tente de novo.");
+    }
+  }
+
+  function baixar(formato: "csv" | "xlsx", linhas: LinhaRelatorio[], completa: boolean) {
+    const nome = `ocorrencias-${ano || "todos-os-anos"}${completa ? "-completo" : ""}.${formato}`;
+    if (formato === "csv") baixarCsv(ocorrenciasParaCsv(linhas, completa), nome);
+    else baixarXlsx(ocorrenciasParaXlsx(linhas, completa), nome);
+  }
+
+  // Com o texto livre, pede confirmacao antes; as linhas completas vem da API na hora.
+  function pedirArquivo(formato: "csv" | "xlsx") {
+    if (comTexto) setPedido(formato);
+    else if (relatorio) void exportar(formato, () => baixar(formato, relatorio.ocorrencias, false));
+  }
+
+  async function confirmarCompleta() {
+    const formato = pedido!;
+    setPedido(null);
+    try {
+      baixar(formato, await exportarCompleto(formato, filtro), true);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível exportar. Tente de novo.");
+    }
+  }
+
   useEffect(() => {
     let active = true;
     async function loadTurmas() {
@@ -58,7 +107,7 @@ export function RelatoriosPage() {
           dataInicio: dataInicio || (ano ? `${ano}-01-01` : undefined),
           dataFim: dataFim || (ano ? `${ano}-12-31` : undefined),
           bimestre: bimestre ? Number(bimestre) : undefined
-      });
+        });
         if (!active) return;
         setRelatorio(data);
         setError("");
@@ -105,7 +154,7 @@ export function RelatoriosPage() {
               variant="secondary"
               icon={<Download size={18} />}
               disabled={loading || total === 0}
-              onClick={() => relatorio && baixarXlsx(ocorrenciasParaXlsx(relatorio.ocorrencias), `ocorrencias-${ano || "todos-os-anos"}.xlsx`)}
+              onClick={() => pedirArquivo("xlsx")}
             >
               Baixar planilha (Excel)
             </Button>
@@ -113,18 +162,38 @@ export function RelatoriosPage() {
               variant="secondary"
               icon={<FileText size={18} />}
               disabled={loading || total === 0}
-              onClick={() => relatorio && baixarCsv(ocorrenciasParaCsv(relatorio.ocorrencias), `ocorrencias-${ano || "todos-os-anos"}.csv`)}
+              onClick={() => pedirArquivo("csv")}
             >
               Baixar CSV
             </Button>
             {/* PDF pela impressao do navegador ("Salvar como PDF"): o CSS de impressao tira menu e botoes. */}
-            <Button variant="secondary" icon={<Printer size={18} />} disabled={loading || total === 0} onClick={() => window.print()}>
+            <Button variant="secondary" icon={<Printer size={18} />} disabled={loading || total === 0} onClick={() => void exportar("pdf", () => window.print())}>
               Imprimir ou salvar PDF
             </Button>
           </>
         }
       />
       <div className="page-grid">
+        <Card title="Arquivos exportados">
+          <p className="muted">
+            A planilha e o CSV saem sem a descrição, o local e as testemunhas. Os arquivos têm nomes de alunos: apague depois de
+            usar. Cada exportação fica registrada na auditoria.
+          </p>
+          {podeCompleta ? (
+            <label className="opcao-marcada">
+              <input type="checkbox" checked={comTexto} onChange={(event) => setComTexto(event.target.checked)} />
+              Incluir descrição, local e testemunhas
+            </label>
+          ) : null}
+        </Card>
+        <ConfirmDialog
+          open={pedido !== null}
+          title="Exportação completa"
+          message="O arquivo vai levar o relato escrito sobre cada aluno, o local e as testemunhas. Guarde em lugar seguro e apague depois de usar."
+          confirmLabel="Exportar com o texto"
+          onConfirm={() => void confirmarCompleta()}
+          onCancel={() => setPedido(null)}
+        />
         <Card title="Filtros">
           <div className="form-grid">
             <Select
@@ -223,6 +292,16 @@ export function RelatoriosPage() {
           </Card>
           <Card title="Por status">
             {total > 0 ? <PilhaDeStatus porStatus={relatorio?.byStatus ?? {}} /> : <p className="muted">Nenhuma ocorrência com esses filtros.</p>}
+          </Card>
+          <Card title="Alunos por papel no fato">
+            {total > 0 ? (
+              <BarrasHorizontais
+                dados={Object.entries(relatorio?.byPapel ?? {}).map(([papel, quantos]) => ({ nome: PAPEL_ALUNO_LABEL[papel as PapelAluno], total: quantos }))}
+                rotulo="Participações por papel no fato"
+              />
+            ) : (
+              <p className="muted">Nenhuma ocorrência com esses filtros.</p>
+            )}
           </Card>
           <Card title="Categorias mais comuns">
             {dadosCategoria.length > 0 ? <BarrasHorizontais dados={dadosCategoria} rotulo="Ocorrências por categoria" /> : <p className="muted">Nenhuma ocorrência com esses filtros.</p>}

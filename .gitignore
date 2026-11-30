@@ -27,3 +27,5 @@ apps/api/data/*.json
 
 # Saida do roteiro ponta a ponta (scripts/e2e.mjs)
 e2e-saida/
+# Saida da auditoria de acessibilidade (scripts/acessibilidade.mjs)
+a11y-saida/

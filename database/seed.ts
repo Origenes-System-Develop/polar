@@ -1,6 +1,6 @@
 // Seed de demonstracao do POLAR.
 // Cria usuarios (um por papel), turmas, alunos e ocorrencias nos 4 estados,
-// com historico coerente, notas e faltas. Funciona nos dois providers:
+// com historico coerente. Funciona nos dois providers:
 //   DATABASE_PROVIDER=postgres -> insere no PostgreSQL (schema.sql deve ter sido aplicado antes)
 //   DATABASE_PROVIDER=json     -> escreve no arquivo JSON de desenvolvimento
 // Idempotente: nao faz nada se ja existirem usuarios.
@@ -12,6 +12,7 @@ import dotenv from "dotenv";
 import { createJsonDatabase } from "../apps/api/src/shared/database/database.js";
 import { createJsonRepositories, type Repositories } from "../apps/api/src/shared/services.js";
 import {
+  PapelAluno,
   PapelUsuario,
   PrioridadeOcorrencia,
   StatusOcorrencia,
@@ -96,6 +97,7 @@ function usuario(nome: string, email: string, papel: PapelUsuario, senhaHash: st
     ativo: true,
     precisaTrocarSenha: false,
     tentativasLoginInvalidas: 0,
+    versaoToken: 0,
     bloqueadoAte: null,
     ultimoLoginEm: null,
     criadoEm,
@@ -163,6 +165,7 @@ async function inserirOcorrencia(repos: Repositories, seed: OcorrenciaSeed): Pro
   const ocorrencia: Ocorrencia = {
     id: novoId(),
     alunoId: seed.alunoId,
+    envolvidos: [{ alunoId: seed.alunoId, papel: PapelAluno.NAO_INFORMADO }],
     categoria: seed.categoria,
     bimestre: bimestreDaData(criadoEm),
     prioridade: seed.prioridade,
@@ -214,7 +217,7 @@ async function main(): Promise<void> {
     // Guarda pelo e-mail sentinela do seed (nao por "banco vazio"): permite que
     // o seed rode mesmo depois do bootstrap ja ter criado um admin real, e
     // vice-versa. As duas rotinas coexistem em qualquer ordem de execucao.
-    const seedJaAplicado = await repos.users.findByEmailOrNome(CONTAS.adm.email);
+    const seedJaAplicado = await repos.users.findByEmail(CONTAS.adm.email);
     if (seedJaAplicado) {
       console.log(`Seed ja aplicado (${CONTAS.adm.email} existe); seed ignorado.`);
       return;
@@ -490,33 +493,6 @@ async function main(): Promise<void> {
 
     for (const seedOcorrencia of ocorrencias) {
       await inserirOcorrencia(repos, seedOcorrencia);
-    }
-
-    const notas: Array<{ aluno: number; disciplina: string; valor: number; etapa: string; dias: number }> = [];
-    for (const n of notas) {
-      await repos.notas.create({
-        id: novoId(),
-        alunoId: alunoPorIndice(n.aluno).id,
-        disciplina: n.disciplina,
-        valor: n.valor,
-        etapa: n.etapa,
-        professorId: admin.id,
-        data: dataOnly(n.dias),
-        criadoEm: diasAtras(n.dias, 12)
-      });
-    }
-
-    // Aluno + data sao unicos (uq_faltas_aluno_data).
-    const faltas: Array<{ aluno: number; dias: number; justificativa: string | null }> = [];
-    for (const f of faltas) {
-      await repos.faltas.create({
-        id: novoId(),
-        alunoId: alunoPorIndice(f.aluno).id,
-        data: dataOnly(f.dias),
-        justificativa: f.justificativa,
-        registradaPorId: professor.id,
-        criadoEm: diasAtras(f.dias, 8)
-      });
     }
 
     console.log("Seed concluído com sucesso.");

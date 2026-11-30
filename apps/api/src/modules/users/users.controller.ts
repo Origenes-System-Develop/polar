@@ -7,6 +7,10 @@ import { createUserSchema, updateUserSchema } from "./users.types.js";
 const idParamSchema = z.object({ id: z.string().min(1) });
 
 export class UsersController {
+  encerrarSessoes = async (req: Request, res: Response): Promise<Response> => {
+    return res.json({ data: { contas: await this.services.users.encerrarTodasAsSessoes(req.usuario!.id) } });
+  };
+
   constructor(private readonly services: Services) {}
 
   list = async (_req: Request, res: Response): Promise<Response> => {

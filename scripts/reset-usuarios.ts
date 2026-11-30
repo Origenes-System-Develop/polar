@@ -6,7 +6,7 @@
 // pela API. Este script e uma ferramenta de operacao, nao um caminho da aplicacao.
 //
 // As tabelas que referenciam users por FK sao limpas junto, na ordem das dependencias.
-// Isso significa que ocorrencias, historico, notas, faltas e auditoria tambem sao
+// Isso significa que ocorrencias, historico e auditoria tambem sao
 // apagados: e um reset de base de teste, nao uma migracao de dados.
 //
 // Trava: com NODE_ENV=production ou banco fora desta maquina, o script recusa sem
@@ -28,9 +28,11 @@ dotenv.config({ path: path.resolve(repoRoot, "apps/api/.env"), quiet: true });
 
 // Ordem importa: filhas antes das pais.
 const TABELAS_DEPENDENTES = [
+  "solicitacoes_titular",
+  "incidentes",
   "ocorrencia_historico",
-  "notas",
-  "faltas",
+  "notificacoes_ocorrencia",
+  "ocorrencia_alunos",
   "audit_logs",
   "ocorrencias"
 ];
@@ -47,6 +49,7 @@ function contaFixa(nome: string, email: string, papel: PapelUsuario, senhaHash: 
     // Contas de controle e teste: entram direto, sem tela de troca de senha.
     precisaTrocarSenha: false,
     tentativasLoginInvalidas: 0,
+    versaoToken: 0,
     bloqueadoAte: null,
     ultimoLoginEm: null,
     criadoEm: agora,
@@ -97,6 +100,8 @@ async function main(): Promise<void> {
       }
 
       await client.query("BEGIN");
+      // Libera, so nesta transacao, os gatilhos que protegem o historico e a auditoria.
+      await client.query("SELECT set_config('polar.excecao', 'reset', true)");
       for (const tabela of TABELAS_DEPENDENTES) {
         await client.query(`DELETE FROM ${tabela}`);
       }

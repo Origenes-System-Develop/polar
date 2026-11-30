@@ -480,6 +480,13 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 
+/* No celular o texto do indicador quebra a linha, em vez de passar da tela (WCAG 1.4.10). */
+@media (max-width: 720px) {
+  .status-dot {
+    white-space: normal;
+  }
+}
+
 .status-dot--verde {
   background: var(--color-success-soft);
   color: var(--color-success);
@@ -562,6 +569,8 @@ textarea:focus-visible {
 }
 
 .polar-intro {
+  /* Palavras compridas do titulo quebram em telas de 320 px (WCAG 1.4.10). */
+  overflow-wrap: break-word;
   max-width: 850px;
   margin: 0 auto;
   padding: 80px 24px;

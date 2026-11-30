@@ -43,6 +43,7 @@ const ocorrencias = [
   {
     id: "o1",
     alunoId: "a1",
+    envolvidos: [{ alunoId: "a1", papel: "NAO_INFORMADO", cienciaEm: null }],
     categoria: "Convivencia",
     prioridade: "ALTA",
     bimestre: 1,
@@ -57,6 +58,7 @@ const ocorrencias = [
   {
     id: "o2",
     alunoId: "a2",
+    envolvidos: [{ alunoId: "a2", papel: "NAO_INFORMADO", cienciaEm: null }],
     categoria: "Atraso",
     prioridade: "MEDIA",
     bimestre: 1,
@@ -122,6 +124,11 @@ beforeEach(() => {
         });
       }
 
+      if (pathname === "/categorias") {
+        const nomes = ["Atraso", "Desrespeito", "Não fez atividade", "Outros"];
+        return new Response(JSON.stringify({ data: nomes.map((nome) => ({ id: nome, nome, ativa: true, exigePapelAluno: false })) }), { status: 200 });
+      }
+
       if (pathname === "/turmas" && method === "POST") {
         return jsonResponse({ data: { id: "t3", nome: "1A", anoLetivo: 2026, turno: "Manha", tipoEnsino: "REGULAR", ativa: true } }, 201);
       }
@@ -178,6 +185,14 @@ beforeEach(() => {
         return jsonResponse({ data: { ...ocorrencias[0], status: "RESOLVIDA" } });
       }
 
+      if (pathname.startsWith("/ocorrencias/") && pathname.endsWith("/ciencia")) {
+        const responsavel = {
+          alunoId: "a1", aluno: "Estudante 01", caminho: "/ciencia/o1/assinatura", expiraEm: "2099-01-01T00:00:00.000Z",
+          cienciaEm: null, responsavelNome: "", responsavelContato: "", responsavelEmail: ""
+        };
+        return jsonResponse({ data: { ...responsavel, responsaveis: [responsavel] } });
+      }
+
       if (pathname.startsWith("/ocorrencias/")) {
         const id = pathname.split("/").at(-1);
         return jsonResponse({ data: ocorrencias.find((ocorrencia) => ocorrencia.id === id) ?? ocorrencias[0] });
@@ -193,6 +208,10 @@ beforeEach(() => {
         return jsonResponse({
           data: [{ id: "f1", alunoId: "a1", data: "2026-05-17", justificativa: "Atestado entregue", registradaPorId: "u1", criadoEm: "2026-05-17" }]
         });
+      }
+
+      if (pathname === "/relatorios/exportacoes" || pathname.endsWith("/ciencia/compartilhamento")) {
+        return new Response(null, { status: 204 });
       }
 
       if (pathname === "/relatorios/ocorrencias") {

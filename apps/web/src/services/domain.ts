@@ -1,33 +1,8 @@
-export type PapelUsuario = "PROFESSOR" | "COORDENADOR" | "DIRETOR" | "ADM";
+export type PapelUsuario = "PROFESSOR" | "FUNCIONARIO" | "COORDENADOR" | "VICE_COORDENADOR" | "DIRETOR" | "VICE_DIRETOR" | "ADM";
 
 export type StatusOcorrencia = "REGISTRADA" | "EM_ANALISE" | "RESOLVIDA" | "ENCERRADA";
 
 export type PrioridadeOcorrencia = "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
-
-// Copia da lista da API (apps/api/src/shared/domain.ts); manter as duas iguais.
-export const CATEGORIAS_OCORRENCIA = [
-  "Desrespeito",
-  "Agressão verbal",
-  "Agressão física",
-  "Bullying ou intimidação",
-  "Discriminação (racismo, homofobia etc.)",
-  "Briga",
-  "Atraso",
-  "Saída sem autorização",
-  "Ausência da sala de aula",
-  "Não fez atividade",
-  "Falta de material",
-  "Uso indevido de celular",
-  "Uniforme inadequado",
-  "Indisciplina em sala",
-  "Cola ou fraude em avaliação",
-  "Dano ao patrimônio",
-  "Furto",
-  "Porte de objeto proibido",
-  "Uso de cigarro, vape, álcool ou drogas",
-  "Má conduta",
-  "Outros"
-] as const;
 
 export const STATUS_LABEL: Record<StatusOcorrencia, string> = {
   REGISTRADA: "Registrada",
@@ -40,8 +15,18 @@ export const STATUS_LABEL: Record<StatusOcorrencia, string> = {
 export function acaoLegivel(acao: string): string {
   return acao
     .replace(/^Ocorrencia /, "Ocorrência ")
+    .replace(/^Retificacao do registro$/, "Retificação do registro")
     .replace(/\b(REGISTRADA|EM_ANALISE|RESOLVIDA|ENCERRADA)\b/g, (status) => STATUS_LABEL[status as StatusOcorrencia].toLowerCase());
 }
+
+export type PapelAluno = "NAO_INFORMADO" | "AUTOR" | "VITIMA" | "ENVOLVIDO";
+
+export const PAPEL_ALUNO_LABEL: Record<PapelAluno, string> = {
+  NAO_INFORMADO: "Não informado",
+  AUTOR: "Autor",
+  VITIMA: "Vítima",
+  ENVOLVIDO: "Envolvido"
+};
 
 export const PRIORIDADES_OCORRENCIA = [
   { value: "BAIXA", label: "Baixa", peso: 1 },
@@ -94,6 +79,7 @@ export interface Aluno {
   responsavelContato?: string;
   responsavelEmail?: string;
   ativo: boolean;
+  consentimentoEm?: string | null;
   criadoEm?: string;
   atualizadoEm?: string;
 }
@@ -117,9 +103,17 @@ export interface AlunoComResumoOcorrencias extends Aluno {
 
 export interface AlunoDetalhadoComResumoOcorrencias extends AlunoDetalhado, AlunoComResumoOcorrencias {}
 
+export interface EnvolvidoOcorrencia {
+  alunoId: string;
+  papel: PapelAluno;
+  cienciaEm?: string | null;
+}
+
 export interface Ocorrencia {
   id: string;
+  // O primeiro de `envolvidos`.
   alunoId: string;
+  envolvidos: EnvolvidoOcorrencia[];
   categoria: string;
   prioridade: PrioridadeOcorrencia;
   bimestre: number;
@@ -128,13 +122,17 @@ export interface Ocorrencia {
   testemunhas?: string;
   status: StatusOcorrencia;
   criadoPorId: string;
+  // A API marca quando quem esta vendo registrou e outra pessoa precisa tratar.
+  autorImpedido?: boolean;
   criadoEm: string;
   atualizadoEm: string;
 }
 
 export interface OcorrenciaDetalhada extends Ocorrencia {
+  // Resumo para listas: "Nome" ou "Nome e mais 3"; as turmas envolvidas.
   aluno: string;
   turma: string;
+  alunos: Array<EnvolvidoOcorrencia & { nome: string; turma: string }>;
 }
 
 export interface OcorrenciaHistorico {
@@ -152,27 +150,9 @@ export interface NotificacaoOcorrencia {
   id: string;
   ocorrenciaId: string;
   destinatario: "PAET" | "COORDENACAO" | "DIRECAO" | "RESPONSAVEL";
+  // Nos avisos ao responsavel, de qual aluno.
+  alunoId?: string | null;
   resultado: "ENVIADO" | "FALHOU" | "NAO_ENVIADO";
-  criadoEm: string;
-}
-
-export interface Nota {
-  id: string;
-  alunoId: string;
-  disciplina: string;
-  valor: number;
-  etapa: string;
-  professorId: string;
-  data: string;
-  criadoEm: string;
-}
-
-export interface Falta {
-  id: string;
-  alunoId: string;
-  data: string;
-  justificativa: string | null;
-  registradaPorId: string;
   criadoEm: string;
 }
 
@@ -181,6 +161,8 @@ export interface DashboardResumo {
   ocorrenciasPorStatus: Partial<Record<StatusOcorrencia, number>>;
   ocorrenciasPorPrioridade: Partial<Record<PrioridadeOcorrencia, number>>;
   ocorrenciasPorCategoria: Record<string, number>;
+  // Registradas por quem esta vendo e que outra pessoa precisa tratar.
+  ocorrenciasImpedidasPorStatus?: Partial<Record<StatusOcorrencia, number>>;
 }
 
 export interface MovimentacaoRecente {
@@ -197,14 +179,14 @@ export interface RelatorioOcorrencias {
   byStatus: Partial<Record<StatusOcorrencia, number>>;
   byPriority: Partial<Record<PrioridadeOcorrencia, number>>;
   byCategory: Record<string, number>;
-  recent: Ocorrencia[];
+  byPapel?: Partial<Record<PapelAluno, number>>;
   byTurma: { nome: string; total: number }[];
   byPeriodo: { periodo: string; total: number }[];
-  ocorrencias: OcorrenciaDetalhada[];
+  ocorrencias: LinhaRelatorio[];
 }
 
 export interface CreateOcorrenciaPayload {
-  alunoId: string;
+  envolvidos: Array<{ alunoId: string; papel: PapelAluno }>;
   categoria: string;
   prioridade: PrioridadeOcorrencia;
   bimestre: number;
@@ -216,7 +198,7 @@ export interface CreateOcorrenciaPayload {
 
 // Campos que o autor pode alterar enquanto a ocorrencia esta REGISTRADA.
 export type UpdateOcorrenciaPayload = Partial<
-  Pick<CreateOcorrenciaPayload, "categoria" | "prioridade" | "descricao" | "local" | "testemunhas" | "confirmarModeracao">
+  Pick<CreateOcorrenciaPayload, "categoria" | "prioridade" | "descricao" | "local" | "testemunhas" | "envolvidos" | "confirmarModeracao">
 >;
 
 export interface CreateAlunoPayload {
@@ -267,6 +249,17 @@ export interface CursosTecnicos {
 export interface DadosEscola {
   nome: string | null;
   cursosTecnicos: CursosTecnicos;
+  prazoAuditoriaAnos?: number | null;
+  prazoGuardaAnos?: number | null;
+  avisoResponsavel?: AvisoResponsavel;
+  privacidade?: DadosPrivacidade;
+  consentimento?: Consentimento;
+}
+
+// Registro do consentimento do responsavel (desligado de inicio).
+export interface Consentimento {
+  exigido: boolean;
+  termo: string;
 }
 
 export interface RelatorioOcorrenciasFiltro {
@@ -306,4 +299,39 @@ export function calcularIndicadorAluno(
     return { cor: "vermelho", texto: "Atenção" };
   }
   return { cor: "amarelo", texto: "Poucas ocorrências" };
+}
+
+export interface AvisoResponsavel {
+  prioridadeMinima: PrioridadeOcorrencia;
+  mostrarCategoria: boolean;
+}
+
+export interface DadosPrivacidade {
+  controlador: string;
+  encarregadoNome: string;
+  encarregadoEmail: string;
+  baseLegal: string;
+  canalAtendimento: string;
+  controladorContato: string;
+}
+
+export interface Categoria {
+  id: string;
+  nome: string;
+  ativa: boolean;
+  exigePapelAluno: boolean;
+}
+
+// Linha do relatorio, uma por aluno de cada ocorrencia: o texto livre so vem na exportacao completa.
+export type LinhaRelatorio = Omit<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas" | "alunos"> &
+  Partial<Pick<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas">> & { papelAluno?: PapelAluno };
+
+// O que a pagina de privacidade mostra a qualquer visitante.
+export interface DadosPublicosEscola {
+  nome: string | null;
+  privacidade?: DadosPrivacidade;
+  mostrarCategoriaNoAviso?: boolean;
+  prazoGuardaAnos?: number | null;
+  prazoAuditoriaAnos?: number | null;
+  recuperacaoPorEmail?: boolean;
 }

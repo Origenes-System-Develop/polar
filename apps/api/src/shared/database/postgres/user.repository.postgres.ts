@@ -1,5 +1,4 @@
 import type { Pool } from "pg";
-import { acharUnico, chaveDeNome } from "../../utils/texto.js";
 import type { AvatarUsuario, PapelUsuario, Usuario } from "../../domain.js";
 import type { UserRepository } from "../repositories/user.repository.js";
 import { dbDateTime, isoFromDb, isoFromDbRequired, withTransaction } from "./postgres-client.js";
@@ -14,6 +13,7 @@ interface UserRow {
   precisa_trocar_senha: boolean;
   tentativas_login_invalidas: number;
   bloqueado_ate: Date | null;
+  versao_token: number;
   ultimo_login_em: Date | null;
   avatar: AvatarUsuario | null;
   criado_em: Date;
@@ -31,6 +31,7 @@ function toUsuario(row: UserRow): Usuario {
     precisaTrocarSenha: row.precisa_trocar_senha,
     tentativasLoginInvalidas: row.tentativas_login_invalidas,
     bloqueadoAte: isoFromDb(row.bloqueado_ate),
+    versaoToken: row.versao_token,
     ultimoLoginEm: isoFromDb(row.ultimo_login_em),
     avatar: row.avatar ?? null,
     criadoEm: isoFromDbRequired(row.criado_em),
@@ -39,7 +40,7 @@ function toUsuario(row: UserRow): Usuario {
 }
 
 const COLUNAS =
-  "id, nome, email, papel, senha_hash, ativo, precisa_trocar_senha, tentativas_login_invalidas, bloqueado_ate, ultimo_login_em, avatar, criado_em, atualizado_em";
+  "id, nome, email, papel, senha_hash, ativo, precisa_trocar_senha, tentativas_login_invalidas, bloqueado_ate, ultimo_login_em, avatar, criado_em, atualizado_em, versao_token";
 
 export class PostgresUserRepository implements UserRepository {
   constructor(private readonly pool: Pool) {}
@@ -55,22 +56,22 @@ export class PostgresUserRepository implements UserRepository {
     return row ? toUsuario(row) : null;
   }
 
-  async findByEmailOrNome(identifier: string): Promise<Usuario | null> {
-    const normalized = identifier.trim().toLowerCase();
-    const { rows } = await this.pool.query<UserRow>(
-      `SELECT ${COLUNAS} FROM users WHERE LOWER(email) = $1 OR LOWER(nome) = $1 LIMIT 1`,
-      [normalized]
-    );
+  async findByEmail(email: string): Promise<Usuario | null> {
+    const { rows } = await this.pool.query<UserRow>(`SELECT ${COLUNAS} FROM users WHERE LOWER(email) = $1 LIMIT 1`, [
+      email.trim().toLowerCase()
+    ]);
     const row = rows[0];
-    if (row) return toUsuario(row);
-    // Sem acento ou com acento decomposto ("joao" acha "João"): compara em memoria, que a escola
-    // tem poucas contas, e so aceita se for um nome so.
-    return acharUnico(await this.list(), chaveDeNome(identifier), (usuario) => usuario.nome);
+    return row ? toUsuario(row) : null;
+  }
+
+  async encerrarTodasAsSessoes(): Promise<number> {
+    const { rowCount } = await this.pool.query("UPDATE users SET versao_token = versao_token + 1");
+    return rowCount ?? 0;
   }
 
   async create(usuario: Usuario): Promise<Usuario> {
     await this.pool.query(
-      `INSERT INTO users (${COLUNAS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13)`,
+      `INSERT INTO users (${COLUNAS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14)`,
       [
         usuario.id,
         usuario.nome,
@@ -84,7 +85,8 @@ export class PostgresUserRepository implements UserRepository {
         dbDateTime(usuario.ultimoLoginEm),
         usuario.avatar ? JSON.stringify(usuario.avatar) : null,
         dbDateTime(usuario.criadoEm),
-        dbDateTime(usuario.atualizadoEm)
+        dbDateTime(usuario.atualizadoEm),
+        usuario.versaoToken
       ]
     );
     return usuario;
@@ -106,8 +108,8 @@ export class PostgresUserRepository implements UserRepository {
         `UPDATE users
            SET nome = $1, email = $2, papel = $3, senha_hash = $4, ativo = $5, precisa_trocar_senha = $6,
                tentativas_login_invalidas = $7, bloqueado_ate = $8, ultimo_login_em = $9, atualizado_em = $10,
-               avatar = $11::jsonb
-         WHERE id = $12`,
+               avatar = $11::jsonb, versao_token = $12
+         WHERE id = $13`,
         [
           updated.nome,
           updated.email,
@@ -120,6 +122,7 @@ export class PostgresUserRepository implements UserRepository {
           dbDateTime(updated.ultimoLoginEm),
           dbDateTime(updated.atualizadoEm),
           updated.avatar ? JSON.stringify(updated.avatar) : null,
+          updated.versaoToken,
           id
         ]
       );

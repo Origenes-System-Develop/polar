@@ -1,8 +1,10 @@
 import type { DatabaseClient } from "../database.js";
 import { StatusOcorrencia, type Ocorrencia, type OcorrenciaHistorico } from "../../domain.js";
+import type { LinkCiencia } from "../../ciencia.js";
 
 export interface OcorrenciaDuplicateParams {
-  alunoId: string;
+  // Repetida se qualquer um destes alunos ja estiver em um registro igual.
+  alunoIds: string[];
   categoria: string;
   descricao: string;
   criadoPorId: string;
@@ -31,8 +33,11 @@ export interface OcorrenciaRepository {
     updater: (ocorrencia: Ocorrencia) => Ocorrencia,
     historico?: HistoricoDaAtualizacao
   ): Promise<Ocorrencia | null>;
-  /** Grava a ciencia do responsavel so se ainda nao houver; devolve a ocorrencia (null se nao existe). */
-  registrarCiencia(id: string, em: string): Promise<Ocorrencia | null>;
+  /** Grava a ciencia do responsavel de um aluno so se ainda nao houver; devolve a ocorrencia (null se nao existe). */
+  registrarCiencia(id: string, alunoId: string, em: string): Promise<Ocorrencia | null>;
+  /** Nonce e data do link de cada aluno que tem link proprio; os demais usam nonce vazio e a data do registro. */
+  lerLinksCiencia(id: string): Promise<Map<string, LinkCiencia>>;
+  renovarLinkCiencia(id: string, alunoId: string, link: LinkCiencia): Promise<void>;
 }
 
 export class JsonOcorrenciaRepository implements OcorrenciaRepository {
@@ -74,7 +79,7 @@ export class JsonOcorrenciaRepository implements OcorrenciaRepository {
       state.ocorrencias.find((ocorrencia) => {
         const criadaEm = new Date(ocorrencia.criadoEm);
         return (
-          ocorrencia.alunoId === params.alunoId &&
+          ocorrencia.envolvidos.some((envolvido) => params.alunoIds.includes(envolvido.alunoId)) &&
           ocorrencia.criadoPorId === params.criadoPorId &&
           ocorrencia.categoria.toLowerCase() === categoria &&
           ocorrencia.descricao.toLowerCase() === descricao &&
@@ -87,9 +92,11 @@ export class JsonOcorrenciaRepository implements OcorrenciaRepository {
 
   async create(ocorrencia: Ocorrencia, historico: OcorrenciaHistorico): Promise<Ocorrencia> {
     return this.db.transaction((state) => {
-      state.ocorrencias.push(ocorrencia);
+      // Como a coluna no PostgreSQL: sem ciencia, o campo vem nulo.
+      const criada = { ...ocorrencia, envolvidos: ocorrencia.envolvidos.map((e) => ({ ...e, cienciaEm: e.cienciaEm ?? null })) };
+      state.ocorrencias.push(criada);
       state.ocorrenciaHistorico.push(historico);
-      return ocorrencia;
+      return criada;
     });
   }
 
@@ -112,7 +119,22 @@ export class JsonOcorrenciaRepository implements OcorrenciaRepository {
         return null;
       }
 
-      const updated = updater(current);
+      const pedida = updater(current);
+      // A ciencia de quem continua e preservada; quem entra ganha um link que vence a partir de agora.
+      const antes = new Map(current.envolvidos.map((e) => [e.alunoId, e]));
+      const updated: Ocorrencia = {
+        ...pedida,
+        alunoId: pedida.envolvidos[0]!.alunoId,
+        envolvidos: pedida.envolvidos.map((e) => ({ ...e, cienciaEm: antes.get(e.alunoId)?.cienciaEm ?? null }))
+      };
+      for (const envolvido of updated.envolvidos) {
+        if (!antes.has(envolvido.alunoId)) {
+          state.linksCiencia[`${id}:${envolvido.alunoId}`] = { nonce: "", geradoEm: updated.atualizadoEm };
+        }
+      }
+      for (const alunoId of antes.keys()) {
+        if (!updated.envolvidos.some((e) => e.alunoId === alunoId)) delete state.linksCiencia[`${id}:${alunoId}`];
+      }
       state.ocorrencias[index] = updated;
       if (historico) {
         state.ocorrenciaHistorico.push(typeof historico === "function" ? historico(current) : historico);
@@ -121,12 +143,28 @@ export class JsonOcorrenciaRepository implements OcorrenciaRepository {
     });
   }
 
-  async registrarCiencia(id: string, em: string): Promise<Ocorrencia | null> {
+  async registrarCiencia(id: string, alunoId: string, em: string): Promise<Ocorrencia | null> {
     return this.db.transaction((state) => {
       const ocorrencia = state.ocorrencias.find((item) => item.id === id);
       if (!ocorrencia) return null;
-      ocorrencia.cienciaEm ??= em;
+      const envolvido = ocorrencia.envolvidos.find((e) => e.alunoId === alunoId);
+      if (envolvido) envolvido.cienciaEm ??= em;
       return ocorrencia;
+    });
+  }
+
+  async lerLinksCiencia(id: string): Promise<Map<string, LinkCiencia>> {
+    const prefixo = `${id}:`;
+    return new Map(
+      Object.entries((await this.db.read()).linksCiencia)
+        .filter(([chave]) => chave.startsWith(prefixo))
+        .map(([chave, link]) => [chave.slice(prefixo.length), link])
+    );
+  }
+
+  async renovarLinkCiencia(id: string, alunoId: string, link: LinkCiencia): Promise<void> {
+    await this.db.transaction((state) => {
+      state.linksCiencia[`${id}:${alunoId}`] = link;
     });
   }
 }

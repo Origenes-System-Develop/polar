@@ -10,6 +10,7 @@ export interface AuthenticatedUser {
 
 export interface LoginResult {
   token: string;
+  expiraEm: Date;
   user: {
     id: string;
     nome: string;

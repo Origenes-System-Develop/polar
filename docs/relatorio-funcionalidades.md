@@ -57,11 +57,11 @@ Observações importantes (verificadas em `permissions.ts` e `ocorrencias.servic
 ## 3. Autenticação e segurança de acesso
 
 **Login** (`POST /api/auth/login`, tela `/login`)
-- Aceita **e-mail ou nome de usuário** + senha.
+- Aceita **e-mail** + senha.
 - Usuário inativo ou inexistente recebe a mesma mensagem genérica ("Usuário ou senha inválidos"), sem revelar qual campo falhou.
 - **Bloqueio por conta:** após **5 tentativas inválidas** o usuário fica bloqueado por **15 minutos** (`423 USER_LOCKED`). Login bem-sucedido zera o contador.
-- **Rate-limit por IP:** 30 tentativas por janela de 15 minutos (`429`). É um contador em memória, por instância.
-- Emite **JWT** (emissor `pola-api`, expiração padrão **8h**, configurável) com id, nome, e-mail e papel. Senhas armazenadas com **bcrypt (custo 10)**; nenhuma resposta devolve hash.
+- **Rate-limit:** 20 tentativas por IP + e-mail e 200 por IP a cada 15 minutos (`429`), contadas no banco.
+- Emite **JWT** (emissor `pola-api`, expiração padrão **8h**, configurável) com id e versão da sessão, em cookie `HttpOnly`. Senhas armazenadas com **bcrypt (custo 10)**; nenhuma resposta devolve hash.
 - Registra `ultimoLoginEm` e audita `LOGIN_SUCESSO` / `LOGIN_FALHA`.
 
 **Sessão**
@@ -227,7 +227,7 @@ Itens verificados no código; o que está **implementado na API mas sem tela**, 
 | 10 | **Escopo de alunos/notas/faltas** | Qualquer papel com `CONSULTAR_ALUNOS` (inclusive professor) lê **todos** os alunos, notas e faltas da escola; não há restrição por turma lecionada. |
 | 11 | **Categorias** | A tabela `categorias_ocorrencia` existe no schema, mas a categoria na ocorrência é **texto livre** (sem lista controlada na API nem na tela). |
 | 12 | **Docs desatualizadas** | README/`endpoints.md` descrevem `master` como única branch longa e omitem `bimestre`, `copiar-ano`, `historico-turmas`, `notificacoes` e `movimentacoes-recentes`. O fluxo real (memória do projeto) é `develop → release → master`. O README fala em "Deploy público no ar" como pendente, porém o sistema já está publicado em `polarescolar.vercel.app`. |
-| 13 | **Rate-limit em memória** | Em serverless, o contador por IP vale por instância e se perde em cold start; a proteção efetiva é o bloqueio por conta (persistido no banco). |
+| 13 | **Rate-limit em memória** | Resolvido: os contadores do login ficam no banco (os limites das rotas autenticadas seguem em memória). |
 | 14 | **CI** | O workflow roda lint, typecheck, test e build, mas só dispara em `master` e `develop` (não em `release`). |
 
 ---

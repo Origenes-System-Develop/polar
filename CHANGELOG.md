@@ -9,6 +9,100 @@ das versões foram conferidos no histórico do Git. Cada versão tem uma
 
 ## [Não lançado]
 
+**Antes de publicar:** aplicar o `database/schema.sql` no banco de produção e agendar a limpeza de
+`tentativas_login` e da auditoria (`docs/deploy/supabase.md`, passo 7). Quem estiver conectado precisará
+entrar de novo, e quem entrava com o nome passa a entrar com o e-mail. **Só depois de publicar**, rodar uma
+vez o `database/remover-notas-faltas.sql` (apaga as tabelas; não tem volta).
+
+### Adicionado
+
+- Vários alunos na mesma ocorrência, sem limite, cada um com o papel no fato. Com mais de um, o papel de todos
+  é obrigatório. O autor pode incluir e retirar alunos enquanto a ocorrência estiver registrada.
+- Cada responsável recebe o próprio aviso e link de ciência e vê só o nome do próprio aluno. Apagar os dados
+  de um aluno retira as menções a ele; o texto só sai inteiro quando todos os envolvidos forem apagados.
+- Planilha e CSV com uma linha por aluno e a coluna "Registro"; os totais contam a ocorrência uma vez.
+- Perfis Funcionário, Vice-coordenação e Vice-direção. Funcionário registra e vê só o que registrou; os vices
+  têm as mesmas permissões do titular. Coordenação e direção passam a registrar ocorrências.
+- Quem registrou não analisa, resolve nem encerra a própria ocorrência quando há outra conta ativa da mesma
+  função; sendo a única, pode tratar, e o histórico marca "por quem registrou".
+- Campo "papel do aluno no fato" (autor, vítima, envolvido ou não informado), obrigatório na categoria de
+  discriminação; o ADM escolhe em quais categorias ele é pedido. Sai nas planilhas e no arquivo do aluno.
+- `scripts/e2e.mjs --url`: o roteiro ponta a ponta roda contra um ambiente de teste publicado
+  (`docs/deploy/ambiente-de-teste.md`); recusa o endereço de produção.
+- Acessibilidade: auditoria com axe-core no CI (25 telas em quatro janelas, falha com qualquer violação),
+  roteiro manual de 20 itens e página `/acessibilidade`.
+- Os testes de contrato do banco passam a rodar também no banco em arquivo.
+- LGPD: pedidos de titulares com prazo de 15 dias, exportação dos dados de um aluno (sem nomes de terceiros),
+  registro de incidentes, "Encerrar todas as sessões", aplicação mensal do prazo de guarda (precisa de
+  `CRON_SECRET` na Vercel) e página de privacidade com controlador, encarregado, base legal, operadores e
+  prazos.
+- Inventário de dados e plano de incidentes em `docs/lgpd/`.
+- "Esqueci minha senha" por e-mail (link de uso único, válido por 30 minutos), quando o servidor tem e-mail
+  configurado; aviso por e-mail quando uma conta de administração é bloqueada.
+- Pedido do titular sem login, na página `/pedido-sobre-dados`, com número do pedido, prazo, limite de cinco
+  envios por hora e por endereço e aviso por e-mail à direção, sem dados pessoais. A equipe liga o pedido ao
+  cadastro depois de confirmar quem pediu. Botão para exportar os dados na ficha do aluno.
+- Consentimento do responsável, desligado por padrão: a escola liga em Configurações, com o texto do termo, e
+  registra ou revoga na lista de alunos.
+- Retificação do relato por coordenação ou direção depois que a ocorrência sai de "Registrada": entra no
+  histórico, sem apagar o original.
+- "Copiar resumo para a Conviva": categoria, data, bimestre e quantidade de alunos por papel, sem nomes; o
+  relato só entra com confirmação. A cópia fica na auditoria.
+- Contato do controlador e responsabilidades de cada agente na página de privacidade; "Alunos por papel no
+  fato" nos relatórios.
+- Roteiro ponta a ponta com 49 casos (dois servidores dividindo o limite de login, pedido público,
+  retificação e resumo).
+- `node scripts/acessibilidade.mjs <ferramentas> --teclado-e-zoom`: teclado, zoom de 200% e 400% e
+  espaçamento de texto.
+- Folhas do teste de usabilidade, modelo de ata e minutas (relatório de impacto, política de acesso,
+  requerimento do titular e convivência com a Conviva), para a escola avaliar.
+- `pnpm redefinir:senha` e o guia de recuperação de acesso; a tela de Usuários avisa quando só há um
+  administrador.
+- Configurações: aviso ao responsável (prioridade mínima do e-mail e categoria no aviso), categorias de
+  ocorrência (criar e desativar) e dados de privacidade (controlador, encarregado, base legal e canal).
+- Link de ciência com validade de 30 dias e botão "Gerar novo link"; chave própria opcional (`CIENCIA_SECRET`).
+- Aviso, antes de gravar, quando o texto parece ter CPF, telefone, e-mail, laudo, CID, diagnóstico ou atestado.
+- Tela de auditoria para o administrador, com filtros por pessoa, ação, assunto e período; a consulta passa a
+  ser paginada.
+- A auditoria registra quem abriu uma ocorrência ou a ficha de um aluno, relatórios consultados e exportados,
+  o envio do link de ciência, a saída do sistema e a confirmação de texto na moderação.
+- Prazo de guarda da auditoria em Configurações, aplicado uma vez por mês pelo banco.
+- Sair encerra a sessão no servidor (`POST /api/auth/sair`); desativar a conta, trocar ou redefinir a senha
+  e mudar o papel também derrubam as sessões abertas.
+- Categorias de ocorrência lidas do banco (`GET /api/categorias`), com `ocorrencias.categoria_id`.
+
+### Alterado
+
+- A sessão fica em cookie `HttpOnly` e `SameSite=Strict`; o token deixa de ir no corpo da resposta, no
+  cabeçalho `Authorization` e no `localStorage`. Escrita vinda de outra origem é recusada.
+- Login só por e-mail.
+- O assunto do e-mail à equipe deixa de levar o nome do aluno; o e-mail e a página de ciência do responsável
+  deixam de mostrar a categoria (a escola pode ligar), e por padrão o responsável só é avisado a partir da
+  prioridade média.
+- Planilha e CSV saem sem descrição, local e testemunhas; a exportação completa é da direção e do ADM, pede
+  confirmação e fica na auditoria.
+- WhatsApp: pede confirmação e leva só o primeiro nome do aluno.
+- Links de ciência enviados antes desta versão deixam de funcionar.
+- Todos os limites de tentativas do grupo `/api/auth`, além do contador de login, passam a ser contados no
+  banco e valem entre instâncias.
+- O banco recusa alterar ou apagar o histórico das ocorrências e a auditoria.
+- Apagar dados pessoais do aluno passa a incluir observações do histórico, os dados dos pedidos do titular,
+  o consentimento e menções ao nome e à matrícula em outras ocorrências e na auditoria, numa transação só.
+- A auditoria deixa de guardar o e-mail do primeiro administrador, e os e-mails antigos são removidos.
+
+### Removido
+
+- Notas e faltas, por decisão da escola: rotas, abas, código e tabelas. O que já estava gravado sai do banco
+  com `database/remover-notas-faltas.sql`, rodado depois da publicação.
+
+### Corrigido
+
+- Espaçamento de texto aumentado cortava rótulos do menu; as páginas "Sobre" e "Alunos" rolavam na horizontal
+  em telas de 320 px.
+- `GET /api` informava a versão 3.0.0.
+- Banco em arquivo: aceitava categoria repetida e omitia a data de ciência vazia, diferente do PostgreSQL.
+- `pnpm reset:usuarios` falhava em base com avisos de ocorrência registrados.
+
 ## [v3.3] - 2026-11-28
 
 ### Adicionado
