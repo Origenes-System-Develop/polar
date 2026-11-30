@@ -71,7 +71,7 @@ export async function createApp(options: CreateAppOptions = {}) {
   const banner = {
     name: "POLAR API",
     status: "online",
-    version: "3.3.0"
+    version: "3.4.0"
   };
 
   if (!serveSpa) {
