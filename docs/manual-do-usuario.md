@@ -1,6 +1,6 @@
 # POLAR — Manual do Usuário e Guia de Operação
 
-> Guia de uso do POLAR, alinhado à documentação e às telas da branch `develop`, revisão `ae7f2c1`, consultada em 05/10/2026. Em caso de divergência sobre o produto, prevalece a [Visão Geral](visao-geral.md).
+> Guia de uso do POLAR, alinhado às telas da branch `develop`, revisto em 29/11/2026. Em caso de divergência sobre o produto, prevalece a [Visão Geral](visao-geral.md).
 
 ## 1. Objetivo e acesso
 
@@ -23,7 +23,7 @@ Para acessar, tenha:
 4. Clique em **Acessar**.
 5. Após a autenticação, consulte o painel inicial ou a página para a qual foi direcionado.
 
-Se o acesso falhar, confira os dados e leia a mensagem exibida. Para redefinição de senha, procure a coordenação da unidade; não há recuperação automática por e-mail no escopo atual.
+Se o acesso falhar, confira os dados e leia a mensagem exibida. Se esqueceu a senha, use **Esqueci minha senha** (quando a escola tem e-mail configurado; o link vale 30 minutos) ou peça uma senha provisória à direção ou à administração.
 
 ## 2. Perfis e permissões
 
@@ -33,7 +33,7 @@ Os menus e ações dependem do papel da conta. As permissões também são verif
 | --- | --- | --- |
 | Professor (`PROFESSOR`) e Funcionário (`FUNCIONARIO`) | Registrar e acompanhar as próprias ocorrências; consultar alunos | Não alteram status nem consultam ocorrências de outros autores. A edição é restrita ao autor e ao status `REGISTRADA` |
 | Coordenação e Vice-coordenação (`COORDENADOR`, `VICE_COORDENADOR`) | Registrar; consultar todas as ocorrências; colocar em análise e marcar como resolvida; consultar relatórios | Não encerram ocorrências nem editam o histórico |
-| Direção e Vice-direção (`DIRETOR`, `VICE_DIRETOR`) | Registrar; consultar todas as ocorrências e relatórios; encerrar ocorrências resolvidas | Não executam as etapas de análise e resolução |
+| Direção e Vice-direção (`DIRETOR`, `VICE_DIRETOR`) | Registrar; consultar todas as ocorrências e relatórios; encerrar ou devolver ocorrências resolvidas; atender pedidos sobre dados; gerar senha provisória | Não executam as etapas de análise e resolução |
 | Administrador (`ADM`) | Gerenciar usuários, alunos, turmas e configurações; consultar ocorrências e relatórios; registrar ocorrências pela interface atual | Não muda status nem edita ocorrências de terceiros |
 
 > O histórico institucional por aluno é uma ferramenta da equipe escolar. Alunos não têm conta de acesso ao sistema, e não há portal de responsáveis.
@@ -145,7 +145,15 @@ Quem registrou a ocorrência não faz essas ações nela quando há outra conta 
 
 A observação é opcional na implementação atual e fica registrada junto à mudança de status. Recomenda-se usá-la para explicar o encaminhamento adotado.
 
-Não é permitido pular etapas, retroceder, cancelar ou reabrir. Após o encerramento, a ocorrência permanece somente leitura.
+Se a direção discordar da resolução, usa **Devolver para a coordenação**, com o motivo: a ocorrência volta para `EM_ANALISE`. Fora isso, não é permitido pular etapas, retroceder, cancelar ou reabrir. Após o encerramento, o relato e o status não mudam.
+
+### 6.3. Retificação
+
+Quando algo no relato está errado e a ocorrência já saiu de `REGISTRADA`, coordenação ou direção escrevem a correção em **Anotar retificação**. Ela entra no histórico, com autor e data; o texto original continua.
+
+### 6.4. Registro na Conviva
+
+Em **Registro na Conviva**, coordenação, direção e administração usam **Copiar resumo para a Conviva** e colam o texto na plataforma da rede. O resumo não leva nomes. O relato só entra se a pessoa marcar a opção e confirmar; revise-o antes de colar. Nada é enviado automaticamente.
 
 ## 7. Administração e relatórios
 
@@ -155,7 +163,13 @@ Utilize os menus **Usuários**, **Alunos**, **Turmas** e **Configurações** par
 
 O administrador acompanha as ocorrências, mas a mudança de status permanece restrita aos papéis de coordenação e direção.
 
-### 7.2. Relatórios
+### 7.2. Pedidos sobre dados e consentimento
+
+- Alunos, responsáveis e funcionários pedem para ver, corrigir ou apagar dados na página **Pedido sobre dados** (sem conta) ou na secretaria. Direção e administração acompanham em **Pedidos sobre dados**, com prazo de 15 dias. Confirme quem pediu antes de entregar qualquer informação e só então ligue o pedido ao aluno.
+- Os dados de um aluno são baixados pela ficha dele ou pela tela de pedidos.
+- Se a escola usar consentimento como base legal, o administrador liga a opção em **Configurações**, com o texto do termo, e registra ou revoga na lista de alunos.
+
+### 7.3. Relatórios
 
 Coordenação, direção e administrador podem abrir **Relatórios** para consultar indicadores e filtros disponíveis. O professor não dispõe desse menu na configuração atual.
 
@@ -166,14 +180,14 @@ Coordenação, direção e administrador podem abrir **Relatórios** para consul
 | Link de ciência vencido | Na ocorrência, em **Ciência do responsável**, use **Gerar novo link** |
 | Texto recusado com aviso | Tire CPF, telefone, e-mail ou dado de saúde, ou confirme para registrar mesmo assim |
 | Consultar a auditoria (administração) | Menu **Auditoria**: filtre por pessoa, ação, assunto ou período |
-| Falha no login | Confira e-mail e senha; siga a mensagem exibida. Se necessário, procure a coordenação |
+| Falha no login | Confira e-mail e senha; siga a mensagem exibida. Se necessário, procure a direção ou a administração |
 | Bloqueio temporário após tentativas inválidas | Aguarde o prazo informado antes de tentar novamente |
 | Campos inválidos no formulário | Corrija os campos destacados e confira o mínimo de 10 caracteres na descrição |
 | Aluno não disponível para registro | Solicite ao administrador a conferência do cadastro e de sua situação ativa |
 | Falha ao carregar dados | Confira a conexão, atualize a página e informe a equipe responsável se persistir |
 | Registro duplicado | Consulte a lista antes de reenviar; pode existir ocorrência equivalente criada nos últimos cinco minutos |
 | Menu ou ação ausente | Confira o papel da conta e o status da ocorrência; a ação pode não estar autorizada |
-| Impossibilidade de alterar ocorrência encerrada | Comportamento esperado: o encerramento torna o registro somente leitura |
+| Impossibilidade de alterar ocorrência encerrada | Comportamento esperado. Se houver erro no relato, peça uma retificação à coordenação ou à direção |
 
 ## 9. Dados fictícios e demonstração
 

@@ -29,6 +29,17 @@ Ferramentas gratuitas: NVDA (Windows) com Firefox ou Chrome; VoiceOver (iPhone) 
 
 Registro da execução: data ______, versão ______, quem conferiu ______, aparelho e leitor de tela ______.
 
+## Conferências automáticas (29/11/2026)
+
+Não substituem a execução acima, que continua em branco.
+
+| Conferência | Resultado | Itens do roteiro que ela ajuda |
+| --- | --- | --- |
+| `scripts/acessibilidade.mjs` (axe-core, regras A e AA) | 112 de 112 verificações sem violação | Parte dos itens 7, 10, 19 e 20 |
+| `scripts/acessibilidade.mjs <ferramentas> --teclado-e-zoom`, em 1366, 683 e 320 px | 84 de 84 sem problema | 16 e 17; parte dos itens 1, 3, 5 e 15 |
+
+O modo de teclado e zoom confere rolagem horizontal, texto cortado com espaçamento aumentado e, só na janela de computador, se o Tab alcança elementos visíveis, com foco indicado e sem ficar preso. Ele não confere a ordem de leitura, Esc e setas, leitor de tela, cor nem toque.
+
 ## Teste com pessoas
 
 Convidar, com consentimento, estudantes ou profissionais que usem tecnologia assistiva e observar as tarefas do manual do usuário. Registrar o que travou. Depende da escola.

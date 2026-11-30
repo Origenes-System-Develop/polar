@@ -53,7 +53,7 @@ O plano define quem faz o quê, quando, e com qual critério de aceite.
 
 - [ ] Inativar (nunca excluir fisicamente) turmas encerradas, alunos que saíram e usuários desligados — via fluxo normal do ADM, nunca `DELETE` direto no banco.
 - [ ] Criar as novas turmas e vincular alunos, conforme dado repassado pela coordenação.
-- [ ] Rodar `pnpm reset:usuarios` apenas se for ambiente de teste/demo — em produção o reset de usuários é destrutivo (apaga ocorrências, histórico, notas e faltas associados) e não deve ser usado como rotina de virada.
+- [ ] Rodar `pnpm reset:usuarios` apenas se for ambiente de teste/demo — em produção o reset de usuários é destrutivo (apaga ocorrências e histórico associados) e não deve ser usado como rotina de virada.
 - [ ] Aplicar o merge de `develop → master` somente depois de todos os gates da seção 8 estarem verdes.
 - [ ] Tirar um segundo backup imediatamente após a virada (estado "pós-migração").
 
@@ -132,7 +132,7 @@ Baseado nos templates já existentes em `.github/ISSUE_TEMPLATE/` (`bug.md` e `t
 |---|---|---|---|
 | **P0 — Crítico** | Quebra uma regra de negócio inegociável, perda/corrupção de dado ou vazamento de segredo/hash. | Histórico deixa de ser append-only; ocorrência `ENCERRADA` aceita edição; senha aparece em resposta da API. | Corrigir antes de qualquer outro trabalho; não espera janela de virada. |
 | **P1 — Alto** | Bloqueia um papel de usar uma função central, como login, registro de ocorrência ou transição de status. | Coordenação não consegue resolver ocorrência; professor não consegue registrar. | Próximo ciclo de deploy, fora da virada se possível. |
-| **P2 — Médio** | Afeta funcionalidade secundária, como dashboard, relatórios, notas ou faltas, sem bloquear o fluxo principal. | Gráfico do dashboard apresenta número errado. | Entra no backlog do setor responsável. |
+| **P2 — Médio** | Afeta funcionalidade secundária, como dashboard ou relatórios, sem bloquear o fluxo principal. | Gráfico do dashboard apresenta número errado. | Entra no backlog do setor responsável. |
 | **P3 — Baixo** | Cosmético, texto, UX menor ou débito técnico. | Acentuação errada em um rótulo estático. | Batch de melhorias, sem prazo fixo. |
 
 Toda issue de bug deve informar:

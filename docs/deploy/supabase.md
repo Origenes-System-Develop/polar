@@ -25,7 +25,7 @@ A criação leva 1 a 2 minutos.
 
 O arquivo é idempotente (`CREATE TABLE IF NOT EXISTS`, `CREATE TYPE` dentro de bloco `DO`, `ON CONFLICT` no INSERT das categorias), então rodar duas vezes não quebra nada.
 
-Ao final você deve ter 9 tabelas em **Table Editor**: `users`, `turmas`, `alunos`, `categorias_ocorrencia`, `ocorrencias`, `ocorrencia_historico`, `notas`, `faltas`, `audit_logs`.
+Ao final você deve ter 15 tabelas em **Table Editor**: `users`, `turmas`, `alunos`, `alunos_turmas_historico`, `categorias_ocorrencia`, `ocorrencias`, `ocorrencia_alunos`, `ocorrencia_historico`, `notificacoes_ocorrencia`, `configuracoes`, `tentativas_login`, `recuperacao_senha`, `solicitacoes_titular`, `incidentes` e `audit_logs`. Um banco criado por versão antiga tem ainda `notas` e `faltas` (e a `keepalive`, se o passo 7 já foi feito).
 
 ## 3. Pegar a connection string
 
@@ -78,14 +78,14 @@ Para apagar todos os usuários e recriar apenas as quatro contas fixas:
 DATABASE_URL='...' DATABASE_SSL=true SEED_SENHA_PADRAO='...' pnpm reset:usuarios
 ```
 
-**Isso apaga junto ocorrências, histórico, notas, faltas, notificações e auditoria** — tudo que referencia `users` por chave estrangeira. Histórico e auditoria são protegidos por gatilho (só aceitam inclusões); o script pede a exceção dentro da própria transação. É uma ferramenta de reset de base de teste, não de manutenção de produção.
+**Isso apaga junto ocorrências, histórico, notificações e auditoria** — tudo que referencia `users` por chave estrangeira. Histórico e auditoria são protegidos por gatilho (só aceitam inclusões); o script pede a exceção dentro da própria transação. É uma ferramenta de reset de base de teste, não de manutenção de produção.
 
 Depois do reset, `pnpm seed` não roda: o guard do seed é a existência de `adm@escola.polar`, que o reset acabou de recriar. É o comportamento certo — o reset serve para quando você quer só as contas limpas. Para voltar a ter também os dados de demonstração, limpe tudo e rode o seed:
 
 ```sql
 begin;
 set local polar.excecao = 'reset';
-truncate audit_logs, faltas, notas, ocorrencia_historico,
+truncate audit_logs, ocorrencia_historico,
          ocorrencias, alunos, turmas, users restart identity cascade;
 commit;
 ```
@@ -137,6 +137,20 @@ O workflow `keepalive.yml` continua como alarme: se o projeto pausar mesmo assim
 
 ---
 
+## Retirar as tabelas de notas e faltas
+
+Notas e faltas saíram do sistema. Num banco criado antes disso, as tabelas continuam lá. Apague-as **uma vez, só depois de publicar a versão nova** (a anterior ainda as consulta). **Não tem volta.**
+
+1. Confira o que existe e, se a escola precisar, guarde uma cópia:
+
+```sql
+select (select count(*) from notas) as notas, (select count(*) from faltas) as faltas;
+```
+
+2. Rode o conteúdo de `database/remover-notas-faltas.sql`.
+
+---
+
 ## Desenvolvimento local
 
 Não é preciso Supabase para desenvolver. Duas opções:
@@ -163,7 +177,7 @@ psql postgresql://polar:polar@localhost:5432/polar -f database/schema.sql
 TEST_DATABASE_URL=postgresql://polar:polar@localhost:5432/polar_test pnpm --filter @pola/api test
 ```
 
-Cobre acentuação PT-BR, integridade de boolean e data, `NUMERIC` voltando como `number`, atomicidade de status + histórico e detecção de duplicata.
+Cobre acentuação PT-BR, integridade de boolean e data, atomicidade de status + histórico e detecção de duplicata.
 
 ## Problemas comuns
 
