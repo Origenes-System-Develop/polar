@@ -19,7 +19,11 @@ import type { AuditRepository } from "../../shared/database/repositories/audit.r
 import type { UserRepository } from "../../shared/database/repositories/user.repository.js";
 import type { CategoriaRepository } from "../../shared/database/repositories/categoria.repository.js";
 import type { EnviarEmail } from "../../shared/email.js";
-import { caminhoCiencia } from "../../shared/ciencia.js";
+import { caminhoCiencia, expiracaoCiencia, type LinkCiencia } from "../../shared/ciencia.js";
+import { AVISO_PADRAO, lerAvisoResponsavel } from "../../shared/escola.js";
+import type { ConfiguracaoRepository } from "../../shared/database/repositories/configuracao.repository.js";
+import { randomBytes } from "node:crypto";
+import { detectarDadosIdentificaveis } from "./moderacao/dados-identificaveis.js";
 import { agoraIso, novoId } from "../../shared/utils/ids.js";
 import { semEmails } from "../../shared/utils/logs.js";
 import type { AuthenticatedUser } from "../auth/auth.types.js";
@@ -58,15 +62,28 @@ function garantirTransicao(ocorrencia: Ocorrencia, status: StatusOcorrencia): vo
 // Avisa antes de gravar: sem confirmacao a descricao com termos da lista nao e
 // salva, e a resposta traz a sugestao. O texto original nunca e alterado aqui.
 // Devolve true quando a pessoa confirmou mesmo assim (vai para o audit).
-function garantirDescricaoAdequada(descricao: string, confirmou = false): boolean {
-  const analise = analisarDescricao(descricao);
-  if (analise.permitido) {
-    return false;
+interface AvisoConfirmado {
+  termos: string[];
+  dadosPessoais?: string[];
+}
+
+const AVISO_DADOS =
+  "O texto parece ter dado pessoal ou de saude. Tire o que nao for necessario ou confirme para registrar mesmo assim.";
+
+// Confere os campos livres que estao sendo gravados. Devolve o que a pessoa confirmou manter, ou
+// null quando nao havia o que confirmar.
+function conferirTextos(descricao: string | undefined, testemunhas: string | undefined, confirmou = false): AvisoConfirmado | null {
+  const analise = descricao === undefined ? null : analisarDescricao(descricao);
+  const termos = analise && !analise.permitido ? analise.termos : [];
+  const dadosPessoais = detectarDadosIdentificaveis([descricao ?? "", testemunhas ?? ""]);
+  if (!termos.length && !dadosPessoais.length) {
+    return null;
   }
   if (!confirmou) {
-    throw conteudoInadequado({ termos: analise.termos, sugestao: sugerirRedacao(descricao) });
+    const detalhes = { termos, ...(dadosPessoais.length && { dadosPessoais }), sugestao: termos.length ? sugerirRedacao(descricao!) : null };
+    throw termos.length ? conteudoInadequado(detalhes) : conteudoInadequado(detalhes, AVISO_DADOS);
   }
-  return true;
+  return { termos, ...(dadosPessoais.length && { dadosPessoais }) };
 }
 
 export interface OcorrenciaCreateInput {
@@ -113,6 +130,8 @@ export function escopoDeOcorrencias(actor: AuthenticatedUser): EscopoOcorrencias
   }
 }
 
+const ORDEM_PRIORIDADE: Record<PrioridadeOcorrencia, number> = { BAIXA: 0, MEDIA: 1, ALTA: 2, URGENTE: 3 };
+
 export class OcorrenciasService {
   constructor(
     private readonly ocorrencias: OcorrenciaRepository,
@@ -124,7 +143,8 @@ export class OcorrenciasService {
     private readonly categorias: CategoriaRepository,
     private readonly enviarEmail: EnviarEmail | null = null,
     private readonly appUrl?: string,
-    private readonly segredoCiencia?: string
+    private readonly segredoCiencia?: string,
+    private readonly configuracoes?: ConfiguracaoRepository
   ) { }
 
   async list(actor: AuthenticatedUser, bimestre?: number): Promise<Ocorrencia[]> {
@@ -170,6 +190,7 @@ export class OcorrenciasService {
   // Para a equipe repassar ao responsavel (WhatsApp ou copiar): o link de ciencia e o contato.
   async ciencia(id: string, actor: AuthenticatedUser): Promise<{
     caminho: string | null;
+    expiraEm: string;
     cienciaEm: string | null;
     responsavelNome: string;
     responsavelContato: string;
@@ -177,13 +198,36 @@ export class OcorrenciasService {
   }> {
     const ocorrencia = await this.get(id, actor);
     const aluno = await this.alunos.findById(ocorrencia.alunoId);
+    const link = await this.ocorrencias.lerLinkCiencia(ocorrencia.id);
     return {
-      caminho: this.segredoCiencia ? caminhoCiencia(ocorrencia.id, this.segredoCiencia) : null,
+      caminho: this.caminhoDaCiencia(ocorrencia, link),
+      expiraEm: expiracaoCiencia(ocorrencia.criadoEm, link).toISOString(),
       cienciaEm: ocorrencia.cienciaEm ?? null,
       responsavelNome: aluno?.responsavelNome ?? "",
       responsavelContato: aluno?.responsavelContato ?? "",
       responsavelEmail: aluno?.responsavelEmail ?? ""
     };
+  }
+
+  // Link novo: o anterior para de funcionar e o prazo recomeca.
+  async renovarLinkCiencia(id: string, actor: AuthenticatedUser) {
+    const ocorrencia = await this.get(id, actor);
+    const agora = agoraIso();
+    await this.ocorrencias.renovarLinkCiencia(ocorrencia.id, { nonce: randomBytes(12).toString("base64url"), geradoEm: agora });
+    await this.audit.create({
+      id: novoId(),
+      usuarioId: actor.id,
+      acao: "CIENCIA_LINK_RENOVADO",
+      entidade: "ocorrencias",
+      entidadeId: ocorrencia.id,
+      metadata: {},
+      criadoEm: agora
+    });
+    return this.ciencia(ocorrencia.id, actor);
+  }
+
+  private caminhoDaCiencia(ocorrencia: Ocorrencia, link: LinkCiencia): string | null {
+    return this.segredoCiencia ? caminhoCiencia(ocorrencia.id, this.segredoCiencia, ocorrencia.criadoEm, link) : null;
   }
 
   async historico(id: string, actor: AuthenticatedUser): Promise<OcorrenciaHistorico[]> {
@@ -202,7 +246,8 @@ export class OcorrenciasService {
     if (!alunoId || !categoria || !descricao) {
       throw badRequest("Ocorrencia exige aluno, categoria, prioridade e descricao.");
     }
-    const moderacaoConfirmada = garantirDescricaoAdequada(descricao, input.confirmarModeracao);
+    const avisoConfirmado = conferirTextos(descricao, input.testemunhas, input.confirmarModeracao);
+    const moderacaoConfirmada = avisoConfirmado !== null;
 
     await this.garantirCategoria(categoria);
 
@@ -278,6 +323,7 @@ export class OcorrenciasService {
       metadata: { alunoId, ...(moderacaoConfirmada && { moderacaoConfirmada }) },
       criadoEm: now
     });
+    await this.registrarModeracao(avisoConfirmado, ocorrencia.id, actor.id, now);
 
     return ocorrencia;
   }
@@ -298,12 +344,15 @@ export class OcorrenciasService {
     );
     const base = this.appUrl?.replace(/\/$/, "");
     const link = base ? `\n\nAbrir no POLAR: ${base}/ocorrencias/${ocorrencia.id}` : "";
-    const linkCiencia =
-      base && this.segredoCiencia
-        ? `\n\nConfirme que recebeu este aviso: ${base}${caminhoCiencia(ocorrencia.id, this.segredoCiencia)}`
-        : "";
+    const caminho = this.caminhoDaCiencia(ocorrencia, { nonce: "", geradoEm: null });
+    const linkCiencia = base && caminho ? `\n\nConfirme que recebeu este aviso: ${base}${caminho}` : "";
+    const aviso = this.configuracoes ? await lerAvisoResponsavel(this.configuracoes) : AVISO_PADRAO;
+    // Abaixo da prioridade definida pela escola o responsavel nao recebe e-mail.
+    const avisarResponsavel = ORDEM_PRIORIDADE[ocorrencia.prioridade] >= ORDEM_PRIORIDADE[aviso.prioridadeMinima];
+    const categoriaNoAviso = aviso.mostrarCategoria ? ` (categoria: ${ocorrencia.categoria})` : "";
     const paraEquipe = {
-      assunto: `Nova ocorrência: ${aluno.nome}`,
+      // Sem o nome do aluno no assunto, que aparece em previa de notificacao.
+      assunto: "Nova ocorrência registrada",
       texto:
         `Uma ocorrência foi registrada no POLAR.\n\nAluno: ${aluno.nome}\nData: ${data}\n` +
         `Categoria: ${ocorrencia.categoria}\nPrioridade: ${ocorrencia.prioridade}${link}`
@@ -314,11 +363,11 @@ export class OcorrenciasService {
       // O PAET nao tem conta no sistema: o encaminhamento fica so registrado.
       PAET: { para: [], ...paraEquipe },
       RESPONSAVEL: {
-        para: aluno.responsavelEmail ? [aluno.responsavelEmail] : [],
+        para: avisarResponsavel && aluno.responsavelEmail ? [aluno.responsavelEmail] : [],
         assunto: "Ocorrência escolar registrada",
         texto:
           `Olá${aluno.responsavelNome ? `, ${aluno.responsavelNome}` : ""}.\n\n` +
-          `A escola registrou uma ocorrência envolvendo ${aluno.nome} em ${data} (categoria: ${ocorrencia.categoria}).\n` +
+          `A escola registrou uma ocorrência envolvendo ${aluno.nome} em ${data}${categoriaNoAviso}.\n` +
           `Para mais detalhes, procure a coordenação da escola.${linkCiencia}\n\nEste é um aviso automático; não responda este e-mail.`
       }
     };
@@ -335,6 +384,25 @@ export class OcorrenciasService {
         return [destinatario, falhas.length === 0 ? "ENVIADO" : "FALHOU"];
       })
     );
+  }
+
+  // Acao propria, para a consulta por acao achar: guarda os termos e os tipos de dado, nunca o texto.
+  private async registrarModeracao(
+    aviso: AvisoConfirmado | null,
+    ocorrenciaId: string,
+    usuarioId: string,
+    criadoEm: string
+  ): Promise<void> {
+    if (!aviso) return;
+    await this.audit.create({
+      id: novoId(),
+      usuarioId,
+      acao: "MODERACAO_CONFIRMADA",
+      entidade: "ocorrencias",
+      entidadeId: ocorrenciaId,
+      metadata: { ...aviso },
+      criadoEm
+    });
   }
 
   private async garantirCategoria(nome: string): Promise<void> {
@@ -366,8 +434,8 @@ export class OcorrenciasService {
       await this.garantirCategoria(input.categoria);
     }
 
-    const moderacaoConfirmada =
-      input.descricao !== undefined && garantirDescricaoAdequada(input.descricao, confirmarModeracao);
+    const avisoConfirmado = conferirTextos(input.descricao, input.testemunhas, confirmarModeracao);
+    const moderacaoConfirmada = avisoConfirmado !== null;
     const now = agoraIso();
     const updated = await this.ocorrencias.updateWithHistorico(
       id,
@@ -407,6 +475,7 @@ export class OcorrenciasService {
       metadata: moderacaoConfirmada ? { moderacaoConfirmada } : {},
       criadoEm: now
     });
+    await this.registrarModeracao(avisoConfirmado, id, actor.id, now);
 
     return updated;
   }

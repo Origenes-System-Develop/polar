@@ -17,12 +17,33 @@ export const changePasswordSchema = z.object({
   novaSenha: senhaSchema
 });
 
+export const esqueciSenhaSchema = z.object({
+  email: z.string().trim().min(1, "E-mail e obrigatorio.").max(160)
+});
+
+export const redefinirSenhaSchema = z.object({
+  token: z.string().min(20).max(100),
+  novaSenha: senhaSchema
+});
+
 export class AuthController {
   constructor(private readonly services: Services) {}
 
   login = async (req: Request, res: Response): Promise<Response> => {
     const body = loginSchema.parse(req.body);
     return this.abrirSessao(res, await this.services.auth.login(body.email, body.senha));
+  };
+
+  esqueciSenha = async (req: Request, res: Response): Promise<Response> => {
+    const { email } = esqueciSenhaSchema.parse(req.body);
+    await this.services.recuperacao.solicitar(email);
+    return res.status(204).end();
+  };
+
+  redefinirSenha = async (req: Request, res: Response): Promise<Response> => {
+    const { token, novaSenha } = redefinirSenhaSchema.parse(req.body);
+    await this.services.recuperacao.redefinir(token, novaSenha);
+    return res.status(204).end();
   };
 
   sair = async (req: Request, res: Response): Promise<Response> => {

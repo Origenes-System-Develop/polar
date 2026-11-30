@@ -6,6 +6,8 @@ export interface UserRepository {
   findById(id: string): Promise<Usuario | null>;
   findByEmail(email: string): Promise<Usuario | null>;
   create(usuario: Usuario): Promise<Usuario>;
+  /** Derruba as sessoes de todas as contas e devolve quantas eram. */
+  encerrarTodasAsSessoes(): Promise<number>;
   update(id: string, updater: (usuario: Usuario) => Usuario): Promise<Usuario | null>;
 }
 
@@ -26,6 +28,13 @@ export class JsonUserRepository implements UserRepository {
     const normalizado = email.trim().toLowerCase();
     const state = await this.db.read();
     return state.usuarios.find((usuario) => usuario.email.toLowerCase() === normalizado) ?? null;
+  }
+
+  async encerrarTodasAsSessoes(): Promise<number> {
+    return this.db.transaction((state) => {
+      for (const usuario of state.usuarios) usuario.versaoToken = (usuario.versaoToken ?? 0) + 1;
+      return state.usuarios.length;
+    });
   }
 
   async create(usuario: Usuario): Promise<Usuario> {

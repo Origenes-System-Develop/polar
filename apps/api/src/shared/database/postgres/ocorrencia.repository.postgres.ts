@@ -10,6 +10,7 @@ import type {
   OcorrenciaDuplicateParams,
   OcorrenciaRepository
 } from "../repositories/ocorrencia.repository.js";
+import type { LinkCiencia } from "../../ciencia.js";
 import { dbDateTime, isoFromDbRequired, withTransaction } from "./postgres-client.js";
 
 interface OcorrenciaRow {
@@ -235,5 +236,22 @@ export class PostgresOcorrenciaRepository implements OcorrenciaRepository {
     // So a primeira confirmacao vale: um clique repetido nao muda a data.
     await this.pool.query("UPDATE ocorrencias SET ciencia_em = $1 WHERE id = $2 AND ciencia_em IS NULL", [dbDateTime(em), id]);
     return this.findById(id);
+  }
+
+  async lerLinkCiencia(id: string): Promise<LinkCiencia> {
+    const { rows } = await this.pool.query<{ ciencia_nonce: string; ciencia_link_em: Date | null }>(
+      "SELECT ciencia_nonce, ciencia_link_em FROM ocorrencias WHERE id = $1",
+      [id]
+    );
+    const row = rows[0];
+    return { nonce: row?.ciencia_nonce ?? "", geradoEm: row?.ciencia_link_em ? isoFromDbRequired(row.ciencia_link_em) : null };
+  }
+
+  async renovarLinkCiencia(id: string, link: LinkCiencia): Promise<void> {
+    await this.pool.query("UPDATE ocorrencias SET ciencia_nonce = $2, ciencia_link_em = $3 WHERE id = $1", [
+      id,
+      link.nonce,
+      link.geradoEm ? dbDateTime(link.geradoEm) : null
+    ]);
   }
 }

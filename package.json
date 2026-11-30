@@ -11,7 +11,8 @@
     "test": "pnpm --filter @pola/api test && pnpm --filter web test",
     "build": "pnpm --filter @pola/api build && pnpm --filter web build",
     "seed": "pnpm --dir apps/api exec tsx ../../database/seed.ts",
-    "reset:usuarios": "pnpm --dir apps/api exec tsx ../../scripts/reset-usuarios.ts"
+    "reset:usuarios": "pnpm --dir apps/api exec tsx ../../scripts/reset-usuarios.ts",
+    "redefinir:senha": "pnpm --dir apps/api exec tsx ../../scripts/redefinir-senha.ts"
   },
   "engines": {
     "node": ">=20"

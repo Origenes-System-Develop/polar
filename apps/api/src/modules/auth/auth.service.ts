@@ -8,6 +8,8 @@ import type { UserRepository } from "../../shared/database/repositories/user.rep
 import type { AuditRepository } from "../../shared/database/repositories/audit.repository.js";
 import type { ConfiguracaoRepository } from "../../shared/database/repositories/configuracao.repository.js";
 import { nomeDaEscola } from "../../shared/escola.js";
+import type { EnviarEmail } from "../../shared/email.js";
+import { semEmails } from "../../shared/utils/logs.js";
 import type { AuthenticatedUser, LoginResult } from "./auth.types.js";
 
 const MAX_TENTATIVAS_INVALIDAS = 5;
@@ -18,7 +20,8 @@ export class AuthService {
     private readonly users: UserRepository,
     private readonly audit: AuditRepository,
     private readonly config: AppConfig,
-    private readonly configuracoes?: ConfiguracaoRepository
+    private readonly configuracoes?: ConfiguracaoRepository,
+    private readonly enviarEmail: EnviarEmail | null = null
   ) {}
 
   get cookieSeguro(): boolean {
@@ -59,6 +62,15 @@ export class AuthService {
       versaoToken: (current.versaoToken ?? 0) + 1,
       atualizadoEm: agoraIso()
     }));
+    await this.audit.create({
+      id: novoId(),
+      usuarioId,
+      acao: "LOGOUT",
+      entidade: "usuarios",
+      entidadeId: usuarioId,
+      metadata: {},
+      criadoEm: agoraIso()
+    });
   }
 
   // Guarda por e-mail especifico (nao por "banco vazio"): permite que o admin
@@ -252,5 +264,25 @@ export class AuthService {
       metadata: { tentativas: attempts },
       criadoEm: now
     });
+
+    // So chega aqui quem nao estava bloqueado: cada bloqueio novo avisa uma vez.
+    if (attempts >= MAX_TENTATIVAS_INVALIDAS && usuario.papel === PapelUsuario.ADM) {
+      await this.avisarBloqueio(usuario);
+    }
+  }
+
+  // O bloqueio pode ser provocado por outra pessoa: o administrador fica sabendo.
+  private async avisarBloqueio(usuario: Usuario): Promise<void> {
+    try {
+      await this.enviarEmail?.({
+        para: usuario.email,
+        assunto: "Conta de administração bloqueada no Polar",
+        texto:
+          `A sua conta foi bloqueada por ${LOCK_MINUTES} minutos depois de várias senhas erradas.\n\n` +
+          "Se não foi você, avise a direção. Outra conta de administração pode redefinir a senha em Usuários."
+      });
+    } catch (erro) {
+      console.error("Falha ao avisar o bloqueio por e-mail:", semEmails(String(erro)));
+    }
   }
 }

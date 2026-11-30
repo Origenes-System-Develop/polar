@@ -3,9 +3,12 @@ import { Carregando } from "../components/ui/Carregando";
 import { Navigate, RouteObject, useRoutes } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
 import { AlunosPage } from "../features/alunos/AlunosPage";
+import { AuditoriaPage } from "../features/auditoria/AuditoriaPage";
 import { PerfilAlunoPage } from "../features/alunos/PerfilAlunoPage";
+import { AcessibilidadePage } from "../features/acessibilidade/AcessibilidadePage";
 import { AccessDeniedPage } from "../features/auth/AccessDeniedPage";
 import { LoginPage } from "../features/auth/LoginPage";
+import { EsqueciSenhaPage, RedefinirSenhaPage } from "../features/auth/RecuperarSenhaPages";
 import { PerfilPage } from "../features/auth/PerfilPage";
 import { ConfiguracoesPage } from "../features/configuracoes/ConfiguracoesPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
@@ -18,6 +21,8 @@ import { TurmasPage } from "../features/turmas/TurmasPage";
 import { UsuariosPage } from "../features/usuarios/UsuariosPage";
 import { CienciaPage } from "../features/ciencia/CienciaPage";
 import { LandingPage } from "../features/landing/LandingPage";
+import { IncidentesPage } from "../features/lgpd/IncidentesPage";
+import { SolicitacoesPage } from "../features/lgpd/SolicitacoesPage";
 import { PrivacidadePage } from "../features/privacidade/PrivacidadePage";
 import { NotFoundPage } from "./NotFoundPage";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -32,9 +37,12 @@ const routes: RouteObject[] = [
     ? [{ path: "/exploracao-polar/*", element: <Suspense fallback={<Carregando texto="Carregando telas..." />}><Exploration /></Suspense> }]
     : []),
   { path: "/login", element: <LoginPage /> },
+  { path: "/esqueci-senha", element: <EsqueciSenhaPage /> },
+  { path: "/redefinir-senha", element: <RedefinirSenhaPage /> },
   // Publicas: o responsavel nao tem conta; privacidade e sobre valem para qualquer visitante.
   { path: "/ciencia/:id/:assinatura", element: <CienciaPage /> },
   { path: "/privacidade", element: <PrivacidadePage /> },
+  { path: "/acessibilidade", element: <AcessibilidadePage /> },
   { path: "/sobre", element: <LandingPage /> },
   {
     element: <ProtectedRoute />,
@@ -76,6 +84,17 @@ const routes: RouteObject[] = [
           {
             element: <ProtectedRoute permission="relatorios:view" />,
             children: [{ path: "relatorios", element: <RelatoriosPage /> }]
+          },
+          {
+            element: <ProtectedRoute permission="lgpd:view" />,
+            children: [
+              { path: "solicitacoes", element: <SolicitacoesPage /> },
+              { path: "incidentes", element: <IncidentesPage /> }
+            ]
+          },
+          {
+            element: <ProtectedRoute permission="auditoria:view" />,
+            children: [{ path: "auditoria", element: <AuditoriaPage /> }]
           },
           {
             element: <ProtectedRoute permission="configuracoes:manage" />,

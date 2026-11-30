@@ -200,7 +200,8 @@ export class AlunosService {
   // Ficam so os numeros (categoria, prioridade, datas, status) para os relatorios continuarem certos.
   // Os avisos por e-mail guardam so o papel do destinatario, sem dado pessoal.
   // Irreversivel; por isso so vale para aluno ja desativado.
-  async anonimizar(id: string, actorId: string): Promise<Aluno> {
+  // actorId null: tarefa agendada (a auditoria diz que foi o sistema).
+  async anonimizar(id: string, actorId: string | null): Promise<Aluno> {
     const aluno = await this.alunos.findById(id);
     if (!aluno) {
       throw notFound("Aluno nao encontrado.");
@@ -230,7 +231,7 @@ export class AlunosService {
       entidade: "alunos",
       entidadeId: id,
       // Quantas linhas mudaram em cada tabela.
-      metadata: { ...linhas },
+      metadata: { ...linhas, ...(actorId === null && { ator: "sistema" }) },
       criadoEm: now
     }));
 
@@ -238,7 +239,7 @@ export class AlunosService {
   }
 
   // Prazo de guarda: anonimiza quem esta desativado ha mais de `anos` (conta da ultima alteracao).
-  async anonimizarInativos(anos: number, actorId: string): Promise<number> {
+  async anonimizarInativos(anos: number, actorId: string | null): Promise<number> {
     const limite = new Date();
     limite.setFullYear(limite.getFullYear() - anos);
     const vencidos = (await this.alunos.list()).filter(

@@ -55,8 +55,9 @@ export function CienciaPage() {
             <div className="login-access__intro">
               <h1>Aviso de ocorrência escolar</h1>
               <p>
-                A escola registrou uma ocorrência envolvendo <strong>{resumo.aluno}</strong> em {formatar(resumo.data)} (categoria:{" "}
-                {resumo.categoria}). Para saber os detalhes, procure a coordenação da escola.
+                A escola registrou uma ocorrência envolvendo <strong>{resumo.aluno}</strong> em {formatar(resumo.data)}
+                {resumo.categoria ? ` (categoria: ${resumo.categoria})` : ""}. Para saber os detalhes, procure a coordenação da
+                escola.
               </p>
               {resumo.cienciaEm ? (
                 <p role="status">
@@ -78,6 +79,11 @@ export function CienciaPage() {
             </div>
           )}
 
+          {resumo?.encarregadoEmail ? (
+            <p className="login-access__help">
+              Dúvidas sobre os seus dados: <a href={`mailto:${resumo.encarregadoEmail}`}>{resumo.encarregadoEmail}</a>
+            </p>
+          ) : null}
           <p className="login-access__help">
             <Link to="/privacidade">Como a escola trata os dados</Link>
           </p>

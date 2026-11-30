@@ -68,6 +68,8 @@ As 12 ocorrências ficam divididas entre dois autores — 6 do professor e 6 do 
 
 Todas compartilham a senha de `SEED_SENHA_PADRAO` e entram direto, sem tela de troca de senha.
 
+Perdeu o acesso de administração? Veja [recuperação de acesso](recuperacao-de-acesso.md), que não apaga nada.
+
 ## 5. Reset das contas
 
 Para apagar todos os usuários e recriar apenas as quatro contas fixas:
@@ -116,11 +118,19 @@ from cron.job_run_details d join cron.job j on j.jobid = d.jobid, public.keepali
 where j.jobname = 'polar-keepalive' order by d.start_time desc limit 5;
 ```
 
+Depois de aplicar uma versão nova do `schema.sql`, rodar o arquivo inteiro de novo é seguro (ele é idempotente).
+
 No mesmo SQL Editor, agende a limpeza das janelas vencidas do limite de login (a tabela vem do `schema.sql`):
 
 ```sql
 select cron.schedule('polar-limpar-tentativas', '23 3 * * *',
   $$delete from public.tentativas_login where expira_em < now()$$);
+```
+
+E a limpeza mensal da auditoria que passou do prazo definido em Configurações (sem prazo, não apaga nada):
+
+```sql
+select cron.schedule('polar-limpar-auditoria', '37 3 1 * *', $$select public.limpar_auditoria()$$);
 ```
 
 O workflow `keepalive.yml` continua como alarme: se o projeto pausar mesmo assim, ele falha e o GitHub avisa por e-mail. Aí é retomar em **Project → Resume project**, e a única garantia é o plano Pro.

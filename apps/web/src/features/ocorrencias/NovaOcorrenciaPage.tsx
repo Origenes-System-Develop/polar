@@ -73,7 +73,7 @@ export function NovaOcorrenciaPage() {
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState("");
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
-  const [moderacao, setModeracao] = useState<{ mensagem: string; sugestao: string | null } | null>(null);
+  const [moderacao, setModeracao] = useState<{ mensagem: string; sugestao: string | null; dadosPessoais: string[] } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -119,7 +119,7 @@ export function NovaOcorrenciaPage() {
   function setField(field: keyof FormState, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
-    if (field === "descricao") setModeracao(null);
+    if (field === "descricao" || field === "testemunhas") setModeracao(null);
   }
 
   const editando = Boolean(id);
@@ -167,8 +167,8 @@ export function NovaOcorrenciaPage() {
       });
     } catch (err) {
       if (err instanceof ApiError && err.code === "CONTEUDO_INADEQUADO") {
-        const sugestao = (err.details as { sugestao?: string | null } | null)?.sugestao ?? null;
-        setModeracao({ mensagem: err.message, sugestao });
+        const detalhes = err.details as { sugestao?: string | null; dadosPessoais?: string[] } | null;
+        setModeracao({ mensagem: err.message, sugestao: detalhes?.sugestao ?? null, dadosPessoais: detalhes?.dadosPessoais ?? [] });
       } else {
         setApiError(err instanceof Error ? err.message : editando ? "Não foi possível salvar a ocorrência. Tente de novo." : "Não foi possível registrar a ocorrência. Tente de novo.");
       }
@@ -241,7 +241,11 @@ export function NovaOcorrenciaPage() {
                   <blockquote>{moderacao.sugestao}</blockquote>
                 </>
               ) : (
-                <p>Descreva o fato (o que foi dito ou feito) sem repetir o termo ofensivo.</p>
+                <p>
+                  {moderacao.dadosPessoais.length
+                    ? `Encontrado: ${moderacao.dadosPessoais.join(", ")}.`
+                    : "Descreva o fato (o que foi dito ou feito) sem repetir o termo ofensivo."}
+                </p>
               )}
               <div className="actions-row">
                 {moderacao.sugestao ? (

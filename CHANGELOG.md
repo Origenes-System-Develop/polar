@@ -15,6 +15,29 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Adicionado
 
+- `scripts/e2e.mjs --url`: o roteiro ponta a ponta roda contra um ambiente de teste publicado
+  (`docs/deploy/ambiente-de-teste.md`); recusa o endereço de produção.
+- Acessibilidade: auditoria com axe-core no CI (25 telas em quatro janelas, falha com qualquer violação),
+  roteiro manual de 20 itens e página `/acessibilidade`.
+- Os testes de contrato do banco passam a rodar também no banco em arquivo.
+- LGPD: pedidos de titulares com prazo de 15 dias, exportação dos dados de um aluno (sem nomes de terceiros),
+  registro de incidentes, "Encerrar todas as sessões", aplicação mensal do prazo de guarda (precisa de
+  `CRON_SECRET` na Vercel) e página de privacidade com controlador, encarregado, base legal, operadores e
+  prazos.
+- Inventário de dados e plano de incidentes em `docs/lgpd/`.
+- "Esqueci minha senha" por e-mail (link de uso único, válido por 30 minutos), quando o servidor tem e-mail
+  configurado; aviso por e-mail quando uma conta de administração é bloqueada.
+- `pnpm redefinir:senha` e o guia de recuperação de acesso; a tela de Usuários avisa quando só há um
+  administrador.
+- Configurações: aviso ao responsável (prioridade mínima do e-mail e categoria no aviso), categorias de
+  ocorrência (criar e desativar) e dados de privacidade (controlador, encarregado, base legal e canal).
+- Link de ciência com validade de 30 dias e botão "Gerar novo link"; chave própria opcional (`CIENCIA_SECRET`).
+- Aviso, antes de gravar, quando o texto parece ter CPF, telefone, e-mail, laudo, CID, diagnóstico ou atestado.
+- Tela de auditoria para o administrador, com filtros por pessoa, ação, assunto e período; a consulta passa a
+  ser paginada.
+- A auditoria registra quem abriu uma ocorrência ou a ficha de um aluno, relatórios consultados e exportados,
+  o envio do link de ciência, a saída do sistema e a confirmação de texto na moderação.
+- Prazo de guarda da auditoria em Configurações, aplicado uma vez por mês pelo banco.
 - Sair encerra a sessão no servidor (`POST /api/auth/sair`); desativar a conta, trocar ou redefinir a senha
   e mudar o papel também derrubam as sessões abertas.
 - Categorias de ocorrência lidas do banco (`GET /api/categorias`), com `ocorrencias.categoria_id`.
@@ -24,6 +47,13 @@ quem entrava com o nome passa a entrar com o e-mail.
 - A sessão fica em cookie `HttpOnly` e `SameSite=Strict`; o token deixa de ir no corpo da resposta, no
   cabeçalho `Authorization` e no `localStorage`. Escrita vinda de outra origem é recusada.
 - Login só por e-mail.
+- O assunto do e-mail à equipe deixa de levar o nome do aluno; o e-mail e a página de ciência do responsável
+  deixam de mostrar a categoria (a escola pode ligar), e por padrão o responsável só é avisado a partir da
+  prioridade média.
+- Planilha e CSV saem sem descrição, local e testemunhas; a exportação completa é da direção e do ADM, pede
+  confirmação e fica na auditoria.
+- WhatsApp: pede confirmação e leva só o primeiro nome do aluno.
+- Links de ciência enviados antes desta versão deixam de funcionar.
 - O limite de tentativas de login passa a ser contado no banco.
 - O banco recusa alterar ou apagar o histórico das ocorrências e a auditoria.
 - Apagar dados pessoais do aluno passa a incluir observações do histórico, justificativas de falta e menções
@@ -32,6 +62,7 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Corrigido
 
+- Banco em arquivo: aceitava categoria repetida e omitia a data de ciência vazia, diferente do PostgreSQL.
 - `pnpm reset:usuarios` falhava em base com avisos de ocorrência registrados.
 
 ## [v3.3] - 2026-11-28

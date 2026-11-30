@@ -126,6 +126,21 @@ export class UsersService {
     return usuarioPublico(updated);
   }
 
+  // Emergencia (suspeita de acesso indevido): todo mundo entra de novo, inclusive quem pediu.
+  async encerrarTodasAsSessoes(actorId: string): Promise<number> {
+    const contas = await this.users.encerrarTodasAsSessoes();
+    await this.audit.create({
+      id: novoId(),
+      usuarioId: actorId,
+      acao: "SESSOES_ENCERRADAS",
+      entidade: "usuarios",
+      entidadeId: null,
+      metadata: { contas },
+      criadoEm: agoraIso()
+    });
+    return contas;
+  }
+
   // Senha esquecida: gera uma provisoria, destrava a conta e obriga a troca no proximo login.
   // A senha so aparece nesta resposta, para quem redefiniu repassar a pessoa.
   async redefinirSenha(id: string, actor: { id: string; papel: PapelUsuario }): Promise<string> {

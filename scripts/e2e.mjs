@@ -1,7 +1,10 @@
 // Executa os casos T01..Tnn contra a API compilada (pnpm --filter @pola/api build antes).
 // Uso: node scripts/e2e.mjs <raiz-do-repo> [url-do-postgres]
-//   sem a URL: banco JSON descartavel; com a URL: o banco e recriado (DROP/CREATE),
+//      node scripts/e2e.mjs <raiz-do-repo> --url https://ambiente-de-teste   (com E2E_SENHA)
+//   sem a URL: banco JSON descartavel; com a URL do banco: ele e recriado (DROP/CREATE),
 //   recebe o database/schema.sql e o seed, e a API roda com DATABASE_PROVIDER=postgres.
+//   Com --url, os casos rodam contra um ambiente de TESTE ja publicado, com o banco recem-semeado
+//   (docs/deploy/ambiente-de-teste.md). Casos que precisam controlar o servidor ficam de fora.
 // Resultado em <raiz>/e2e-saida/ (fora do Git). Termina com codigo 1 se algum caso nao for aprovado.
 import { spawn, spawnSync, execSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -13,12 +16,19 @@ import { writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
 const raiz = process.argv[2];
-const pgUrl = process.argv[3];
+const remoto = process.argv[3] === "--url" ? (process.argv[4] ?? "").replace(/\/$/, "") : null;
+const pgUrl = remoto === null ? process.argv[3] : undefined;
+if (remoto !== null) {
+  const host = remoto ? new URL(remoto).host : "";
+  // O roteiro cria contas, alunos e ocorrencias e bloqueia contas: nunca na producao.
+  if (!host || host === "polarescolar.vercel.app") throw new Error("Informe --url de um ambiente de teste (nunca a producao).");
+  if (!process.env.E2E_SENHA) throw new Error("Defina E2E_SENHA com a senha das contas do seed do ambiente de teste.");
+}
 const saida = path.join(raiz, "e2e-saida");
 mkdirSync(saida, { recursive: true });
 const banco = path.join(saida, "e2e-db.json");
 rmSync(banco, { force: true });
-const senhaSeed = "Seed-" + randomBytes(9).toString("hex");
+const senhaSeed = remoto === null ? "Seed-" + randomBytes(9).toString("hex") : process.env.E2E_SENHA;
 const PORTA = 3555;
 if (pgUrl) {
   const { Client } = createRequire(path.join(raiz, "apps/api/package.json"))("pg");
@@ -34,12 +44,18 @@ const env = {
   DATABASE_JSON_PATH: banco, SEED_SENHA_PADRAO: senhaSeed, JWT_SECRET: randomBytes(32).toString("hex"),
   SMTP_HOST: "", BOOTSTRAP_ADMIN_PASSWORD: "", APP_URL: "http://localhost:5173", CORS_ORIGIN: "http://localhost:5173"
 };
-const seed = spawnSync("pnpm --dir apps/api exec tsx ../../database/seed.ts", { cwd: raiz, env, shell: true, encoding: "utf8" });
-if (seed.status !== 0) throw new Error("seed falhou: " + seed.stderr);
+if (remoto === null) {
+  const seed = spawnSync("pnpm --dir apps/api exec tsx ../../database/seed.ts", { cwd: raiz, env, shell: true, encoding: "utf8" });
+  if (seed.status !== 0) throw new Error("seed falhou: " + seed.stderr);
+}
 
 let servidor;
-const base = `http://127.0.0.1:${PORTA}/api`;
+const base = remoto === null ? `http://127.0.0.1:${PORTA}/api` : `${remoto}/api`;
 async function subir(extra = {}) {
+  if (remoto !== null) {
+    if ((await fetch(base + "/health")).ok) return;
+    throw new Error("Ambiente de teste fora do ar: " + base);
+  }
   servidor = spawn(process.execPath, ["dist/server.js"], { cwd: path.join(raiz, "apps/api"), env: { ...env, ...extra }, stdio: "ignore" });
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(base + "/health")).ok) return; } catch {}
@@ -47,7 +63,7 @@ async function subir(extra = {}) {
   }
   throw new Error("API nao subiu");
 }
-const descer = () => new Promise(r => { servidor.once("exit", r); servidor.kill(); });
+const descer = () => (servidor ? new Promise(r => { servidor.once("exit", r); servidor.kill(); }) : Promise.resolve());
 
 async function api(metodo, rota, { token, body } = {}) {
   const r = await fetch(base + rota, {
@@ -64,7 +80,13 @@ async function api(metodo, rota, { token, body } = {}) {
 const entrar = (email, senha) => api("POST", "/auth/login", { body: { email, senha } });
 
 const casos = [];
+// Precisam reiniciar a API ou apontar o envio de e-mail para um servidor local.
+const SO_LOCAL = new Set(["T10", "T42"]);
 async function caso(id, requisitos, nome, passos, esperado, fn) {
+  if (remoto !== null && SO_LOCAL.has(id)) {
+    casos.push({ id, requisitos, nome, passos, esperado, obtido: "Exige controlar o servidor.", situacao: "Não executado" });
+    return;
+  }
   try {
     const { ok, obtido } = await fn();
     casos.push({ id, requisitos, nome, passos, esperado, obtido, situacao: ok ? "Aprovado" : "Reprovado" });
@@ -431,6 +453,24 @@ await caso("T41", "RNF09", "Limite de tentativas por endereço", "Errar 21 vezes
   return { ok: r.slice(0, 20).every(s => s === 401) && r[20] === 429, obtido: `1ª a 20ª: ${[...new Set(r.slice(0, 20))].join("/")}; 21ª: ${r[20]}` };
 });
 
+await caso("T43", "RF17", "Auditoria de leituras, exportações e compartilhamento", "Coordenação abre uma ocorrência, exporta um relatório e copia o link de ciência; a administração consulta a auditoria por ação.", "200 e 204; um registro de cada ação (consulta, exportação e compartilhamento), com a coordenação como autora; filtro e limite respeitados.", async () => {
+  const o = await nova(t.PROF);
+  const id = o.j.data.id;
+  const a = await api("GET", `/ocorrencias/${id}`, { token: t.COORD });
+  const b = await api("POST", "/relatorios/exportacoes", { token: t.COORD, body: { formato: "csv" } });
+  const c = await api("POST", `/ocorrencias/${id}/ciencia/compartilhamento`, { token: t.COORD, body: { canal: "copiar" } });
+  const coord = (await api("GET", "/auth/me", { token: t.COORD })).j.user.id;
+  const de = async (acao, extra = "") => (await api("GET", `/auditoria?acao=${acao}&usuarioId=${coord}&limite=1${extra}`, { token: t.ADM })).j;
+  const lida = await de("OCORRENCIA_CONSULTADA", `&entidadeId=${id}`);
+  const exportada = await de("RELATORIO_EXPORTADO");
+  const enviada = await de("CIENCIA_LINK_COMPARTILHADO", `&entidadeId=${id}`);
+  const ok = a.s === 200 && b.s === 204 && c.s === 204 && [lida, exportada, enviada].every(x => x.total === 1 && x.data.length === 1);
+  return { ok, obtido: `consulta ${a.s}; exportação ${b.s}; compartilhamento ${c.s}; registros: consulta ${lida.total}, exportação ${exportada.total}, compartilhamento ${enviada.total}` };
+});
+
+let recebidas = [];
+let smtp = null;
+if (remoto === null) {
 // E-mail real: a API sobe de novo apontando para um servidor SMTP local que só guarda as mensagens.
 // O servidor oferece STARTTLS com um certificado gerado agora (openssl), e a API confia nele por
 // NODE_EXTRA_CA_CERTS: como na porta 587 de um provedor real, a API exige TLS (requireTLS).
@@ -439,7 +479,7 @@ const geracao = spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-n
   "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1"], { encoding: "utf8" });
 if (geracao.status !== 0) throw new Error("openssl falhou ao gerar o certificado do SMTP de teste: " + (geracao.stderr || geracao.error));
 const credenciaisTls = { key: readFileSync(chaveTls), cert: readFileSync(certTls) };
-const recebidas = [];
+
 function atenderSmtp(canal, comTls) {
   let dados = false, buf = "", msg = { para: [], corpo: "", tls: comTls };
   const ouvir = d => {
@@ -469,7 +509,7 @@ function atenderSmtp(canal, comTls) {
   canal.on("data", ouvir);
   canal.on("error", () => {});
 }
-const smtp = net.createServer(sock => {
+smtp = net.createServer(sock => {
   sock.write("220 smtp-teste\r\n");
   atenderSmtp(sock, false);
 });
@@ -480,27 +520,43 @@ t.ADM = (await entrar(contas.ADM, senhaSeed)).token;
 t.PROF = (await entrar(contas.PROF, senhaSeed)).token;
 t.COORD = (await entrar(contas.COORD, senhaSeed)).token;
 
-await caso("T42", "RF13 RN14 RN22", "Envio real dos avisos por e-mail", "Com um servidor SMTP de teste, registrar ocorrência para aluno com e-mail do responsável e conferir as mensagens recebidas.", "Avisos à coordenação, à direção e ao responsável marcados como enviados, todos por TLS; a mensagem ao responsável traz o link de ciência e não traz a descrição.", async () => {
+}
+await caso("T42", "RF13 RN14 RN22", "Envio real dos avisos por e-mail", "Com um servidor SMTP de teste, registrar ocorrência para aluno com e-mail do responsável e conferir as mensagens recebidas.", "Avisos à coordenação, à direção e ao responsável marcados como enviados, todos por TLS; o assunto à equipe não leva o nome do aluno; a mensagem ao responsável traz o link de ciência e não traz a descrição nem a categoria; ocorrência de prioridade baixa não avisa o responsável.", async () => {
   const al = await api("POST", "/alunos", { token: t.ADM, body: { nome: "Aluno Aviso Teste", matricula: `MAIL-${sufixo}`, turmaId: aluno.turmaId, responsavelNome: "Mãe Teste", responsavelEmail: "mae.teste@exemplo.com" } });
   const descricao = "Descrição sigilosa que não pode ir ao responsável " + sufixo;
-  const o = await nova(t.PROF, { alunoId: al.j.data.id, descricao });
+  const o = await nova(t.PROF, { alunoId: al.j.data.id, descricao, prioridade: "MEDIA" });
   await new Promise(r => setTimeout(r, 1500));
   const n = (await api("GET", `/ocorrencias/${o.j.data.id}/notificacoes`, { token: t.COORD })).j.data;
   const resp = recebidas.find(m => m.para.includes("mae.teste@exemplo.com"));
-  const decod = resp ? resp.corpo.replace(/=\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : "";
+  const texto = m => m.corpo.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  const decod = resp ? texto(resp) : "";
+  // Assunto: junta as linhas dobradas e abre as palavras codificadas (=?UTF-8?Q|B?...?=).
+  const assunto = m => (/^Subject: (.*(?:\r?\n[ \t].*)*)/m.exec(m.corpo)?.[1] ?? "").replace(/\?=\s+=\?/g, "?==?")
+    .replace(/=\?utf-8\?([qb])\?(.*?)\?=/gi, (_, tipo, dados) => tipo.toLowerCase() === "b" ? Buffer.from(dados, "base64").toString("utf8")
+      : Buffer.from(dados.replace(/_/g, " ").replace(/=([0-9A-F]{2})/gi, (__, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8"));
+  const assuntos = recebidas.map(assunto);
+  const nomeNoAssunto = assuntos.some(a => a.includes("Aviso Teste"));
+  // O link de ciencia e aleatorio e pode conter qualquer letra: tira antes de procurar a categoria.
+  const categoriaAoResponsavel = /categoria|Atraso/i.test(decod.replace(/https?:\/\/\S+/g, ""));
+  const baixa = await nova(t.PROF, { alunoId: al.j.data.id, prioridade: "BAIXA" });
+  await new Promise(r => setTimeout(r, 800));
+  const avisosBaixa = (await api("GET", `/ocorrencias/${baixa.j.data.id}/notificacoes`, { token: t.COORD })).j.data;
+  const semResponsavel = avisosBaixa.find(x => x.destinatario === "RESPONSAVEL")?.resultado === "NAO_ENVIADO";
   const temLink = /\/ciencia\//.test(decod);
   const vazou = decod.includes(sufixo) && decod.includes("sigilosa");
   const todasComTls = recebidas.length > 0 && recebidas.every(m => m.tls);
-  return { ok: o.s === 201 && n.length >= 3 && n.every(x => x.resultado === "ENVIADO") && !!resp && temLink && !vazou && todasComTls, obtido: `registro ${o.s}; ${recebidas.length} mensagens recebidas pelo SMTP de teste, ${todasComTls ? "todas por TLS (STARTTLS)" : "nem todas por TLS"}; avisos: ${n.map(x => `${x.destinatario} ${x.resultado}`).join(", ")}; link de ciência na mensagem ao responsável: ${temLink ? "sim" : "não"}; descrição na mensagem: ${vazou ? "sim" : "não"}` };
+  return { ok: o.s === 201 && n.length >= 3 && n.every(x => x.resultado === "ENVIADO") && !!resp && temLink && !vazou && todasComTls && assuntos.every(Boolean) && !nomeNoAssunto && !categoriaAoResponsavel && semResponsavel, obtido: `registro ${o.s}; ${recebidas.length} mensagens recebidas pelo SMTP de teste, ${todasComTls ? "todas por TLS (STARTTLS)" : "nem todas por TLS"}; avisos: ${n.map(x => `${x.destinatario} ${x.resultado}`).join(", ")}; link de ciência na mensagem ao responsável: ${temLink ? "sim" : "não"}; descrição na mensagem: ${vazou ? "sim" : "não"}; nome no assunto: ${nomeNoAssunto ? "sim" : "não"}; categoria ao responsável: ${categoriaAoResponsavel ? "sim" : "não"}; prioridade baixa avisa o responsável: ${semResponsavel ? "não" : "sim"}` };
 });
-smtp.close();
+smtp?.close();
 
 await descer();
 casos.sort((a, b) => a.id.localeCompare(b.id));
-const meta = { executadoEm: new Date().toISOString(), commit: execSync("git rev-parse --short HEAD", { cwd: raiz }).toString().trim(), node: process.version, banco: pgUrl ? "PostgreSQL 15" : "JSON" };
-writeFileSync(path.join(saida, pgUrl ? "e2e-resultados-postgres.json" : "e2e-resultados.json"), JSON.stringify({ meta, casos }, null, 2));
+const meta = { executadoEm: new Date().toISOString(), commit: execSync("git rev-parse --short HEAD", { cwd: raiz }).toString().trim(), node: process.version, banco: remoto !== null ? remoto : pgUrl ? "PostgreSQL 15" : "JSON" };
+writeFileSync(path.join(saida, remoto !== null ? "e2e-resultados-publicado.json" : pgUrl ? "e2e-resultados-postgres.json" : "e2e-resultados.json"), JSON.stringify({ meta, casos }, null, 2));
 for (const c of casos) console.log(c.id, c.situacao, "|", c.obtido);
 rmSync(banco, { force: true });
-const aprovados = casos.filter((c) => c.situacao === "Aprovado").length;
-console.log(`${aprovados}/${casos.length} aprovados`);
-if (aprovados !== casos.length) process.exitCode = 1;
+const executados = casos.filter((c) => c.situacao !== "Não executado");
+const aprovados = executados.filter((c) => c.situacao === "Aprovado").length;
+const fora = casos.length - executados.length;
+console.log(`${aprovados}/${executados.length} aprovados${fora ? ` (${fora} não executados no ambiente publicado)` : ""}`);
+if (aprovados !== executados.length) process.exitCode = 1;

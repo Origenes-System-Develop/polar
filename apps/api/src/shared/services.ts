@@ -43,6 +43,15 @@ import { FaltasService } from "../modules/faltas/faltas.service.js";
 import { DashboardService } from "../modules/dashboard/dashboard.service.js";
 import { RelatoriosService } from "../modules/relatorios/relatorios.service.js";
 import { AuditoriaService } from "../modules/auditoria/auditoria.service.js";
+import { CategoriasService } from "../modules/categorias/categorias.service.js";
+import { RecuperacaoService } from "../modules/auth/recuperacao.service.js";
+import { LgpdService } from "../modules/lgpd/lgpd.service.js";
+import { createJsonLgpdRepository, type LgpdRepository } from "./database/repositories/lgpd.repository.js";
+import {
+  JsonRecuperacaoSenhaRepository,
+  type RecuperacaoSenhaRepository
+} from "./database/repositories/recuperacao-senha.repository.js";
+import { segredoDaCiencia } from "./ciencia.js";
 
 export interface Repositories {
   users: UserRepository;
@@ -59,6 +68,8 @@ export interface Repositories {
   tentativasLogin: TentativaLoginRepository;
   anonimizacao: AnonimizacaoRepository;
   categorias: CategoriaRepository;
+  recuperacaoSenha: RecuperacaoSenhaRepository;
+  lgpd: LgpdRepository;
 }
 
 export interface Services {
@@ -76,7 +87,9 @@ export interface Services {
   ciencia: CienciaService;
   // Contadores do limite de login, usados direto pelo middleware.
   tentativasLogin: TentativaLoginRepository;
-  categorias: CategoriaRepository;
+  categorias: CategoriasService;
+  recuperacao: RecuperacaoService;
+  lgpd: LgpdService;
 }
 
 export interface ServiceContainer {
@@ -100,7 +113,9 @@ export function createJsonRepositories(db: DatabaseClient): Repositories {
     configuracoes: new JsonConfiguracaoRepository(db),
     tentativasLogin: new JsonTentativaLoginRepository(db),
     anonimizacao: new JsonAnonimizacaoRepository(db),
-    categorias: new JsonCategoriaRepository(db)
+    categorias: new JsonCategoriaRepository(db),
+    recuperacaoSenha: new JsonRecuperacaoSenhaRepository(db),
+    lgpd: createJsonLgpdRepository(db)
   };
 }
 
@@ -138,13 +153,16 @@ export async function createServiceContainer(
 ): Promise<ServiceContainer> {
   const { repositories, close } = await createRepositories(config, database);
 
-  const auth = new AuthService(repositories.users, repositories.audit, config, repositories.configuracoes);
+  const auth = new AuthService(repositories.users, repositories.audit, config, repositories.configuracoes, enviarEmail);
   const escola = new EscolaService(repositories.configuracoes, repositories.audit, config);
+  const segredoCiencia = segredoDaCiencia(config.cienciaSecret, config.jwtSecret);
+  const alunos = new AlunosService(repositories.alunos, repositories.alunosTurmasHistorico, repositories.turmas, repositories.ocorrencias, repositories.audit, repositories.anonimizacao);
   const services: Services = {
     auth,
     users: new UsersService(repositories.users, repositories.audit),
     turmas: new TurmasService(repositories.turmas, repositories.alunos, repositories.alunosTurmasHistorico, repositories.viradaAno, repositories.audit, repositories.configuracoes),
-    alunos: new AlunosService(repositories.alunos, repositories.alunosTurmasHistorico, repositories.turmas, repositories.ocorrencias, repositories.audit, repositories.anonimizacao),
+    alunos,
+    lgpd: new LgpdService(repositories, alunos, enviarEmail, config.schoolName),
     ocorrencias: new OcorrenciasService(
       repositories.ocorrencias,
       repositories.alunos,
@@ -155,17 +173,26 @@ export async function createServiceContainer(
       repositories.categorias,
       enviarEmail,
       config.appUrl,
-      config.jwtSecret
+      segredoCiencia,
+      repositories.configuracoes
     ),
     notas: new NotasService(repositories.notas, repositories.alunos, repositories.audit),
     faltas: new FaltasService(repositories.faltas, repositories.alunos, repositories.audit),
     dashboard: new DashboardService(repositories.ocorrencias, repositories.users),
     relatorios: new RelatoriosService(repositories.ocorrencias, repositories.alunos, repositories.turmas, repositories.alunosTurmasHistorico),
-    auditoria: new AuditoriaService(repositories.audit),
+    auditoria: new AuditoriaService(repositories.audit, repositories.users),
     escola,
     tentativasLogin: repositories.tentativasLogin,
-    categorias: repositories.categorias,
-    ciencia: new CienciaService(repositories.ocorrencias, repositories.alunos, repositories.audit, escola, config.jwtSecret)
+    categorias: new CategoriasService(repositories.categorias, repositories.audit),
+    recuperacao: new RecuperacaoService(
+      repositories.users,
+      repositories.recuperacaoSenha,
+      repositories.audit,
+      enviarEmail,
+      config.appUrl,
+      config.nodeEnv === "test" ? 0 : 2000
+    ),
+    ciencia: new CienciaService(repositories.ocorrencias, repositories.alunos, repositories.audit, escola, segredoCiencia)
   };
 
   await auth.bootstrapAdminIfNeeded();

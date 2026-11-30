@@ -31,7 +31,11 @@ export function createInitialState(): DatabaseState {
     auditLogs: [],
     configuracoes: {},
     tentativasLogin: {},
-    categorias: CATEGORIAS_OCORRENCIA.map((nome) => ({ id: nome, nome, ativa: true }))
+    categorias: CATEGORIAS_OCORRENCIA.map((nome) => ({ id: nome, nome, ativa: true })),
+    linksCiencia: {},
+    recuperacoesSenha: [],
+    solicitacoes: [],
+    incidentes: []
   };
 }
 
@@ -58,7 +62,11 @@ function normalizeState(input: Partial<DatabaseState> | null): DatabaseState {
     auditLogs: Array.isArray(input.auditLogs) ? input.auditLogs : base.auditLogs,
     configuracoes: input.configuracoes && typeof input.configuracoes === "object" ? input.configuracoes : base.configuracoes,
     tentativasLogin: input.tentativasLogin && typeof input.tentativasLogin === "object" ? input.tentativasLogin : base.tentativasLogin,
-    categorias: Array.isArray(input.categorias) ? input.categorias : base.categorias
+    categorias: Array.isArray(input.categorias) ? input.categorias : base.categorias,
+    linksCiencia: input.linksCiencia && typeof input.linksCiencia === "object" ? input.linksCiencia : base.linksCiencia,
+    recuperacoesSenha: Array.isArray(input.recuperacoesSenha) ? input.recuperacoesSenha : base.recuperacoesSenha,
+    solicitacoes: Array.isArray(input.solicitacoes) ? input.solicitacoes : base.solicitacoes,
+    incidentes: Array.isArray(input.incidentes) ? input.incidentes : base.incidentes
   };
 }
 
@@ -100,34 +108,34 @@ export class MemoryDatabase implements DatabaseClient {
 }
 
 export class JsonDatabase implements DatabaseClient {
-  private queue: Promise<void> = Promise.resolve();
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly filePath: string) {}
 
   async read(): Promise<DatabaseState> {
-    return this.load();
+    return this.emFila(() => this.load());
   }
 
   async write(state: DatabaseState): Promise<void> {
-    await this.save(normalizeState(state));
+    await this.emFila(() => this.save(normalizeState(state)));
   }
 
   async transaction<T>(mutator: (state: DatabaseState) => Promise<T> | T): Promise<T> {
-    const previous = this.queue;
-    let release: () => void = () => undefined;
-    this.queue = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-
-    await previous;
-    try {
+    return this.emFila(async () => {
       const state = await this.load();
       const result = await mutator(state);
       await this.save(normalizeState(state));
       return clone(result);
-    } finally {
-      release();
-    }
+    });
+  }
+
+  // Uma operacao no arquivo por vez, leitura inclusive: no Windows a troca do arquivo falha com
+  // EPERM enquanto ele esta sendo lido. Dentro de uma transacao, usar so o `state` recebido
+  // (chamar read() ali esperaria a propria transacao terminar).
+  private emFila<T>(operacao: () => Promise<T>): Promise<T> {
+    const resultado = this.queue.then(operacao);
+    this.queue = resultado.catch(() => undefined);
+    return resultado;
   }
 
   private async load(): Promise<DatabaseState> {

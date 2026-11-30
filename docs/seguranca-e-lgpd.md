@@ -16,7 +16,8 @@
 | Política de senha | 8–72 caracteres, sem espaços nas bordas, sem caracteres de controle; troca obrigatória no primeiro login de conta criada por ADM: até a troca (tela Meu perfil), a API responde 403 `TROCA_SENHA_OBRIGATORIA` em tudo, exceto `/auth/me`, `/auth/alterar-senha` e `/auth/sair` | A07 |
 | Segredos fora do código | Tudo por variável de ambiente; `.env` no `.gitignore`; senha bootstrap fraca derruba o boot em produção | A05 |
 | Logs do servidor | Erros e falhas de e-mail são registrados sem e-mails e sem o `detail` do pg (`shared/utils/logs.ts`); o bootstrap não imprime o e-mail do admin | A09 Logging Failures |
-| Trilha de auditoria | `audit_logs` para login (sucesso/falha), criação/edição de entidades e transições de status | A09 Logging Failures |
+| Minimização nas saídas | Relatório e exportações sem texto livre por padrão; exportação completa restrita à direção e ao ADM, com confirmação e registro; aviso quando o texto livre parece ter dado pessoal ou de saúde | A01 |
+| Trilha de auditoria | `audit_logs` para acesso (entrada, falha, saída), criação e edição de entidades, transições de status, leitura de ocorrência e ficha de aluno (uma por pessoa e hora), relatórios consultados e exportados, envio do link de ciência e moderação confirmada; tela com filtros para o ADM; toda linha tem autor ou diz quem agiu | A09 Logging Failures |
 | Histórico e auditoria só com inclusões | Não há rota de edição (tentativa → 405) e gatilhos do banco recusam `UPDATE`, `DELETE` e `TRUNCATE` em `ocorrencia_historico` e `audit_logs`. As exceções (anonimização da LGPD e reset de base de teste) são pedidas dentro de uma transação. Quem administra o banco pode desligar o gatilho | A08 Integrity Failures |
 | Payload limitado | `express.json({ limit: "1mb" })` | — |
 
@@ -24,7 +25,7 @@
 
 - Sem refresh token / expiração por inatividade (sessão expira pelo tempo do JWT).
 - Sair encerra todas as sessões da conta, e não só a do navegador usado.
-- Sem recuperação de senha por e-mail (fora de escopo: nenhuma comunicação externa).
+- Recuperação de senha por e-mail só existe com SMTP e `APP_URL` configurados; sem eles, a direção ou a administração redefine. O tempo de resposta tem um piso de 2 s, mas um servidor de e-mail lento ainda pode distinguir conta existente.
 - Recomendado: usuário PostgreSQL da aplicação com privilégios mínimos (sem DDL) — tarefa aberta para o setor de Banco de Dados.
 
 ## 2. LGPD (Lei 13.709/2018)
@@ -52,13 +53,19 @@ Art. 7º, e art. 14 (dados de crianças e adolescentes tratados no seu melhor in
 - **Operadores**: usuários do sistema (professores, coordenação, direção) no exercício da função.
 - O sistema é ferramenta interna da escola; não há transferência internacional nem compartilhamento externo de dados.
 
+### Direitos do titular e incidentes
+
+Direção e ADM registram os pedidos (art. 18), com prazo de 15 dias, e exportam os dados de um aluno. Incidentes são registrados com os itens do art. 48 e o ADM pode encerrar todas as sessões. Ver [inventário de dados](lgpd/inventario-de-dados.md) e [plano de incidentes](lgpd/plano-de-incidentes.md).
+
 ### Retenção
+
+A auditoria tem prazo próprio, definido em Configurações (sem número padrão: depende da escola ou da Secretaria). Uma tarefa mensal do banco apaga o que passou do prazo e registra quantas linhas saíram.
 
 Recomendação ao cliente: manter registros pelo período de vida escolar do aluno + prazo do regimento interno, e anonimizar após esse prazo. A anonimização (ADM, aluno desativado) apaga, numa transação só, nome, matrícula e dados do responsável, o texto das ocorrências, as observações do histórico e as justificativas de falta; troca por `[aluno anonimizado]` as menções ao nome e à matrícula em outras ocorrências e na auditoria; e registra quantas linhas mudaram. A busca de menções é textual: não encontra apelido nem abreviação, e não percorre observações do histórico de outras ocorrências. Os avisos por e-mail guardam só o papel do destinatário.
 
 ### O que o sistema deliberadamente NÃO faz (redução de risco)
 
 - Não expõe dados a alunos nem responsáveis (não são usuários).
-- A única saída de dados é o e-mail de encaminhamento de ocorrência (SMTP configurado pela escola, desligado sem `SMTP_HOST`). Vai para coordenação, direção e o e-mail do responsável cadastrado no aluno. O e-mail ao responsável traz só nome do aluno, data e categoria, nunca a descrição; a equipe recebe também a prioridade e o link. Não há SMS, push nem outras APIs de terceiros.
+- A única saída de dados é o e-mail de encaminhamento de ocorrência (SMTP configurado pela escola, desligado sem `SMTP_HOST`). Vai para coordenação, direção e o e-mail do responsável cadastrado no aluno. O e-mail ao responsável traz nome do aluno e data, nunca a descrição, e só mostra a categoria se a escola ligar a opção; sai a partir da prioridade configurada (padrão: média). A equipe recebe nome, categoria, prioridade e o link, sem o nome no assunto. O link de ciência vence em 30 dias e pode ser trocado. Não há SMS, push nem outras APIs de terceiros.
 - Não usa IA sobre dados de alunos.
 - Não publica ranking ou comparação entre alunos.

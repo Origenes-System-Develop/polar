@@ -5,6 +5,7 @@ import { trocarMencoes, trocarMencoesEmValor } from "../../utils/mencoes.js";
 // O gatilho do banco so aceita trocar a observacao do historico por um texto que comeca assim.
 export const TEXTO_REMOVIDO = "[Texto removido: dados pessoais apagados conforme a LGPD.]";
 export const MENCAO_REMOVIDA = "[aluno anonimizado]";
+export const SOLICITANTE_REMOVIDO = "[removido]";
 
 export interface PedidoAnonimizacao {
   // Cadastro ja sem os dados pessoais.
@@ -19,6 +20,7 @@ export interface LinhasAnonimizadas {
   faltas: number;
   outrasOcorrencias: number;
   auditoria: number;
+  solicitacoes: number;
 }
 
 export interface AnonimizacaoRepository {
@@ -34,7 +36,14 @@ export class JsonAnonimizacaoRepository implements AnonimizacaoRepository {
     registrar: (linhas: LinhasAnonimizadas) => AuditLog
   ): Promise<LinhasAnonimizadas> {
     return this.db.transaction((state) => {
-      const linhas: LinhasAnonimizadas = { ocorrencias: 0, historico: 0, faltas: 0, outrasOcorrencias: 0, auditoria: 0 };
+      const linhas: LinhasAnonimizadas = {
+        ocorrencias: 0,
+        historico: 0,
+        faltas: 0,
+        outrasOcorrencias: 0,
+        auditoria: 0,
+        solicitacoes: 0
+      };
       state.alunos = state.alunos.map((atual) => (atual.id === aluno.id ? aluno : atual));
 
       const dele = new Set<string>();
@@ -70,6 +79,13 @@ export class JsonAnonimizacaoRepository implements AnonimizacaoRepository {
           log.metadata = metadata;
           linhas.auditoria += 1;
         }
+      }
+      // O pedido fica como prova de atendimento, sem o nome de quem pediu.
+      for (const pedido of state.solicitacoes) {
+        if (pedido.alunoId !== aluno.id) continue;
+        pedido.solicitante = SOLICITANTE_REMOVIDO;
+        pedido.resposta = trocarMencoes(pedido.resposta, termos, MENCAO_REMOVIDA);
+        linhas.solicitacoes += 1;
       }
       state.auditLogs.push(registrar(linhas));
       return linhas;

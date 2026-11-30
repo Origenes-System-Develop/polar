@@ -12,6 +12,7 @@ export function relatoriosRoutes(services: Services): Router {
   router.use(authenticate(services.auth));
   router.get("/ocorrencias", authorize(Permissao.CONSULTAR_RELATORIOS), asyncHandler(controller.ocorrencias));
   router.get("/alunos/:id", authorize(Permissao.CONSULTAR_RELATORIOS), asyncHandler(controller.aluno));
+  router.post("/exportacoes", authorize(Permissao.CONSULTAR_RELATORIOS), asyncHandler(controller.exportacao));
 
   return router;
 }

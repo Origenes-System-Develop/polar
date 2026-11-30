@@ -30,7 +30,9 @@ describe("Ciencia do responsavel", () => {
 
     const api = `/api${link}`;
     const resumo = await request(app).get(api).expect(200);
-    expect(resumo.body.data).toMatchObject({ aluno: "Estudante de teste", categoria: "Atraso", cienciaEm: null });
+    // Por padrao a categoria nao aparece ao responsavel.
+    expect(resumo.body.data).toMatchObject({ aluno: "Estudante de teste", categoria: null, cienciaEm: null });
+    expect(paraResponsavel.texto).not.toContain("Atraso");
     // Sem o relato do professor na pagina publica.
     expect(JSON.stringify(resumo.body)).not.toContain(descricao);
 

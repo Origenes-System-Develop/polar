@@ -200,6 +200,10 @@ beforeEach(() => {
         });
       }
 
+      if (pathname === "/relatorios/exportacoes" || pathname.endsWith("/ciencia/compartilhamento")) {
+        return new Response(null, { status: 204 });
+      }
+
       if (pathname === "/relatorios/ocorrencias") {
         return jsonResponse({
           data: {

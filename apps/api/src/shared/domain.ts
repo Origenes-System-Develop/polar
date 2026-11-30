@@ -212,6 +212,11 @@ export interface DatabaseState {
   // Janelas do limite de login, pela chave (resumo SHA-256).
   tentativasLogin: Record<string, { contagem: number; expiraEm: string }>;
   categorias: Categoria[];
+  // Links de ciencia gerados de novo, por ocorrencia.
+  linksCiencia: Record<string, { nonce: string; geradoEm: string | null }>;
+  recuperacoesSenha: Array<{ tokenHash: string; usuarioId: string; versaoToken: number; expiraEm: string }>;
+  solicitacoes: SolicitacaoTitular[];
+  incidentes: Incidente[];
 }
 
 export function usuarioPublico(usuario: Usuario): UsuarioPublico {
@@ -227,4 +232,55 @@ export function usuarioPublico(usuario: Usuario): UsuarioPublico {
     atualizadoEm: usuario.atualizadoEm,
     ultimoLoginEm: usuario.ultimoLoginEm
   };
+}
+
+// Direitos do titular (LGPD, art. 18).
+export const TIPOS_SOLICITACAO = [
+  "CONFIRMACAO",
+  "ACESSO",
+  "CORRECAO",
+  "ANONIMIZACAO_BLOQUEIO_ELIMINACAO",
+  "PORTABILIDADE",
+  "ELIMINACAO_CONSENTIMENTO",
+  "INFORMACAO_COMPARTILHAMENTO",
+  "INFORMACAO_CONSENTIMENTO",
+  "REVOGACAO_CONSENTIMENTO"
+] as const;
+
+export type SituacaoSolicitacao = "ABERTA" | "ATENDIDA" | "NEGADA";
+
+export interface SolicitacaoTitular {
+  id: string;
+  tipo: (typeof TIPOS_SOLICITACAO)[number];
+  alunoId: string | null;
+  solicitante: string;
+  vinculo: string;
+  // Dias civis (AAAA-MM-DD).
+  recebidaEm: string;
+  prazoEm: string;
+  situacao: SituacaoSolicitacao;
+  resposta: string;
+  responsavelId: string | null;
+  concluidaEm: string | null;
+  criadoPorId: string;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+// Os seis itens da comunicacao de incidente (art. 48, par. 1o) e quando foi feita.
+export interface Incidente {
+  id: string;
+  conhecidoEm: string;
+  naturezaDados: string;
+  titulares: string;
+  medidasSeguranca: string;
+  riscos: string;
+  motivoDemora: string;
+  medidasMitigacao: string;
+  comunicadoAnpdEm: string | null;
+  comunicadoTitularesEm: string | null;
+  comunicadoPor: string;
+  criadoPorId: string;
+  criadoEm: string;
+  atualizadoEm: string;
 }

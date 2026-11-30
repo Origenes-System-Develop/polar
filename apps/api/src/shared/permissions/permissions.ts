@@ -15,6 +15,10 @@ export enum Permissao {
   GERENCIAR_CONFIGURACOES = "gerenciar_configuracoes",
   ACESSAR_AUDITORIA = "acessar_auditoria",
   CONSULTAR_RELATORIOS = "consultar_relatorios",
+  // Pedidos de titulares, incidentes e exportacao dos dados de um aluno (direcao e ADM).
+  GERENCIAR_LGPD = "gerenciar_lgpd",
+  // Exportar tambem a descricao, o local e as testemunhas (direcao e ADM).
+  EXPORTAR_COMPLETO = "exportar_completo",
   REGISTRAR_NOTAS = "registrar_notas",
   REGISTRAR_FALTAS = "registrar_faltas"
 }
@@ -44,6 +48,8 @@ const permissoesPorPapel: Record<PapelUsuario, ReadonlySet<Permissao>> = {
     Permissao.CONSULTAR_ALUNOS,
     Permissao.ENCERRAR_OCORRENCIA,
     Permissao.CONSULTAR_RELATORIOS,
+    Permissao.EXPORTAR_COMPLETO,
+    Permissao.GERENCIAR_LGPD,
     // Esqueceu a senha? A direcao gera uma provisoria (nao ha recuperacao por e-mail).
     Permissao.REDEFINIR_SENHA
   ]),

@@ -172,10 +172,9 @@ export interface RelatorioOcorrencias {
   byStatus: Partial<Record<StatusOcorrencia, number>>;
   byPriority: Partial<Record<PrioridadeOcorrencia, number>>;
   byCategory: Record<string, number>;
-  recent: Ocorrencia[];
   byTurma: { nome: string; total: number }[];
   byPeriodo: { periodo: string; total: number }[];
-  ocorrencias: OcorrenciaDetalhada[];
+  ocorrencias: LinhaRelatorio[];
 }
 
 export interface CreateOcorrenciaPayload {
@@ -242,6 +241,10 @@ export interface CursosTecnicos {
 export interface DadosEscola {
   nome: string | null;
   cursosTecnicos: CursosTecnicos;
+  prazoAuditoriaAnos?: number | null;
+  prazoGuardaAnos?: number | null;
+  avisoResponsavel?: AvisoResponsavel;
+  privacidade?: DadosPrivacidade;
 }
 
 export interface RelatorioOcorrenciasFiltro {
@@ -281,4 +284,37 @@ export function calcularIndicadorAluno(
     return { cor: "vermelho", texto: "Atenção" };
   }
   return { cor: "amarelo", texto: "Poucas ocorrências" };
+}
+
+export interface AvisoResponsavel {
+  prioridadeMinima: PrioridadeOcorrencia;
+  mostrarCategoria: boolean;
+}
+
+export interface DadosPrivacidade {
+  controlador: string;
+  encarregadoNome: string;
+  encarregadoEmail: string;
+  baseLegal: string;
+  canalAtendimento: string;
+}
+
+export interface Categoria {
+  id: string;
+  nome: string;
+  ativa: boolean;
+}
+
+// Linha do relatorio: o texto livre so vem na exportacao completa.
+export type LinhaRelatorio = Omit<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas"> &
+  Partial<Pick<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas">>;
+
+// O que a pagina de privacidade mostra a qualquer visitante.
+export interface DadosPublicosEscola {
+  nome: string | null;
+  privacidade?: DadosPrivacidade;
+  mostrarCategoriaNoAviso?: boolean;
+  prazoGuardaAnos?: number | null;
+  prazoAuditoriaAnos?: number | null;
+  recuperacaoPorEmail?: boolean;
 }
