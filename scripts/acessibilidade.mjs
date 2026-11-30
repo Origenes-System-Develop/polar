@@ -112,7 +112,8 @@ async function preparar() {
     bimestre: 4,
     descricao: "Registro criado pela auditoria de acessibilidade."
   });
-  const hoje = new Date().toISOString().slice(0, 10);
+  // Dia em Brasilia, como a API confere: em UTC, a noite o dia ja virou e o pedido era recusado.
+  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   await pedir("direcao", "POST", "/lgpd/solicitacoes", { tipo: "ACESSO", alunoId, solicitante: "Pessoa de teste", recebidaEm: hoje });
   await pedir("direcao", "POST", "/lgpd/incidentes", { conhecidoEm: hoje, naturezaDados: "Dados de teste", titulares: "Ninguem" });
   const ciencia = await pedir("coordenacao", "GET", `/ocorrencias/${nova.id}/ciencia`);
