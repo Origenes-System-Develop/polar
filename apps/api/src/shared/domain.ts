@@ -1,9 +1,16 @@
 export enum PapelUsuario {
   PROFESSOR = "PROFESSOR",
+  FUNCIONARIO = "FUNCIONARIO",
   COORDENADOR = "COORDENADOR",
+  VICE_COORDENADOR = "VICE_COORDENADOR",
   DIRETOR = "DIRETOR",
+  VICE_DIRETOR = "VICE_DIRETOR",
   ADM = "ADM"
 }
+
+// O vice tem as mesmas permissoes do titular e age no fluxo como ele.
+export const PAPEIS_COORDENACAO: readonly PapelUsuario[] = [PapelUsuario.COORDENADOR, PapelUsuario.VICE_COORDENADOR];
+export const PAPEIS_DIRECAO: readonly PapelUsuario[] = [PapelUsuario.DIRETOR, PapelUsuario.VICE_DIRETOR];
 
 export enum StatusOcorrencia {
   REGISTRADA = "REGISTRADA",
@@ -19,11 +26,23 @@ export enum PrioridadeOcorrencia {
   URGENTE = "URGENTE"
 }
 
+// O que o aluno foi no fato (decisao da escola). Obrigatorio nas categorias marcadas.
+export enum PapelAluno {
+  NAO_INFORMADO = "NAO_INFORMADO",
+  AUTOR = "AUTOR",
+  VITIMA = "VITIMA",
+  ENVOLVIDO = "ENVOLVIDO"
+}
+
 export interface Categoria {
   id: string;
   nome: string;
   ativa: boolean;
+  exigePapelAluno: boolean;
 }
+
+// Categorias da lista inicial que ja comecam exigindo o papel do aluno.
+export const CATEGORIAS_COM_PAPEL_OBRIGATORIO: readonly string[] = ["Discriminação (racismo, homofobia etc.)"];
 
 // Lista inicial das categorias. A que vale e a do banco (tabela categorias_ocorrencia, populada
 // com esta mesma lista pelo database/schema.sql); o banco em arquivo comeca por esta.
@@ -136,6 +155,7 @@ export interface Ocorrencia {
   descricao: string;
   local?: string;
   testemunhas?: string;
+  papelAluno?: PapelAluno;
   status: StatusOcorrencia;
   criadoPorId: string;
   criadoEm: string;

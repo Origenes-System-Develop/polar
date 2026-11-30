@@ -25,9 +25,8 @@ export class OcorrenciasController {
       ? z.coerce.number().int().min(1).max(4).parse(req.query.bimestre)
       : undefined;
 
-    return res.json({
-      data: await this.services.ocorrencias.list(actor, bimestre)
-    });
+    const ocorrencias = await this.services.ocorrencias.list(actor, bimestre);
+    return res.json({ data: await this.services.ocorrencias.marcarImpedimentos(ocorrencias, actor) });
   };
 
   get = async (req: Request, res: Response): Promise<Response> => {
@@ -40,7 +39,8 @@ export class OcorrenciasController {
       entidade: "ocorrencias",
       entidadeId: ocorrencia.id
     });
-    return res.json({ data: ocorrencia });
+    const [marcada] = await this.services.ocorrencias.marcarImpedimentos([ocorrencia], actor);
+    return res.json({ data: marcada });
   };
 
   // Chamada pela interface antes de copiar o link ou abrir o WhatsApp: o link sai da escola.

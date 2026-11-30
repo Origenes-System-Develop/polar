@@ -1,4 +1,4 @@
-import { PRIORIDADE_LABEL, type LinhaRelatorio, type OcorrenciaDetalhada } from "../../services/domain";
+import { PAPEL_ALUNO_LABEL, PRIORIDADE_LABEL, type LinhaRelatorio, type OcorrenciaDetalhada } from "../../services/domain";
 
 const STATUS_LABEL: Record<OcorrenciaDetalhada["status"], string> = {
   REGISTRADA: "Registrada",
@@ -21,7 +21,7 @@ function dataHora(valor: string): string {
 
 // completa: inclui descricao, local e testemunhas (exportacao restrita a direcao e ao ADM).
 export function ocorrenciasParaCsv(ocorrencias: LinhaRelatorio[], completa = false): string {
-  const cabecalho = ["Data", "Aluno", "Turma", "Bimestre", "Categoria", "Prioridade", "Status"];
+  const cabecalho = ["Data", "Aluno", "Turma", "Bimestre", "Categoria", "Papel do aluno", "Prioridade", "Status"];
   if (completa) cabecalho.push("Descrição", "Local", "Testemunhas");
   const linhas = ocorrencias.map((item) => [
     dataHora(item.criadoEm),
@@ -29,6 +29,7 @@ export function ocorrenciasParaCsv(ocorrencias: LinhaRelatorio[], completa = fal
     item.turma,
     item.bimestre,
     item.categoria,
+    PAPEL_ALUNO_LABEL[item.papelAluno ?? "NAO_INFORMADO"],
     PRIORIDADE_LABEL[item.prioridade],
     STATUS_LABEL[item.status],
     ...(completa ? [item.descricao ?? "", item.local ?? "", item.testemunhas ?? ""] : [])

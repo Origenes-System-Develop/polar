@@ -142,6 +142,7 @@ export class LgpdService {
         .map(async (o) => ({
           registradaEm: o.criadoEm,
           categoria: o.categoria,
+          papelDoAluno: o.papelAluno ?? "NAO_INFORMADO",
           prioridade: o.prioridade,
           bimestre: o.bimestre,
           situacao: o.status,

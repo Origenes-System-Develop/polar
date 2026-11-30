@@ -6,7 +6,7 @@
 
 O POLAR centraliza o registro e o acompanhamento de ocorrências disciplinares e pedagógicas em ambiente escolar. Este manual orienta o uso diário e apoia a demonstração do Trabalho de Conclusão de Curso (TCC).
 
-O fluxo institucional envolve o registro pelo professor, a análise e resolução pela coordenação e o encerramento pela direção. Cada ação fica registrada no histórico da ocorrência, com autor e data.
+O fluxo institucional envolve o registro por quem presencia o fato, a análise e resolução pela coordenação e o encerramento pela direção. Cada ação fica registrada no histórico da ocorrência, com autor e data.
 
 Para acessar, tenha:
 
@@ -31,9 +31,9 @@ Os menus e ações dependem do papel da conta. As permissões também são verif
 
 | Perfil | Ações disponíveis | Limites principais |
 | --- | --- | --- |
-| Professor (`PROFESSOR`) | Registrar e acompanhar as próprias ocorrências; consultar alunos; registrar notas e faltas conforme as telas disponíveis | Não altera status nem consulta ocorrências de outros autores. A edição é restrita ao autor e ao status `REGISTRADA` |
-| Coordenação (`COORDENADOR`) | Consultar todas as ocorrências; colocar em análise e marcar como resolvida; consultar relatórios | Não encerra ocorrências nem edita o histórico |
-| Direção (`DIRETOR`) | Consultar todas as ocorrências e relatórios; encerrar ocorrências resolvidas | Não executa as etapas de análise e resolução |
+| Professor (`PROFESSOR`) e Funcionário (`FUNCIONARIO`) | Registrar e acompanhar as próprias ocorrências; consultar alunos | Não alteram status nem consultam ocorrências de outros autores. A edição é restrita ao autor e ao status `REGISTRADA` |
+| Coordenação e Vice-coordenação (`COORDENADOR`, `VICE_COORDENADOR`) | Registrar; consultar todas as ocorrências; colocar em análise e marcar como resolvida; consultar relatórios | Não encerram ocorrências nem editam o histórico |
+| Direção e Vice-direção (`DIRETOR`, `VICE_DIRETOR`) | Registrar; consultar todas as ocorrências e relatórios; encerrar ocorrências resolvidas | Não executam as etapas de análise e resolução |
 | Administrador (`ADM`) | Gerenciar usuários, alunos, turmas e configurações; consultar ocorrências e relatórios; registrar ocorrências pela interface atual | Não muda status nem edita ocorrências de terceiros |
 
 > O histórico institucional por aluno é uma ferramenta da equipe escolar. Alunos não têm conta de acesso ao sistema, e não há portal de responsáveis.
@@ -54,13 +54,13 @@ O painel apresenta indicadores e registros de acordo com o escopo do usuário. O
 | Últimas ocorrências | Registros recentes com aluno, status, prioridade e tempo em aberto |
 | Ações rápidas | Acesso a Ocorrências e, quando autorizado, Relatórios |
 | Movimentações recentes | Atividades recentes dentro do escopo de acesso do usuário |
-| Nova ocorrência | Atalho de cadastro, disponível para Professor e Administrador |
+| Nova ocorrência | Atalho de cadastro, disponível para todos os perfis |
 
-O professor vê indicadores de suas próprias ocorrências. Coordenação, direção e administrador consultam o conjunto de ocorrências. A conta de aluno recebe indicadores zerados.
+Professores e funcionários veem indicadores das próprias ocorrências. Coordenação, direção e administrador consultam o conjunto de ocorrências. A conta de aluno recebe indicadores zerados.
 
 ## 4. Registrar uma ocorrência
 
-**Perfis com acesso à tela:** Professor e Administrador.
+**Perfis com acesso à tela:** todos. Na categoria de discriminação (e nas que o administrador marcar), informe se o aluno foi **autor**, **vítima** ou **envolvido**.
 
 1. No menu lateral, abra **Ocorrências**.
 2. Clique em **Nova ocorrência**.
@@ -107,7 +107,7 @@ Nos perfis com acesso ao menu **Alunos**:
 1. Abra **Alunos**.
 2. Localize o cadastro desejado.
 3. Acesse o perfil do estudante.
-4. Consulte as ocorrências, notas e faltas disponíveis.
+4. Consulte as ocorrências e o histórico de turmas.
 
 O histórico de cada ocorrência é permanente. Seus eventos não podem ser editados nem apagados, mesmo por administradores.
 
@@ -121,6 +121,8 @@ Os quatro estados oficiais são diferentes etapas de um mesmo processo. **Resolv
 | `EM_ANALISE` | Marcar como resolvida | Coordenação | `RESOLVIDA` |
 | `RESOLVIDA` | Encerrar | Direção | `ENCERRADA` |
 | `ENCERRADA` | Consultar | Perfis autorizados | Permanece `ENCERRADA` |
+
+Quem registrou a ocorrência não faz essas ações nela quando há outra conta ativa da mesma função (titular ou vice). Sendo a única, pode fazer, e o histórico mostra **por quem registrou**.
 
 ### 6.1. Coordenação: análise e resolução
 

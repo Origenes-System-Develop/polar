@@ -87,6 +87,35 @@ describe("NovaOcorrenciaPage", () => {
     expect(screen.getByLabelText(/^Testemunhas/)).toHaveAccessibleDescription("Use as iniciais ou a turma, não o nome completo.");
   });
 
+  it("pede o papel do aluno nas categorias que a escola marcou e envia a escolha", async () => {
+    const user = userEvent.setup();
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (/\/categorias$/.test(String(input))) {
+        return new Response(JSON.stringify({ data: [{ id: "d", nome: "Discriminação", ativa: true, exigePapelAluno: true }] }), { status: 200 });
+      }
+      return original(input, init);
+    });
+    renderWithProviders(<NovaOcorrenciaPage />, ["/ocorrencias/nova"]);
+    await user.click(await screen.findByRole("option", { name: /Estudante 01/ }));
+    // Opcional ate a categoria pedir: com "nao informado" disponivel e nada marcado.
+    expect(screen.getByRole("radio", { name: "Não informado" })).not.toBeChecked();
+
+    await user.click(screen.getByRole("radio", { name: "Discriminação" }));
+    expect(screen.queryByRole("radio", { name: "Não informado" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Média" }));
+    await user.click(screen.getByRole("radio", { name: "2º bimestre" }));
+    await user.type(screen.getByLabelText(/^Local/), "Pátio");
+    await user.type(screen.getByLabelText(/^Descrição/), "Houve ofensa entre alunos no intervalo.");
+    await user.click(screen.getByRole("button", { name: /registrar/i }));
+    expect(await screen.findByText("Informe se o aluno foi autor, vítima ou envolvido.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "Vítima" }));
+    await user.click(screen.getByRole("button", { name: /registrar/i }));
+    const envio = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(envio?.[1]?.body))).toMatchObject({ categoria: "Discriminação", papelAluno: "VITIMA" });
+  });
+
   describe("moderacao da descricao", () => {
     const mensagem = "A descricao contem termos inadequados. Revise o texto ou confirme para registrar mesmo assim.";
     const original = "O aluno chamou o colega de idiota na aula.";

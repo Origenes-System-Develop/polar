@@ -9,6 +9,7 @@ import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { Table } from "../../components/ui/Table";
 import {
+  PAPEL_ALUNO_LABEL,
   PRIORIDADES_OCORRENCIA,
   PRIORIDADE_PESO,
   type OcorrenciaDetalhada
@@ -97,7 +98,7 @@ export function OcorrenciasListPage() {
   return (
     <>
       <PageHeader
-        title={user?.papel === "PROFESSOR" ? "Minhas ocorrências" : "Ocorrências"}
+        title={user?.papel === "PROFESSOR" || user?.papel === "FUNCIONARIO" ? "Minhas ocorrências" : "Ocorrências"}
         breadcrumb={[{ label: "Início", to: "/" }, { label: "Ocorrências" }]}
         actions={
           <Link to="/ocorrencias/nova">
@@ -197,7 +198,14 @@ export function OcorrenciasListPage() {
                     </Link>
                   )
                 },
-                { key: "categoria", header: "Categoria", render: (item) => item.categoria },
+                {
+                  key: "categoria",
+                  header: "Categoria",
+                  render: (item) =>
+                    item.papelAluno && item.papelAluno !== "NAO_INFORMADO"
+                      ? `${item.categoria} (aluno: ${PAPEL_ALUNO_LABEL[item.papelAluno].toLowerCase()})`
+                      : item.categoria
+                },
                 { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} /> },
                 { key: "prioridade", header: "Prioridade", render: (item) => <PrioridadeBadge prioridade={item.prioridade} /> },
                 {

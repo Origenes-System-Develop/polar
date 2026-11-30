@@ -1,9 +1,10 @@
 import type { Pool, PoolClient } from "pg";
-import type {
-  Ocorrencia,
-  OcorrenciaHistorico,
-  PrioridadeOcorrencia,
-  StatusOcorrencia
+import {
+  PapelAluno,
+  type Ocorrencia,
+  type OcorrenciaHistorico,
+  type PrioridadeOcorrencia,
+  type StatusOcorrencia
 } from "../../domain.js";
 import type {
   HistoricoDaAtualizacao,
@@ -22,6 +23,7 @@ interface OcorrenciaRow {
   descricao: string;
   local: string;
   testemunhas: string;
+  papel_aluno: PapelAluno;
   status: StatusOcorrencia;
   criado_por_id: string;
   criado_em: Date;
@@ -49,6 +51,7 @@ function toOcorrencia(row: OcorrenciaRow): Ocorrencia {
     descricao: row.descricao,
     local: row.local,
     testemunhas: row.testemunhas,
+    papelAluno: row.papel_aluno,
     status: row.status,
     criadoPorId: row.criado_por_id,
     criadoEm: isoFromDbRequired(row.criado_em),
@@ -68,7 +71,7 @@ function toHistorico(row: HistoricoRow): OcorrenciaHistorico {
     criadoEm: isoFromDbRequired(row.criado_em)
   };
 } const COLUNAS =
-  "id, aluno_id, categoria, bimestre, prioridade, descricao, local, testemunhas, status, criado_por_id, criado_em, atualizado_em";
+  "id, aluno_id, categoria, bimestre, prioridade, descricao, local, testemunhas, status, criado_por_id, criado_em, atualizado_em, papel_aluno";
 
 
 // ciencia_em so e lida: entra no insert como NULL padrao e muda so em registrarCiencia.
@@ -166,7 +169,7 @@ export class PostgresOcorrenciaRepository implements OcorrenciaRepository {
     // Ocorrencia e primeiro registro de historico sao gravados atomicamente.
     return withTransaction(this.pool, async (client) => {
       await client.query(
-        `INSERT INTO ocorrencias (${COLUNAS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        `INSERT INTO ocorrencias (${COLUNAS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         [
           ocorrencia.id,
           ocorrencia.alunoId,
@@ -179,7 +182,8 @@ export class PostgresOcorrenciaRepository implements OcorrenciaRepository {
           ocorrencia.status,
           ocorrencia.criadoPorId,
           dbDateTime(ocorrencia.criadoEm),
-          dbDateTime(ocorrencia.atualizadoEm)
+          dbDateTime(ocorrencia.atualizadoEm),
+          ocorrencia.papelAluno ?? PapelAluno.NAO_INFORMADO
         ]
       );
       await insertHistorico(client, historico);
@@ -212,7 +216,8 @@ export class PostgresOcorrenciaRepository implements OcorrenciaRepository {
       const updated = updater(atual);
       await client.query(
         `UPDATE ocorrencias
-           SET categoria = $1, prioridade = $2, descricao = $3, local = $4, testemunhas = $5, status = $6, atualizado_em = $7
+           SET categoria = $1, prioridade = $2, descricao = $3, local = $4, testemunhas = $5, status = $6, atualizado_em = $7,
+               papel_aluno = $9
          WHERE id = $8`,
         [
           updated.categoria,
@@ -222,7 +227,8 @@ export class PostgresOcorrenciaRepository implements OcorrenciaRepository {
           updated.testemunhas ?? "",
           updated.status,
           dbDateTime(updated.atualizadoEm),
-          id
+          id,
+          updated.papelAluno ?? PapelAluno.NAO_INFORMADO
         ]
       );
       if (historico) {

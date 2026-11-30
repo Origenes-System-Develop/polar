@@ -10,7 +10,8 @@ import type { Services } from "../../shared/services.js";
 export const criarCategoriaSchema = z.object({
   nome: z.string().trim().min(3, "Informe um nome com pelo menos 3 caracteres.").max(120)
 });
-const situacaoSchema = z.object({ ativa: z.boolean() });
+// Um ajuste por pedido: situacao ou exigencia do papel do aluno.
+const ajusteSchema = z.union([z.object({ ativa: z.boolean() }).strict(), z.object({ exigePapelAluno: z.boolean() }).strict()]);
 const idSchema = z.object({ id: z.string().min(1).max(64) });
 
 // A lista ativa serve aos formularios e filtros de todos; mudar a lista e das configuracoes.
@@ -46,8 +47,12 @@ export function categoriasRoutes(services: Services): Router {
     rateLimit(opcoesLimitePorUsuario(60)),
     asyncHandler(async (req, res) => {
       const { id } = idSchema.parse(req.params);
-      const { ativa } = situacaoSchema.parse(req.body);
-      res.json({ data: await services.categorias.definirAtiva(id, ativa, req.usuario!.id) });
+      const ajuste = ajusteSchema.parse(req.body);
+      const categoria =
+        "ativa" in ajuste
+          ? await services.categorias.definirAtiva(id, ajuste.ativa, req.usuario!.id)
+          : await services.categorias.definirExigePapel(id, ajuste.exigePapelAluno, req.usuario!.id);
+      res.json({ data: categoria });
     })
   );
 

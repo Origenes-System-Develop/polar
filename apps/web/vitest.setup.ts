@@ -124,7 +124,7 @@ beforeEach(() => {
 
       if (pathname === "/categorias") {
         const nomes = ["Atraso", "Desrespeito", "Não fez atividade", "Outros"];
-        return new Response(JSON.stringify({ data: nomes.map((nome) => ({ id: nome, nome, ativa: true })) }), { status: 200 });
+        return new Response(JSON.stringify({ data: nomes.map((nome) => ({ id: nome, nome, ativa: true, exigePapelAluno: false })) }), { status: 200 });
       }
 
       if (pathname === "/turmas" && method === "POST") {

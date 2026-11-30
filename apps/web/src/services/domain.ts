@@ -1,4 +1,4 @@
-export type PapelUsuario = "PROFESSOR" | "COORDENADOR" | "DIRETOR" | "ADM";
+export type PapelUsuario = "PROFESSOR" | "FUNCIONARIO" | "COORDENADOR" | "VICE_COORDENADOR" | "DIRETOR" | "VICE_DIRETOR" | "ADM";
 
 export type StatusOcorrencia = "REGISTRADA" | "EM_ANALISE" | "RESOLVIDA" | "ENCERRADA";
 
@@ -17,6 +17,15 @@ export function acaoLegivel(acao: string): string {
     .replace(/^Ocorrencia /, "Ocorrência ")
     .replace(/\b(REGISTRADA|EM_ANALISE|RESOLVIDA|ENCERRADA)\b/g, (status) => STATUS_LABEL[status as StatusOcorrencia].toLowerCase());
 }
+
+export type PapelAluno = "NAO_INFORMADO" | "AUTOR" | "VITIMA" | "ENVOLVIDO";
+
+export const PAPEL_ALUNO_LABEL: Record<PapelAluno, string> = {
+  NAO_INFORMADO: "Não informado",
+  AUTOR: "Autor",
+  VITIMA: "Vítima",
+  ENVOLVIDO: "Envolvido"
+};
 
 export const PRIORIDADES_OCORRENCIA = [
   { value: "BAIXA", label: "Baixa", peso: 1 },
@@ -102,7 +111,10 @@ export interface Ocorrencia {
   local?: string;
   testemunhas?: string;
   status: StatusOcorrencia;
+  papelAluno?: PapelAluno;
   criadoPorId: string;
+  // A API marca quando quem esta vendo registrou e outra pessoa precisa tratar.
+  autorImpedido?: boolean;
   criadoEm: string;
   atualizadoEm: string;
 }
@@ -131,31 +143,13 @@ export interface NotificacaoOcorrencia {
   criadoEm: string;
 }
 
-export interface Nota {
-  id: string;
-  alunoId: string;
-  disciplina: string;
-  valor: number;
-  etapa: string;
-  professorId: string;
-  data: string;
-  criadoEm: string;
-}
-
-export interface Falta {
-  id: string;
-  alunoId: string;
-  data: string;
-  justificativa: string | null;
-  registradaPorId: string;
-  criadoEm: string;
-}
-
 export interface DashboardResumo {
   totalOcorrencias: number;
   ocorrenciasPorStatus: Partial<Record<StatusOcorrencia, number>>;
   ocorrenciasPorPrioridade: Partial<Record<PrioridadeOcorrencia, number>>;
   ocorrenciasPorCategoria: Record<string, number>;
+  // Registradas por quem esta vendo e que outra pessoa precisa tratar.
+  ocorrenciasImpedidasPorStatus?: Partial<Record<StatusOcorrencia, number>>;
 }
 
 export interface MovimentacaoRecente {
@@ -185,12 +179,13 @@ export interface CreateOcorrenciaPayload {
   descricao: string;
   local?: string;
   testemunhas?: string;
+  papelAluno?: PapelAluno;
   confirmarModeracao?: boolean;
 }
 
 // Campos que o autor pode alterar enquanto a ocorrencia esta REGISTRADA.
 export type UpdateOcorrenciaPayload = Partial<
-  Pick<CreateOcorrenciaPayload, "categoria" | "prioridade" | "descricao" | "local" | "testemunhas" | "confirmarModeracao">
+  Pick<CreateOcorrenciaPayload, "categoria" | "prioridade" | "descricao" | "local" | "testemunhas" | "papelAluno" | "confirmarModeracao">
 >;
 
 export interface CreateAlunoPayload {
@@ -303,6 +298,7 @@ export interface Categoria {
   id: string;
   nome: string;
   ativa: boolean;
+  exigePapelAluno: boolean;
 }
 
 // Linha do relatorio: o texto livre so vem na exportacao completa.

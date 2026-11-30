@@ -23,16 +23,16 @@ describe("ocorrenciasParaCsv", () => {
   it("por padrao sai sem descricao, local e testemunhas", () => {
     const csv = ocorrenciasParaCsv([base]);
     const [cabecalho, linha] = csv.split("\r\n");
-    expect(cabecalho).toBe("﻿Data;Aluno;Turma;Bimestre;Categoria;Prioridade;Status");
-    expect(linha).toMatch(/;Estudante 01;8A;2;Atraso;Alta;Em análise$/);
+    expect(cabecalho).toBe("﻿Data;Aluno;Turma;Bimestre;Categoria;Papel do aluno;Prioridade;Status");
+    expect(linha).toMatch(/;Estudante 01;8A;2;Atraso;Não informado;Alta;Em análise$/);
     expect(csv).not.toContain("Chegou atrasado.");
     expect(csv).not.toContain("Portao");
   });
 
   it("na exportacao completa leva tambem o texto livre", () => {
     const [cabecalho, linha] = ocorrenciasParaCsv([base], true).split("\r\n");
-    expect(cabecalho).toBe("﻿Data;Aluno;Turma;Bimestre;Categoria;Prioridade;Status;Descrição;Local;Testemunhas");
-    expect(linha).toMatch(/;Estudante 01;8A;2;Atraso;Alta;Em análise;Chegou atrasado\.;Portao;$/);
+    expect(cabecalho).toBe("﻿Data;Aluno;Turma;Bimestre;Categoria;Papel do aluno;Prioridade;Status;Descrição;Local;Testemunhas");
+    expect(linha).toMatch(/;Estudante 01;8A;2;Atraso;Não informado;Alta;Em análise;Chegou atrasado\.;Portao;$/);
   });
 
   it("escapa aspas, ponto e virgula e quebra de linha", () => {

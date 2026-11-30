@@ -14,8 +14,6 @@ import type {
   DadosEscola,
   DashboardResumo,
   MovimentacaoRecente,
-  Falta,
-  Nota,
   NotificacaoOcorrencia,
   Ocorrencia,
   OcorrenciaDetalhada,
@@ -165,10 +163,13 @@ export async function getAlunoDetalhado(id: string): Promise<AlunoDetalhado> {
   return alunoDetalhado(aluno, turmas);
 }
 
+export async function listCategoriasAtivas(): Promise<Categoria[]> {
+  return (await apiRequest<ApiData<Categoria[]>>("/categorias")).data;
+}
+
 // Nomes das categorias ativas, na ordem do formulario.
 export async function listCategorias(): Promise<string[]> {
-  const response = await apiRequest<ApiData<Array<{ nome: string }>>>("/categorias");
-  return response.data.map((categoria) => categoria.nome);
+  return (await listCategoriasAtivas()).map((categoria) => categoria.nome);
 }
 
 export async function listOcorrencias(): Promise<Ocorrencia[]> {
@@ -259,16 +260,6 @@ export async function updateOcorrenciaStatus(
     method: "PATCH",
     body: JSON.stringify(observacao?.trim() ? { status, observacao: observacao.trim() } : { status })
   });
-  return response.data;
-}
-
-export async function listNotasByAluno(alunoId: string): Promise<Nota[]> {
-  const response = await apiRequest<ApiData<Nota[]>>(`/notas/alunos/${alunoId}`);
-  return response.data;
-}
-
-export async function listFaltasByAluno(alunoId: string): Promise<Falta[]> {
-  const response = await apiRequest<ApiData<Falta[]>>(`/faltas/alunos/${alunoId}`);
   return response.data;
 }
 
@@ -405,6 +396,14 @@ export async function listTodasCategorias(): Promise<Categoria[]> {
 
 export async function criarCategoria(nome: string): Promise<Categoria> {
   return (await apiRequest<ApiData<Categoria>>("/categorias", { method: "POST", body: JSON.stringify({ nome }) })).data;
+}
+
+export async function definirCategoriaExigePapel(id: string, exigePapelAluno: boolean): Promise<Categoria> {
+  const response = await apiRequest<ApiData<Categoria>>(`/categorias/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ exigePapelAluno })
+  });
+  return response.data;
 }
 
 export async function definirCategoriaAtiva(id: string, ativa: boolean): Promise<Categoria> {

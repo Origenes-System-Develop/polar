@@ -25,17 +25,13 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | POST | `/api/alunos` | Cria aluno | `GERENCIAR_ALUNOS` | `nome`, `matricula`, `turmaId` | `data` |
 | PATCH | `/api/alunos/:id` | Edita aluno | `GERENCIAR_ALUNOS` | campos parciais | `data` |
 | DELETE | `/api/alunos/:id` | **Inativa** aluno preservando historico | `GERENCIAR_ALUNOS` | - | `data` |
-| GET | `/api/ocorrencias` | Lista com escopo por papel: professor ve **so as proprias**, aluno ve **nenhuma**, demais veem todas | `CONSULTAR_OCORRENCIAS` | - | `data[]` |
+| GET | `/api/ocorrencias` | Lista com escopo por papel: professor e funcionario veem **so as proprias**, demais veem todas | `CONSULTAR_OCORRENCIAS` | - | `data[]` |
 | GET | `/api/ocorrencias/:id` | Detalhe (fora do escopo do papel → `403`) | `CONSULTAR_OCORRENCIAS` | - | `data` |
-| POST | `/api/ocorrencias` | Registra ocorrencia (nasce `REGISTRADA`; autor/data do backend) | `REGISTRAR_OCORRENCIA` | `alunoId`, `categoria`, `prioridade`, `descricao`, `local?`, `testemunhas?` | `data` |
+| POST | `/api/ocorrencias` | Registra ocorrencia (nasce `REGISTRADA`; autor/data do backend) | `REGISTRAR_OCORRENCIA` | `alunoId`, `categoria`, `prioridade`, `descricao`, `local?`, `testemunhas?`, `papelAluno?` (`AUTOR`, `VITIMA`, `ENVOLVIDO`, `NAO_INFORMADO`; obrigatorio nas categorias marcadas) | `data` |
 | PATCH | `/api/ocorrencias/:id` | Edita: **so o autor, so em `REGISTRADA`**, gera historico | `REGISTRAR_OCORRENCIA` | campos parciais | `data` |
-| PATCH | `/api/ocorrencias/:id/status` | Avanca status (papel da etapa) | Papel da etapa | `status`, `observacao?` (gravada no historico) | `data` |
+| PATCH | `/api/ocorrencias/:id/status` | Avanca status (coordenacao ou vice; direcao ou vice). Quem registrou recebe `403` se houver outra conta ativa da mesma funcao | Papel da etapa | `status`, `observacao?` (gravada no historico) | `data` |
 | GET | `/api/ocorrencias/:id/historico` | Historico append-only | `CONSULTAR_HISTORICO` | - | `data[]` |
 | PUT/PATCH | `/api/ocorrencias/:id/historico/:historicoId` | Bloqueado sempre | Autenticado | qualquer | `405` |
-| POST | `/api/notas` | Registra nota (0–10) | `REGISTRAR_NOTAS` | `alunoId`, `disciplina`, `valor`, `etapa`, `data` | `data` |
-| GET | `/api/notas/alunos/:alunoId` | Notas do aluno | `CONSULTAR_ALUNOS` | - | `data[]` |
-| POST | `/api/faltas` | Registra falta (unica por aluno/dia) | `REGISTRAR_FALTAS` | `alunoId`, `data`, `justificativa?` | `data` |
-| GET | `/api/faltas/alunos/:alunoId` | Faltas do aluno | `CONSULTAR_ALUNOS` | - | `data[]` |
 | GET | `/api/dashboard` | Totais por status/prioridade/categoria, **no mesmo escopo por papel da listagem** | `CONSULTAR_OCORRENCIAS` | - | totais |
 | GET | `/api/relatorios/ocorrencias` | Relatorio agregado | `CONSULTAR_RELATORIOS` | - | agregacoes |
 | GET | `/api/relatorios/alunos/:id` | Relatorio do aluno (reincidencia) | `CONSULTAR_RELATORIOS` | - | aluno + ocorrencias |
@@ -54,7 +50,7 @@ O prefixo existe porque a API e o SPA compartilham origem: sem ele, `/alunos` se
 | GET | `/api/publico/escola` | Nome da escola e dados de privacidade | Publico | - | `data` |
 | GET | `/api/categorias/todas` | Categorias, inclusive desativadas | `GERENCIAR_CONFIGURACOES` | - | `data[]` |
 | POST | `/api/categorias` | Cria categoria | `GERENCIAR_CONFIGURACOES` | `nome` | `data` |
-| PATCH | `/api/categorias/:id` | Ativa ou desativa categoria | `GERENCIAR_CONFIGURACOES` | `ativa` | `data` |
+| PATCH | `/api/categorias/:id` | Ativa ou desativa categoria, ou define se ela pede o papel do aluno (um por pedido) | `GERENCIAR_CONFIGURACOES` | `ativa` ou `exigePapelAluno` | `data` |
 | POST | `/api/ocorrencias/:id/ciencia/compartilhamento` | Anota o envio do link de ciencia | `CONSULTAR_OCORRENCIAS` (no escopo) | `canal` (copiar, whatsapp) | `204` |
 | PUT | `/api/escola/prazo-auditoria` | Prazo de guarda da auditoria, em anos | `GERENCIAR_CONFIGURACOES` | `anos` (1 a 50 ou null) | `data.anos` |
 | GET | `/api/health` | Health check (tambem responde em `/health`) | Publico | - | `status`, `timestamp` |

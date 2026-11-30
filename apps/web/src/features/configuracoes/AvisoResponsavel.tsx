@@ -36,7 +36,7 @@ export function AvisoResponsavel() {
 
   return (
     <Card title="Aviso ao responsável">
-      <p className="muted">A descrição escrita pelo professor nunca vai ao responsável.</p>
+      <p className="muted">A descrição escrita por quem registrou nunca vai ao responsável.</p>
       <form className="form-grid" onSubmit={salvar}>
         <Select
           label="Enviar e-mail a partir da prioridade"

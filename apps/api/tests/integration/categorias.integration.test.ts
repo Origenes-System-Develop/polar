@@ -16,7 +16,7 @@ describe("Categorias de ocorrencia", () => {
     const { app, db, ids } = await buildTestContext();
     const auth = await tokens(app);
     await db.transaction((state) => {
-      state.categorias.push({ id: "propria", nome: "Categoria da escola", ativa: true });
+      state.categorias.push({ id: "propria", nome: "Categoria da escola", ativa: true, exigePapelAluno: false });
     });
     const registrar = (categoria: string, descricao: string) =>
       request(app)

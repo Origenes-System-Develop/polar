@@ -11,6 +11,7 @@ import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import {
   STATUS_LABEL,
   acaoLegivel,
+  PAPEL_ALUNO_LABEL,
   type NotificacaoOcorrencia,
   type OcorrenciaDetalhada,
   type OcorrenciaHistorico,
@@ -139,7 +140,7 @@ export function DetalheOcorrenciaPage() {
   // So o que a coordenacao e a direcao fizeram: as mudancas de status depois do registro.
   const providencias = useMemo(() => historico.filter((item) => item.status !== "REGISTRADA" && providenciaDe(item)), [historico]);
 
-  const actions = useMemo(() => {
+  const doPerfil = useMemo(() => {
     if (!ocorrencia) return [];
     return statusActions.filter(
       (action) =>
@@ -147,13 +148,18 @@ export function DetalheOcorrenciaPage() {
         ocorrencia.status === action.de
     );
   }, [ocorrencia, user?.papel]);
+  // Quem registrou nao trata a propria quando ha outra conta que possa.
+  const esperaOutraPessoa = !!ocorrencia?.autorImpedido && doPerfil.length > 0;
+  const actions = ocorrencia?.autorImpedido ? [] : doPerfil;
 
   // Quem trabalha a fila de pendencias segue direto para a proxima, sem voltar a lista.
   async function proximaPendencia(atualId: string) {
     const pendentes = statusPendentes(user?.papel);
     if (pendentes.length === 0) return undefined;
     try {
-      const proxima = (await listOcorrenciasDetalhadas()).find((item) => item.id !== atualId && pendentes.includes(item.status));
+      const proxima = (await listOcorrenciasDetalhadas()).find(
+        (item) => item.id !== atualId && !item.autorImpedido && pendentes.includes(item.status)
+      );
       return proxima ? { rotulo: "Próxima pendência", to: `/ocorrencias/${proxima.id}` } : undefined;
     } catch {
       return undefined;
@@ -232,6 +238,9 @@ export function DetalheOcorrenciaPage() {
             <p>
               <strong>Categoria:</strong> {ocorrencia.categoria}
             </p>
+            <p>
+              <strong>Papel do aluno:</strong> {PAPEL_ALUNO_LABEL[ocorrencia.papelAluno ?? "NAO_INFORMADO"]}
+            </p>
             <div className="actions-row">
               <StatusBadge status={ocorrencia.status} />
               <PrioridadeBadge prioridade={ocorrencia.prioridade} />
@@ -284,7 +293,11 @@ export function DetalheOcorrenciaPage() {
                 <p className="muted">A observação fica no histórico junto com a mudança de status.</p>
               </div>
             ) : (
-              <p className="muted">Não há nada para você fazer nesta ocorrência agora.</p>
+              <p className="muted">
+                {esperaOutraPessoa
+                  ? "Você registrou esta ocorrência. Outra pessoa com a mesma função precisa tratá-la."
+                  : "Não há nada para você fazer nesta ocorrência agora."}
+              </p>
             )}
           </Card>
         </div>

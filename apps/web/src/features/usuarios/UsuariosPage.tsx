@@ -229,8 +229,11 @@ export function UsuariosPage() {
             onChange={(event) => setUserField("papel", event.target.value)}
             options={[
               { label: rotuloDePapel("PROFESSOR"), value: "PROFESSOR" },
+              { label: rotuloDePapel("FUNCIONARIO"), value: "FUNCIONARIO" },
               { label: rotuloDePapel("COORDENADOR"), value: "COORDENADOR" },
+              { label: rotuloDePapel("VICE_COORDENADOR"), value: "VICE_COORDENADOR" },
               { label: rotuloDePapel("DIRETOR"), value: "DIRETOR" },
+              { label: rotuloDePapel("VICE_DIRETOR"), value: "VICE_DIRETOR" },
               { label: rotuloDePapel("ADM"), value: "ADM" }
             ]}
           />

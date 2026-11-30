@@ -1130,7 +1130,18 @@
   list-style: none;
 }
 
+.categorias-lista li > span {
+  flex: 1 1 14rem;
+}
+
+.categorias-lista__papel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .categorias-lista li {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;

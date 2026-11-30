@@ -2,6 +2,7 @@ import type { OcorrenciaRepository } from "../../shared/database/repositories/oc
 import type { UserRepository } from "../../shared/database/repositories/user.repository.js";
 import type { Ocorrencia } from "../../shared/domain.js";
 import { escopoDeOcorrencias } from "../ocorrencias/ocorrencias.service.js";
+import { outraContaPodeTratar } from "../ocorrencias/quem-trata.js";
 import type { AuthenticatedUser } from "../auth/auth.types.js";
 
 export class DashboardService {
@@ -16,18 +17,26 @@ export class DashboardService {
     const porStatus: Record<string, number> = {};
     const porPrioridade: Record<string, number> = {};
     const porCategoria: Record<string, number> = {};
+    // As que a pessoa registrou e outra precisa tratar: nao contam como pendencia dela.
+    const impedidasPorStatus: Record<string, number> = {};
+    const impedido =
+      ocorrencias.some((o) => o.criadoPorId === actor.id) && outraContaPodeTratar(await this.users.list(), actor);
 
     for (const ocorrencia of ocorrencias) {
       porStatus[ocorrencia.status] = (porStatus[ocorrencia.status] ?? 0) + 1;
       porPrioridade[ocorrencia.prioridade] = (porPrioridade[ocorrencia.prioridade] ?? 0) + 1;
       porCategoria[ocorrencia.categoria] = (porCategoria[ocorrencia.categoria] ?? 0) + 1;
+      if (impedido && ocorrencia.criadoPorId === actor.id) {
+        impedidasPorStatus[ocorrencia.status] = (impedidasPorStatus[ocorrencia.status] ?? 0) + 1;
+      }
     }
 
     return {
       totalOcorrencias: ocorrencias.length,
       ocorrenciasPorStatus: porStatus,
       ocorrenciasPorPrioridade: porPrioridade,
-      ocorrenciasPorCategoria: porCategoria
+      ocorrenciasPorCategoria: porCategoria,
+      ocorrenciasImpedidasPorStatus: impedidasPorStatus
     };
   }
 

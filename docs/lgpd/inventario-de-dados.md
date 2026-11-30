@@ -15,9 +15,9 @@ Base para o relatório de impacto (LGPD, art. 38). Tirado do `database/schema.sq
 | `users` | Nome, e-mail, resumo da senha, perfil, imagem de perfil, último acesso | Equipe | ADM (cadastro); a própria pessoa | Não há; a conta é desativada |
 | `alunos` | Nome, matrícula, turma; nome, telefone e e-mail do responsável | Aluno e responsável | Todos os perfis (nome, matrícula, turma); ADM (cadastro) | Anonimização |
 | `alunos_turmas_historico` | Turmas do aluno por ano | Aluno | Quem consulta a ficha | Fica, ligado ao registro anonimizado |
-| `ocorrencias` | Categoria, prioridade, bimestre, descrição, local, testemunhas, data da ciência | Aluno e pessoas citadas | Autor, coordenação, direção, ADM | Texto apagado na anonimização; menções ao nome e à matrícula trocadas em outras ocorrências |
+| `ocorrencias` | Categoria, papel do aluno, prioridade, bimestre, descrição, local, testemunhas, data da ciência | Aluno e pessoas citadas | Autor, coordenação, direção, ADM | Texto apagado na anonimização; menções ao nome e à matrícula trocadas em outras ocorrências |
 | `ocorrencia_historico` | Ação, observação, autor, data | Aluno, equipe | Coordenação, direção, ADM, autor | Observações apagadas na anonimização |
-| `notas`, `faltas` | Nota, disciplina, data, justificativa de falta | Aluno | Todos os perfis consultam | Justificativas apagadas na anonimização |
+| `notas`, `faltas` (fora de uso) | Nota, disciplina, data, justificativa de falta lançadas em versões anteriores | Aluno | Só na exportação dos dados do aluno (direção e ADM) | Justificativas apagadas na anonimização; as tabelas aguardam exclusão |
 | `notificacoes_ocorrencia` | Perfil do destinatário e resultado do envio (sem endereço) | Equipe e responsável | Quem vê a ocorrência | Não é apagado; sem dado pessoal direto |
 | `solicitacoes_titular` | Pedido, quem pediu, relação, resposta | Titular ou representante | Direção e ADM | Nome de quem pediu removido na anonimização do aluno |
 | `incidentes` | Descrição do incidente e comunicações | Variável | Direção e ADM | Guardado como registro |
@@ -27,6 +27,10 @@ Base para o relatório de impacto (LGPD, art. 38). Tirado do `database/schema.sq
 | E-mails | Nome do aluno, data e, se ligado, categoria (responsável); nome, categoria, prioridade (equipe) | Aluno | Provedor de e-mail | Fora do sistema |
 | Planilha, CSV e arquivo do aluno | Nome e registros; texto livre só na exportação completa | Aluno e terceiros | Quem exporta | Fora do sistema: apagar depois do uso |
 
+## Decisão sobre o acesso do administrador (29/11/2026)
+
+O administrador continua lendo a descrição, o local e as testemunhas das ocorrências, porque a conta é usada por alguém da coordenação. Se a conta passar a outra função, a decisão precisa ser revista.
+
 ## Dados sensíveis (art. 5º, II)
 
-O sistema não pede dados sensíveis, mas eles podem aparecer nos campos livres e na categoria "Discriminação (racismo, homofobia etc.)". Controles: orientação fixa abaixo dos campos, aviso quando o texto parece ter dado de saúde ou identificação, categoria fora do e-mail do responsável por padrão e texto fora das exportações por padrão.
+O sistema não pede dados sensíveis, mas eles podem aparecer nos campos livres e na categoria "Discriminação (racismo, homofobia etc.)", que pede o papel do aluno no fato (autor, vítima ou envolvido). Controles: orientação fixa abaixo dos campos, aviso quando o texto parece ter dado de saúde ou identificação, categoria fora do e-mail do responsável por padrão e texto fora das exportações por padrão.

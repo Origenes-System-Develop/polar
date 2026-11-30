@@ -9,6 +9,7 @@ export interface CategoriaRepository {
   // Entra no fim da lista.
   criar(categoria: Categoria): Promise<Categoria>;
   definirAtiva(id: string, ativa: boolean): Promise<Categoria | null>;
+  definirExigePapel(id: string, exigePapelAluno: boolean): Promise<Categoria | null>;
 }
 
 export class JsonCategoriaRepository implements CategoriaRepository {
@@ -34,11 +35,17 @@ export class JsonCategoriaRepository implements CategoriaRepository {
   }
 
   async definirAtiva(id: string, ativa: boolean): Promise<Categoria | null> {
+    return this.alterar(id, { ativa });
+  }
+
+  async definirExigePapel(id: string, exigePapelAluno: boolean): Promise<Categoria | null> {
+    return this.alterar(id, { exigePapelAluno });
+  }
+
+  private alterar(id: string, dados: Partial<Categoria>): Promise<Categoria | null> {
     return this.db.transaction((state) => {
       const categoria = state.categorias.find((item) => item.id === id);
-      if (!categoria) return null;
-      categoria.ativa = ativa;
-      return categoria;
+      return categoria ? Object.assign(categoria, dados) : null;
     });
   }
 }

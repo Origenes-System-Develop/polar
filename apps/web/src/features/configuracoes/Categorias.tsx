@@ -4,7 +4,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
 import type { Categoria } from "../../services/domain";
-import { criarCategoria, definirCategoriaAtiva, listTodasCategorias } from "../../services/school.service";
+import { criarCategoria, definirCategoriaAtiva, definirCategoriaExigePapel, listTodasCategorias } from "../../services/school.service";
 
 // A lista que aparece no registro de ocorrencia. Desativar tira da lista sem mexer no que ja foi
 // registrado.
@@ -46,9 +46,19 @@ export function Categorias() {
     });
   }
 
+  function exigirPapel(categoria: Categoria, exige: boolean) {
+    void executar(async () => {
+      const salva = await definirCategoriaExigePapel(categoria.id, exige);
+      setCategorias((atuais) => atuais.map((item) => (item.id === salva.id ? salva : item)));
+    });
+  }
+
   return (
     <Card title="Categorias de ocorrência">
-      <p className="muted">Desativar uma categoria tira ela do registro; as ocorrências antigas continuam com o nome.</p>
+      <p className="muted">
+        Desativar uma categoria tira ela do registro; as ocorrências antigas continuam com o nome. Marque “Pedir o papel do aluno”
+        onde quem registra precisa dizer se o aluno foi autor, vítima ou envolvido.
+      </p>
       <form className="form-grid" onSubmit={adicionar}>
         <Input label="Nova categoria" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} />
         <div className="actions-row span-2">
@@ -65,6 +75,16 @@ export function Categorias() {
               {categoria.nome}
               {categoria.ativa ? "" : " (desativada)"}
             </span>
+            <label className="categorias-lista__papel">
+              <input
+                type="checkbox"
+                checked={categoria.exigePapelAluno}
+                disabled={ocupado}
+                onChange={(e) => exigirPapel(categoria, e.target.checked)}
+                aria-label={`Pedir o papel do aluno em ${categoria.nome}`}
+              />
+              Pedir o papel do aluno
+            </label>
             <Button
               variant="ghost"
               disabled={ocupado}

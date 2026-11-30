@@ -7,11 +7,14 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Escolha } from "../../components/ui/Escolha";
 import { Input } from "../../components/ui/Input";
-import { listAlunosDetalhados, listCategorias } from "../../services/school.service";
+import { listAlunosDetalhados, listCategoriasAtivas } from "../../services/school.service";
 import {
+  PAPEL_ALUNO_LABEL,
   PRIORIDADES_OCORRENCIA,
   type AlunoDetalhado,
+  type Categoria,
   type Ocorrencia,
+  type PapelAluno,
   type PrioridadeOcorrencia,
   type UpdateOcorrenciaPayload
 } from "../../services/domain";
@@ -22,7 +25,7 @@ import { createOcorrencia, getOcorrencia, updateOcorrencia } from "./ocorrencias
 export const DICA_DESCRICAO =
   "Descreva só o que foi dito ou feito. Não inclua diagnóstico, laudo, religião, origem ou orientação sexual, nem dados de outras pessoas, salvo se indispensáveis.";
 
-const camposEditaveis =["categoria", "prioridade", "descricao", "local", "testemunhas"] as const;
+const camposEditaveis = ["categoria", "prioridade", "descricao", "local", "testemunhas", "papelAluno"] as const;
 
 // Prioridade e bimestre nao tem valor inicial: quem registra escolhe. Um padrao
 // ("Media", "1º bimestre") seria aceito sem ninguem conferir e entraria errado no dado.
@@ -33,7 +36,9 @@ const schema = z.object({
   bimestre: z.coerce.number().int().min(1, "Informe o bimestre.").max(4, "Informe o bimestre."),
   descricao: z.string().min(10, "Descreva a ocorrência com pelo menos 10 caracteres."),
   local: z.string().min(1, "Informe o local."),
-  testemunhas: z.string().optional()
+  testemunhas: z.string().optional(),
+  // Vazio: ninguem escolheu, e a API grava "nao informado".
+  papelAluno: z.enum(["", "NAO_INFORMADO", "AUTOR", "VITIMA", "ENVOLVIDO"])
 });
 
 interface FormState {
@@ -44,6 +49,7 @@ interface FormState {
   descricao: string;
   local: string;
   testemunhas: string;
+  papelAluno: PapelAluno | "";
 }
 
 const initialState: FormState = {
@@ -53,7 +59,8 @@ const initialState: FormState = {
   bimestre: "",
   descricao: "",
   local: "",
-  testemunhas: ""
+  testemunhas: "",
+  papelAluno: ""
 };
 
 const BIMESTRES = [1, 2, 3, 4].map((numero) => ({ value: String(numero), label: `${numero}º bimestre` }));
@@ -68,7 +75,7 @@ export function NovaOcorrenciaPage() {
   const [original, setOriginal] = useState<Ocorrencia | null>(null);
   const [form, setForm] = useState<FormState>(initialState);
   const [alunos, setAlunos] = useState<AlunoDetalhado[]>([]);
-  const [lista, setLista] = useState<string[]>([]);
+  const [ativas, setAtivas] = useState<Categoria[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState("");
@@ -83,11 +90,11 @@ export function NovaOcorrenciaPage() {
         const [nextAlunos, atual, nextCategorias] = await Promise.all([
           listAlunosDetalhados(),
           id ? getOcorrencia(id) : Promise.resolve(null),
-          listCategorias()
+          listCategoriasAtivas()
         ]);
         if (!active) return;
         setAlunos(nextAlunos);
-        setLista(nextCategorias);
+        setAtivas(nextCategorias);
         if (atual) {
           setOriginal(atual);
           setForm({
@@ -97,7 +104,8 @@ export function NovaOcorrenciaPage() {
             bimestre: String(atual.bimestre),
             descricao: atual.descricao,
             local: atual.local ?? "",
-            testemunhas: atual.testemunhas ?? ""
+            testemunhas: atual.testemunhas ?? "",
+            papelAluno: atual.papelAluno ?? ""
           });
         }
         setApiError("");
@@ -125,12 +133,19 @@ export function NovaOcorrenciaPage() {
   const editando = Boolean(id);
 
   // Ocorrencia antiga pode ter categoria fora da lista: mantem como opcao para nao sumir.
+  const lista = ativas.map((categoria) => categoria.nome);
   const categorias = original && !lista.includes(original.categoria) ? [...lista, original.categoria] : lista;
+  // Categorias que a escola marcou (discriminacao, de inicio) pedem o papel do aluno.
+  const exigePapel = ativas.some((categoria) => categoria.nome === form.categoria && categoria.exigePapelAluno);
 
   async function registrar(confirmarModeracao = false) {
     const result = schema.safeParse(form);
-    if (!result.success) {
-      setErrors(Object.fromEntries(Object.entries(result.error.flatten().fieldErrors).map(([key, value]) => [key, value?.[0]])));
+    const faltaPapel = exigePapel && (form.papelAluno === "" || form.papelAluno === "NAO_INFORMADO");
+    if (!result.success || faltaPapel) {
+      setErrors({
+        ...(result.success ? {} : Object.fromEntries(Object.entries(result.error.flatten().fieldErrors).map(([key, value]) => [key, value?.[0]]))),
+        ...(faltaPapel && { papelAluno: "Informe se o aluno foi autor, vítima ou envolvido." })
+      });
       return;
     }
 
@@ -160,6 +175,7 @@ export function NovaOcorrenciaPage() {
         descricao: result.data.descricao,
         local: result.data.local,
         testemunhas: result.data.testemunhas,
+        ...(result.data.papelAluno && { papelAluno: result.data.papelAluno }),
         ...(confirmarModeracao && { confirmarModeracao })
       });
       navigate(`/ocorrencias/${ocorrencia.id}`, {
@@ -211,6 +227,17 @@ export function NovaOcorrenciaPage() {
             onChange={(valor) => setField("categoria", valor)}
             error={errors.categoria}
             options={categorias.map((categoria) => ({ label: categoria, value: categoria }))}
+          />
+          <Escolha
+            legend={exigePapel ? "Papel do aluno no fato" : "Papel do aluno no fato (opcional)"}
+            name="papelAluno"
+            required={exigePapel}
+            value={form.papelAluno}
+            onChange={(valor) => setField("papelAluno", valor)}
+            error={errors.papelAluno}
+            options={(["NAO_INFORMADO", "AUTOR", "VITIMA", "ENVOLVIDO"] as const)
+              .filter((papel) => !exigePapel || papel !== "NAO_INFORMADO")
+              .map((papel) => ({ label: PAPEL_ALUNO_LABEL[papel], value: papel }))}
           />
           <label className="ui-field" htmlFor="descricao">
             <span>

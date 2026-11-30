@@ -20,7 +20,9 @@ import {
   type OcorrenciaHistorico,
   type Turma,
   type Usuario,
-  CATEGORIAS_OCORRENCIA
+  CATEGORIAS_COM_PAPEL_OBRIGATORIO,
+  CATEGORIAS_OCORRENCIA,
+  PapelAluno
 } from "../../src/shared/domain.js";
 import { agoraIso, novoId } from "../../src/shared/utils/ids.js";
 import { createJsonRepositories, type Repositories } from "../../src/shared/services.js";
@@ -646,13 +648,32 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     expect(await repos.ocorrencias.lerLinkCiencia(ocorrencia.id)).toEqual(link);
 
     const nome = `Categoria ${novoId().slice(0, 8)}`;
-    const criada = await repos.categorias.criar({ id: novoId(), nome, ativa: true });
+    const nova = { nome, ativa: true, exigePapelAluno: false };
+    const criada = await repos.categorias.criar({ id: novoId(), ...nova });
     expect((await repos.categorias.listAtivas()).at(-1)?.nome).toBe(nome);
-    await expect(repos.categorias.criar({ id: novoId(), nome, ativa: true })).rejects.toThrow(/Ja existe/);
-    expect(await repos.categorias.definirAtiva(criada.id, false)).toEqual({ ...criada, ativa: false });
+    await expect(repos.categorias.criar({ id: novoId(), ...nova })).rejects.toThrow(/Ja existe/);
+    expect(await repos.categorias.definirExigePapel(criada.id, true)).toEqual({ ...criada, exigePapelAluno: true });
+    expect(await repos.categorias.definirExigePapel("nao-existe", true)).toBeNull();
+    expect(await repos.categorias.definirAtiva(criada.id, false)).toEqual({ ...criada, ativa: false, exigePapelAluno: true });
     expect(await repos.categorias.definirAtiva("nao-existe", true)).toBeNull();
     expect((await repos.categorias.listTodas()).some((item) => item.id === criada.id)).toBe(true);
     await consultar("DELETE FROM categorias_ocorrencia WHERE id = $1", [criada.id]);
+  });
+
+  it("grava o papel do aluno, os perfis novos e comeca exigindo o papel so em discriminacao", async () => {
+    const exigem = (await repos.categorias.listAtivas()).filter((c) => c.exigePapelAluno).map((c) => c.nome);
+    expect(exigem).toEqual([...CATEGORIAS_COM_PAPEL_OBRIGATORIO]);
+
+    for (const papel of [PapelUsuario.FUNCIONARIO, PapelUsuario.VICE_COORDENADOR, PapelUsuario.VICE_DIRETOR]) {
+      const usuario = { ...novoUsuario(), papel };
+      await repos.users.create(usuario);
+      expect((await repos.users.findById(usuario.id))?.papel).toBe(papel);
+    }
+
+    const { ocorrencia } = await ocorrenciaComHistorico("Aluno Papel", "Registro para conferir o papel do aluno.");
+    expect((await repos.ocorrencias.findById(ocorrencia.id))?.papelAluno).toBe(PapelAluno.NAO_INFORMADO);
+    await repos.ocorrencias.updateWithHistorico(ocorrencia.id, (atual) => ({ ...atual, papelAluno: PapelAluno.VITIMA }));
+    expect((await repos.ocorrencias.findById(ocorrencia.id))?.papelAluno).toBe(PapelAluno.VITIMA);
   });
 
   it("recuperacao de senha: um pedido por pessoa, de uso unico e com prazo; script registra a auditoria", async () => {

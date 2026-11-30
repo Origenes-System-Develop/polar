@@ -112,3 +112,26 @@ describe("Providencias no detalhe", () => {
     expect(screen.getByText(/Ainda não houve providência/)).toBeInTheDocument();
   });
 });
+
+describe("Quem registrou a ocorrencia", () => {
+  it("nao ve os botoes quando outra pessoa precisa tratar", async () => {
+    logarComo("VICE_COORDENADOR");
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (/\/ocorrencias\/o1$/.test(String(input)) && !init?.method) {
+        const corpo = (await (await original(input, init)).json()) as { data: object };
+        return new Response(JSON.stringify({ data: { ...corpo.data, autorImpedido: true } }), { status: 200 });
+      }
+      return original(input, init);
+    });
+    renderWithProviders(
+      <Routes>
+        <Route path="/ocorrencias/:id" element={<DetalheOcorrenciaPage />} />
+      </Routes>,
+      ["/ocorrencias/o1"]
+    );
+
+    expect(await screen.findByText(/Outra pessoa com a mesma função precisa tratá-la/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Marcar resolvida" })).not.toBeInTheDocument();
+  });
+});

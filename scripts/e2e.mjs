@@ -110,6 +110,7 @@ await caso("T01", "RF01", "Login válido dos quatro perfis", "Entrar com a crede
   return { ok: r.every(([, s, tk, h]) => s === 200 && tk && !h), obtido: r.map(([k, s, , h]) => `${k}: ${s}${h ? " (hash exposto)" : ""}`).join("; ") + "; nenhum hash na resposta: " + (r.every(x => !x[3]) ? "sim" : "não") };
 });
 
+const sufixo44 = randomBytes(3).toString("hex");
 const alunos = (await api("GET", "/alunos", { token: t.PROF })).j.data;
 const aluno = alunos.find(a => a.ativo);
 const nova = (token, extra = {}) => api("POST", "/ocorrencias", { token, body: { alunoId: aluno.id, categoria: "Atraso", prioridade: "BAIXA", bimestre: 4, descricao: "Registro de teste " + randomBytes(4).toString("hex"), ...extra } });
@@ -409,14 +410,16 @@ await caso("T35", "RF24", "Configurações da escola", "Administração altera o
   return { ok: a.s === 200 && b.s === 200 && JSON.stringify(c).includes("Orígenes Lessa") && d.s === 403, obtido: `nome ${a.s}; cursos ${b.s}; nome relido: ${JSON.stringify(c).includes("Orígenes Lessa") ? "sim" : "não"}; coordenação ${d.s}` };
 });
 
-await caso("T36", "RF25", "Notas e faltas pela API", "Professor lança nota válida, nota 11 e falta; repete a falta no mesmo dia; direção tenta lançar nota.", "201 na nota e na falta; nota 11 recusada (400); falta repetida recusada (409); direção 403.", async () => {
-  const a = await api("POST", "/notas", { token: t.PROF, body: { alunoId: aluno.id, disciplina: "Matemática", valor: 8.5, etapa: "4º bimestre", data: "2026-11-20" } });
-  const b = await api("POST", "/notas", { token: t.PROF, body: { alunoId: aluno.id, disciplina: "Matemática", valor: 11, etapa: "4º bimestre", data: "2026-11-20" } });
-  const c = await api("POST", "/faltas", { token: t.PROF, body: { alunoId: aluno.id, data: "2026-11-20" } });
-  const d = await api("POST", "/faltas", { token: t.PROF, body: { alunoId: aluno.id, data: "2026-11-20" } });
-  const e = await api("POST", "/notas", { token: t.DIR, body: { alunoId: aluno.id, disciplina: "Matemática", valor: 7, etapa: "4º bimestre", data: "2026-11-20" } });
-  const f = (await api("GET", `/notas/alunos/${aluno.id}`, { token: t.COORD })).j?.data ?? [];
-  return { ok: a.s === 201 && b.s === 400 && c.s === 201 && d.s === 409 && e.s === 403 && f.length >= 1, obtido: `nota ${a.s}; nota 11 ${b.s}; falta ${c.s}; falta repetida ${d.s}${d.s >= 400 ? " " + d.code : ""}; direção ${e.s}; notas do aluno relidas: ${f.length}` };
+await caso("T36", "RF25", "Notas e faltas fora do sistema", "Professor, coordenação e ADM chamam as antigas rotas de notas e de faltas, para lançar e para consultar.", "404 em todas: o sistema não lança nem mostra notas e faltas.", async () => {
+  const respostas = [];
+  for (const perfil of ["PROF", "COORD", "ADM"]) {
+    for (const recurso of ["notas", "faltas"]) {
+      respostas.push(await api("POST", `/${recurso}`, { token: t[perfil], body: { alunoId: aluno.id, data: "2026-11-20" } }));
+      respostas.push(await api("GET", `/${recurso}/alunos/${aluno.id}`, { token: t[perfil] }));
+    }
+  }
+  const codigos = [...new Set(respostas.map((r) => r.s))];
+  return { ok: respostas.every((r) => r.s === 404), obtido: `${respostas.length} chamadas; respostas: ${codigos.join(", ")}` };
 });
 
 await caso("T37", "RF26", "Perfil e avatar", "Professor escolhe usar as iniciais como avatar e relê os próprios dados.", "200 e avatar gravado.", async () => {
@@ -445,6 +448,48 @@ await caso("T40", "RF27 RF28 RNF13 RNF14", "Páginas públicas, PWA e região (i
   const b = !!manifesto.name && /pathname\.startsWith\("\/api\/"\)\) return/.test(sw);
   const c = (vercel.regions ?? []).includes("gru1");
   return { ok: a && b && c, obtido: `rotas públicas ${a ? "presentes" : "ausentes"}; manifesto "${manifesto.name}" e service worker ignorando /api: ${b ? "sim" : "não"}; região ${vercel.regions}` };
+});
+
+await caso("T44", "RF04 RF07 RN04", "Registro por funcionário, coordenação e direção", "Administração cria contas de funcionário e de vice-coordenação; o funcionário registra e consulta; coordenação e direção registram e tentam tratar a própria ocorrência.", "Funcionário 201, vê só a dele e não muda status; coordenação não trata a própria quando há vice (403) e o vice trata; direção, única na função, encerra a própria e o histórico marca.", async () => {
+  const conta = async (papel) => {
+    const email = `${papel.toLowerCase().replace("_", "-")}.${sufixo44}@escola.polar`;
+    const criada = await api("POST", "/usuarios", { token: t.ADM, body: { nome: "Conta " + papel, email, papel } });
+    const entrada = await entrar(email, criada.j.senhaTemporaria);
+    const troca = await api("POST", "/auth/alterar-senha", { token: entrada.token, body: { senhaAtual: criada.j.senhaTemporaria, novaSenha: senhaSeed } });
+    return { id: criada.j.data.id, token: troca.token, s: criada.s };
+  };
+  const funcionario = await conta("FUNCIONARIO");
+  const vice = await conta("VICE_COORDENADOR");
+  const dele = await nova(funcionario.token);
+  const lista = (await api("GET", "/ocorrencias", { token: funcionario.token })).j.data;
+  const semPermissao = await status(funcionario.token, dele.j.data.id, "EM_ANALISE");
+
+  const daCoord = (await nova(t.COORD)).j.data;
+  const impedida = await status(t.COORD, daCoord.id, "EM_ANALISE");
+  const peloVice = await status(vice.token, daCoord.id, "EM_ANALISE");
+
+  const daDirecao = (await nova(t.DIR)).j.data;
+  await status(vice.token, daDirecao.id, "EM_ANALISE");
+  await status(vice.token, daDirecao.id, "RESOLVIDA");
+  const encerrada = await status(t.DIR, daDirecao.id, "ENCERRADA");
+  const ultima = (await historico(daDirecao.id)).at(-1).acao;
+  // As contas deste caso saem para nao mudar os destinatarios dos casos seguintes.
+  for (const c of [funcionario, vice]) await api("PATCH", `/usuarios/${c.id}`, { token: t.ADM, body: { ativo: false } });
+
+  const ok = funcionario.s === 201 && vice.s === 201 && dele.s === 201 && lista.length === 1 && semPermissao.s === 403 &&
+    impedida.s === 403 && peloVice.s === 200 && encerrada.s === 200 && ultima.endsWith("(por quem registrou)");
+  return { ok, obtido: `funcionário: registro ${dele.s}, vê ${lista.length}, status ${semPermissao.s}; coordenação na própria ${impedida.s}, vice ${peloVice.s}; direção na própria ${encerrada.s}; histórico: ${ultima.endsWith("(por quem registrou)") ? "marcado" : "sem marca"}` };
+});
+
+await caso("T45", "RF04", "Papel do aluno na ocorrência", "Professor registra discriminação sem informar o papel, depois como vítima; registra um atraso sem papel; a coordenação consulta o relatório.", "400 sem o papel; 201 com o papel gravado; categoria comum fica como não informado; o relatório traz o papel.", async () => {
+  const categoria = "Discriminação (racismo, homofobia etc.)";
+  const a = await nova(t.PROF, { categoria });
+  const b = await nova(t.PROF, { categoria, papelAluno: "VITIMA" });
+  const c = await nova(t.PROF);
+  const linhas = (await api("GET", "/relatorios/ocorrencias", { token: t.COORD })).j?.data?.ocorrencias ?? [];
+  const noRelatorio = linhas.find((o) => o.id === b.j?.data?.id)?.papelAluno;
+  const ok = a.s === 400 && b.s === 201 && b.j.data.papelAluno === "VITIMA" && c.s === 201 && c.j.data.papelAluno === "NAO_INFORMADO" && noRelatorio === "VITIMA";
+  return { ok, obtido: `sem o papel ${a.s}; como vítima ${b.s}; atraso ${c.s} (${c.j?.data?.papelAluno}); no relatório: ${noRelatorio ?? "ausente"}` };
 });
 
 await caso("T41", "RNF09", "Limite de tentativas por endereço", "Errar 21 vezes o login de um identificador inexistente a partir do mesmo endereço.", "As 20 primeiras recusadas com 401; a 21ª com 429.", async () => {

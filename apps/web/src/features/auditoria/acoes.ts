@@ -36,6 +36,8 @@ export const ACOES_AUDITORIA: Record<string, string> = {
   CATEGORIA_CRIADA: "Criou categoria",
   CATEGORIA_ATIVADA: "Ativou categoria",
   CATEGORIA_DESATIVADA: "Desativou categoria",
+  CATEGORIA_PAPEL_OBRIGATORIO: "Passou a pedir o papel do aluno",
+  CATEGORIA_PAPEL_OPCIONAL: "Deixou de pedir o papel do aluno",
   CIENCIA_LINK_RENOVADO: "Gerou novo link de ciência",
   AUDITORIA_PRAZO_DEFINIDO: "Definiu o prazo da auditoria",
   PRAZO_GUARDA_DEFINIDO: "Definiu o prazo de guarda dos alunos",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PrioridadeOcorrencia, StatusOcorrencia } from "../../shared/domain.js";
+import { PapelAluno, PrioridadeOcorrencia, StatusOcorrencia } from "../../shared/domain.js";
 
 function normalizePrioridade(value: unknown): unknown {
   if (value === undefined || value === null) {
@@ -48,6 +48,7 @@ export const createOcorrenciaSchema = z.object({
   descricao: textoLimpo(2000).pipe(z.string().min(10, "Descricao deve ter pelo menos 10 caracteres.")),
   local: textoLimpo(160).optional(),
   testemunhas: textoLimpo(240).optional(),
+  papelAluno: z.nativeEnum(PapelAluno).optional(),
   bimestre: z.coerce.number().int().min(1).max(4),
   confirmarModeracao: z.boolean().optional()
 });
@@ -58,6 +59,7 @@ export const updateOcorrenciaSchema = z.object({
   descricao: textoLimpo(2000).pipe(z.string().min(10)).optional(),
   local: textoLimpo(160).optional(),
   testemunhas: textoLimpo(240).optional(),
+  papelAluno: z.nativeEnum(PapelAluno).optional(),
   confirmarModeracao: z.boolean().optional()
 });
 

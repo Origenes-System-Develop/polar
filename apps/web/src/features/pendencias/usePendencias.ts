@@ -42,7 +42,7 @@ export function usePendencias() {
     }
     let ativo = true;
     listOcorrenciasDetalhadas()
-      .then((todas) => ativo && setItens(ordenarPorUrgencia(todas.filter((o) => status.includes(o.status)))))
+      .then((todas) => ativo && setItens(ordenarPorUrgencia(todas.filter((o) => status.includes(o.status) && !o.autorImpedido))))
       .catch(() => ativo && setItens([]))
       .finally(() => ativo && setCarregando(false));
     return () => {

@@ -1,5 +1,8 @@
 import { AppError, badRequest, conflict, conteudoInadequado, forbidden, notFound } from "../../shared/errors/app-error.js";
 import {
+  PAPEIS_COORDENACAO,
+  PAPEIS_DIRECAO,
+  PapelAluno,
   PapelUsuario,
   PrioridadeOcorrencia,
   StatusOcorrencia,
@@ -28,6 +31,7 @@ import { agoraIso, novoId } from "../../shared/utils/ids.js";
 import { semEmails } from "../../shared/utils/logs.js";
 import type { AuthenticatedUser } from "../auth/auth.types.js";
 import { analisarDescricao, sugerirRedacao } from "./moderacao/moderacao-descricao.js";
+import { outraContaPodeTratar } from "./quem-trata.js";
 
 const proximoStatus: Record<StatusOcorrencia, StatusOcorrencia | null> = {
   [StatusOcorrencia.REGISTRADA]: StatusOcorrencia.EM_ANALISE,
@@ -93,6 +97,7 @@ export interface OcorrenciaCreateInput {
   descricao: string;
   local?: string | undefined;
   testemunhas?: string | undefined;
+  papelAluno?: PapelAluno | undefined;
   bimestre: number;
   confirmarModeracao?: boolean | undefined;
 }
@@ -103,6 +108,7 @@ export interface OcorrenciaUpdateInput {
   descricao?: string | undefined;
   local?: string | undefined;
   testemunhas?: string | undefined;
+  papelAluno?: PapelAluno | undefined;
   confirmarModeracao?: boolean | undefined;
 }
 
@@ -110,8 +116,8 @@ export interface OcorrenciaUpdateInput {
  * Escopo de leitura de ocorrencias por papel. Decisao unica, reusada pela listagem,
  * pelo acesso direto por id e pelo dashboard.
  *
- * - `global`: coordenacao, direcao e ADM leem a escola inteira.
- * - `autor`:  professor le apenas o que ele mesmo registrou.
+ * - `global`: coordenacao, direcao (com os vices) e ADM leem a escola inteira.
+ * - `autor`:  professor e funcionario leem apenas o que registraram.
  * - `nenhum`: nega por padrao. Qualquer papel novo cai aqui ate ser decidido
  *   explicitamente.
  */
@@ -120,10 +126,13 @@ export type EscopoOcorrencias = { tipo: "global" } | { tipo: "autor"; usuarioId:
 export function escopoDeOcorrencias(actor: AuthenticatedUser): EscopoOcorrencias {
   switch (actor.papel) {
     case PapelUsuario.COORDENADOR:
+    case PapelUsuario.VICE_COORDENADOR:
     case PapelUsuario.DIRETOR:
+    case PapelUsuario.VICE_DIRETOR:
     case PapelUsuario.ADM:
       return { tipo: "global" };
     case PapelUsuario.PROFESSOR:
+    case PapelUsuario.FUNCIONARIO:
       return { tipo: "autor", usuarioId: actor.id };
     default:
       return { tipo: "nenhum" };
@@ -182,9 +191,16 @@ export class OcorrenciasService {
       throw forbidden("Papel sem permissao de leitura de ocorrencias.");
     }
     if (escopo.tipo === "autor" && ocorrencia.criadoPorId !== escopo.usuarioId) {
-      throw forbidden("Professor consulta apenas as ocorrencias registradas por ele.");
+      throw forbidden("Voce consulta apenas as ocorrencias que registrou.");
     }
     return ocorrencia;
+  }
+
+  // Para a tela: as ocorrencias que quem pede registrou e que outra pessoa precisa tratar.
+  async marcarImpedimentos(ocorrencias: Ocorrencia[], actor: AuthenticatedUser): Promise<Array<Ocorrencia & { autorImpedido?: boolean }>> {
+    const temPropria = ocorrencias.some((ocorrencia) => ocorrencia.criadoPorId === actor.id);
+    if (!temPropria || !outraContaPodeTratar(await this.users.list(), actor)) return ocorrencias;
+    return ocorrencias.map((ocorrencia) => (ocorrencia.criadoPorId === actor.id ? { ...ocorrencia, autorImpedido: true } : ocorrencia));
   }
 
   // Para a equipe repassar ao responsavel (WhatsApp ou copiar): o link de ciencia e o contato.
@@ -250,6 +266,8 @@ export class OcorrenciasService {
     const moderacaoConfirmada = avisoConfirmado !== null;
 
     await this.garantirCategoria(categoria);
+    const papelAluno = input.papelAluno ?? PapelAluno.NAO_INFORMADO;
+    await this.garantirPapelDoAluno(categoria, papelAluno);
 
     const aluno = await this.alunos.findById(alunoId);
     if (!aluno || !aluno.ativo) {
@@ -281,6 +299,7 @@ export class OcorrenciasService {
       descricao,
       local: input.local ?? "",
       testemunhas: input.testemunhas ?? "",
+      papelAluno,
       bimestre: input.bimestre,
       status: StatusOcorrencia.REGISTRADA,
       criadoPorId: actor.id,
@@ -338,7 +357,7 @@ export class OcorrenciasService {
   ): Promise<Array<[DestinatarioNotificacao, ResultadoNotificacao]>> {
     const enviar = this.enviarEmail;
     const usuarios = enviar ? await this.users.list() : [];
-    const emailsDe = (papel: PapelUsuario) => usuarios.filter((u) => u.ativo && u.papel === papel).map((u) => u.email);
+    const emailsDe = (papeis: readonly PapelUsuario[]) => usuarios.filter((u) => u.ativo && papeis.includes(u.papel)).map((u) => u.email);
     const data = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(
       new Date(ocorrencia.criadoEm)
     );
@@ -358,8 +377,8 @@ export class OcorrenciasService {
         `Categoria: ${ocorrencia.categoria}\nPrioridade: ${ocorrencia.prioridade}${link}`
     };
     const mensagens: Record<DestinatarioNotificacao, { para: string[]; assunto: string; texto: string }> = {
-      COORDENACAO: { para: emailsDe(PapelUsuario.COORDENADOR), ...paraEquipe },
-      DIRECAO: { para: emailsDe(PapelUsuario.DIRETOR), ...paraEquipe },
+      COORDENACAO: { para: emailsDe(PAPEIS_COORDENACAO), ...paraEquipe },
+      DIRECAO: { para: emailsDe(PAPEIS_DIRECAO), ...paraEquipe },
       // O PAET nao tem conta no sistema: o encaminhamento fica so registrado.
       PAET: { para: [], ...paraEquipe },
       RESPONSAVEL: {
@@ -412,6 +431,15 @@ export class OcorrenciasService {
     }
   }
 
+  // Nas categorias marcadas pela escola (discriminacao, de inicio) o papel do aluno e obrigatorio.
+  private async garantirPapelDoAluno(nome: string, papel: PapelAluno = PapelAluno.NAO_INFORMADO): Promise<void> {
+    if (papel !== PapelAluno.NAO_INFORMADO) return;
+    const categorias = await this.categorias.listTodas();
+    if (categorias.some((categoria) => categoria.nome === nome && categoria.exigePapelAluno)) {
+      throw new AppError("Informe se o aluno foi autor, vitima ou envolvido.", 400, "VALIDATION_ERROR");
+    }
+  }
+
   // Regra de edicao: somente o autor, somente enquanto REGISTRADA, e toda
   // edicao gera registro de historico (rastreabilidade completa).
   async update(id: string, input: OcorrenciaUpdateInput, actor: AuthenticatedUser): Promise<Ocorrencia> {
@@ -433,6 +461,7 @@ export class OcorrenciasService {
     if (input.categoria !== undefined && input.categoria !== current.categoria) {
       await this.garantirCategoria(input.categoria);
     }
+    await this.garantirPapelDoAluno(input.categoria ?? current.categoria, input.papelAluno ?? current.papelAluno);
 
     const avisoConfirmado = conferirTextos(input.descricao, input.testemunhas, confirmarModeracao);
     const moderacaoConfirmada = avisoConfirmado !== null;
@@ -448,6 +477,7 @@ export class OcorrenciasService {
           descricao: input.descricao ?? ocorrencia.descricao,
           local: input.local ?? ocorrencia.local ?? "",
           testemunhas: input.testemunhas ?? ocorrencia.testemunhas ?? "",
+          papelAluno: input.papelAluno ?? ocorrencia.papelAluno ?? PapelAluno.NAO_INFORMADO,
           atualizadoEm: now
         };
       },
@@ -489,21 +519,27 @@ export class OcorrenciasService {
     const current = await this.get(id, actor);
     garantirTransicao(current, status);
 
+    const daCoordenacao = PAPEIS_COORDENACAO.includes(actor.papel);
+    const daDirecao = PAPEIS_DIRECAO.includes(actor.papel);
     if (ehDevolucao(current, status)) {
-      if (actor.papel !== PapelUsuario.DIRETOR) {
+      if (!daDirecao) {
         throw forbidden("Apenas diretor pode devolver ocorrencia para a coordenacao.");
       }
       if (!observacao?.trim()) {
         throw badRequest("Informe o motivo da devolucao na observacao.");
       }
-    } else if (status === StatusOcorrencia.EM_ANALISE && actor.papel !== PapelUsuario.COORDENADOR) {
+    } else if (status === StatusOcorrencia.EM_ANALISE && !daCoordenacao) {
       throw forbidden("Apenas coordenador pode colocar ocorrencia em analise.");
     }
-    if (status === StatusOcorrencia.RESOLVIDA && actor.papel !== PapelUsuario.COORDENADOR) {
+    if (status === StatusOcorrencia.RESOLVIDA && !daCoordenacao) {
       throw forbidden("Apenas coordenador pode resolver ocorrencia.");
     }
-    if (status === StatusOcorrencia.ENCERRADA && actor.papel !== PapelUsuario.DIRETOR) {
+    if (status === StatusOcorrencia.ENCERRADA && !daDirecao) {
       throw forbidden("Apenas diretor pode encerrar ocorrencia.");
+    }
+    const propria = current.criadoPorId === actor.id;
+    if (propria && outraContaPodeTratar(await this.users.list(), actor)) {
+      throw forbidden("Voce registrou esta ocorrencia: outra pessoa da mesma funcao precisa trata-la.");
     }
 
     const now = agoraIso();
@@ -523,7 +559,7 @@ export class OcorrenciasService {
         id: novoId(),
         ocorrenciaId: id,
         status,
-        acao: `Status alterado de ${anterior.status} para ${status}`,
+        acao: `Status alterado de ${anterior.status} para ${status}${propria ? " (por quem registrou)" : ""}`,
         observacao: observacao?.trim() ? observacao.trim() : null,
         usuarioId: actor.id,
         criadoEm: now

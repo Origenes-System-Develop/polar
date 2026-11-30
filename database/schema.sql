@@ -7,8 +7,13 @@
 
 -- Tipos enumerados. DO $$ ... $$ porque o Postgres nao tem CREATE TYPE IF NOT EXISTS.
 DO $$ BEGIN
-  CREATE TYPE papel_usuario AS ENUM ('PROFESSOR', 'COORDENADOR', 'DIRETOR', 'ADM');
+  CREATE TYPE papel_usuario AS ENUM ('PROFESSOR', 'FUNCIONARIO', 'COORDENADOR', 'VICE_COORDENADOR', 'DIRETOR', 'VICE_DIRETOR', 'ADM');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Funcionario e vices em bancos ja existentes, sem mexer nas contas.
+ALTER TYPE papel_usuario ADD VALUE IF NOT EXISTS 'FUNCIONARIO' AFTER 'PROFESSOR';
+ALTER TYPE papel_usuario ADD VALUE IF NOT EXISTS 'VICE_COORDENADOR' AFTER 'COORDENADOR';
+ALTER TYPE papel_usuario ADD VALUE IF NOT EXISTS 'VICE_DIRETOR' AFTER 'DIRETOR';
 
 DO $$ BEGIN
   CREATE TYPE prioridade_ocorrencia AS ENUM ('BAIXA', 'MEDIA', 'ALTA', 'URGENTE');
@@ -20,6 +25,10 @@ ALTER TYPE prioridade_ocorrencia ADD VALUE IF NOT EXISTS 'URGENTE';
 
 DO $$ BEGIN
   CREATE TYPE status_ocorrencia AS ENUM ('REGISTRADA', 'EM_ANALISE', 'RESOLVIDA', 'ENCERRADA');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE papel_aluno_ocorrencia AS ENUM ('NAO_INFORMADO', 'AUTOR', 'VITIMA', 'ENVOLVIDO');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
@@ -166,6 +175,9 @@ DO $$ BEGIN
     FOREIGN KEY (categoria_id) REFERENCES categorias_ocorrencia (id);
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 CREATE INDEX IF NOT EXISTS idx_ocorrencias_categoria_id ON ocorrencias (categoria_id);
+
+-- Papel do aluno no fato (decisao da escola). Registros antigos ficam como nao informado.
+ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS papel_aluno papel_aluno_ocorrencia NOT NULL DEFAULT 'NAO_INFORMADO';
 
 ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS bimestre INTEGER;
 UPDATE ocorrencias
@@ -373,7 +385,7 @@ DO $$ BEGIN
       WHERE usuario_id IN (SELECT id FROM users WHERE papel::text = 'ALUNO');
     DELETE FROM users WHERE papel::text = 'ALUNO';
     ALTER TYPE papel_usuario RENAME TO papel_usuario_antigo;
-    CREATE TYPE papel_usuario AS ENUM ('PROFESSOR', 'COORDENADOR', 'DIRETOR', 'ADM');
+    CREATE TYPE papel_usuario AS ENUM ('PROFESSOR', 'FUNCIONARIO', 'COORDENADOR', 'VICE_COORDENADOR', 'DIRETOR', 'VICE_DIRETOR', 'ADM');
     ALTER TABLE users ALTER COLUMN papel TYPE papel_usuario USING papel::text::papel_usuario;
     DROP TYPE papel_usuario_antigo;
   END IF;
@@ -412,6 +424,18 @@ INSERT INTO categorias_ocorrencia (id, nome, ativa, ordem) VALUES
   ('categoria-ma-conduta', 'Má conduta', TRUE, 200),
   ('categoria-outros', 'Outros', TRUE, 210)
 ON CONFLICT (id) DO UPDATE SET ordem = EXCLUDED.ordem;
+
+-- Categorias que exigem o papel do aluno. So na criacao da coluna a de discriminacao e marcada:
+-- rodar de novo nao desfaz a escolha da escola.
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema() AND table_name = 'categorias_ocorrencia' AND column_name = 'exige_papel_aluno'
+  ) THEN
+    ALTER TABLE categorias_ocorrencia ADD COLUMN exige_papel_aluno BOOLEAN NOT NULL DEFAULT FALSE;
+    UPDATE categorias_ocorrencia SET exige_papel_aluno = TRUE WHERE id = 'categoria-discriminacao';
+  END IF;
+END $$;
 
 -- Liga cada ocorrencia a categoria. O texto continua gravado como foi registrado; ocorrencia
 -- antiga com texto fora da lista fica sem categoria_id.

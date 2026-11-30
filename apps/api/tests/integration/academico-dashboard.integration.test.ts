@@ -2,66 +2,16 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { buildTestContext, tokens } from "./helpers.js";
 
-describe("Notas, faltas e dashboard", () => {
-  it("registra nota, valida valor e consulta por aluno", async () => {
+describe("Dashboard", () => {
+  // Notas e faltas sairam do sistema (decisao da escola): as tabelas ficam, as rotas nao.
+  it("nao oferece mais as rotas de notas e faltas", async () => {
     const { app, ids } = await buildTestContext();
     const auth = await tokens(app);
 
-    await request(app)
-      .post("/api/notas")
-      .set("Cookie", auth.professor)
-      .send({ alunoId: ids.aluno, disciplina: "Matematica", valor: 8.5, etapa: "1 bimestre", data: "2026-05-20" })
-      .expect(201);
-
-    await request(app)
-      .post("/api/notas")
-      .set("Cookie", auth.professor)
-      .send({ alunoId: ids.aluno, disciplina: "Matematica", valor: 11, etapa: "1 bimestre", data: "2026-05-20" })
-      .expect(400);
-
-    const response = await request(app)
-      .get(`/api/notas/alunos/${ids.aluno}`)
-      .set("Cookie", auth.professor)
-      .expect(200);
-    expect(response.body.data).toHaveLength(1);
-  });
-
-  it("registra falta, consulta por aluno e valida data", async () => {
-    const { app, ids } = await buildTestContext();
-    const auth = await tokens(app);
-
-    await request(app)
-      .post("/api/faltas")
-      .set("Cookie", auth.professor)
-      .send({ alunoId: ids.aluno, data: "2026-05-21", justificativa: null })
-      .expect(201);
-
-    // RN: no maximo uma falta por aluno por dia. O toHaveLength(1) abaixo prova que nao gravou.
-    const repetida = await request(app)
-      .post("/api/faltas")
-      .set("Cookie", auth.professor)
-      .send({ alunoId: ids.aluno, data: "2026-05-21" })
-      .expect(409);
-    expect(repetida.body.error.code).toBe("CONFLICT");
-
-    await request(app)
-      .post("/api/faltas")
-      .set("Cookie", auth.professor)
-      .send({ alunoId: ids.aluno, data: "data-invalida" })
-      .expect(400);
-
-    // Justificativa costuma trazer motivo de saude: no maximo 200 caracteres.
-    await request(app)
-      .post("/api/faltas")
-      .set("Cookie", auth.professor)
-      .send({ alunoId: ids.aluno, data: "2026-05-22", justificativa: "x".repeat(201) })
-      .expect(400);
-
-    const response = await request(app)
-      .get(`/api/faltas/alunos/${ids.aluno}`)
-      .set("Cookie", auth.professor)
-      .expect(200);
-    expect(response.body.data).toHaveLength(1);
+    for (const recurso of ["notas", "faltas"]) {
+      await request(app).post(`/api/${recurso}`).set("Cookie", auth.adm).send({ alunoId: ids.aluno }).expect(404);
+      await request(app).get(`/api/${recurso}/alunos/${ids.aluno}`).set("Cookie", auth.adm).expect(404);
+    }
   });
 
   it("retorna totais do dashboard por status, prioridade e categoria", async () => {
