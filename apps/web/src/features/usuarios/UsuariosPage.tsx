@@ -167,6 +167,11 @@ export function UsuariosPage() {
         actions={gerencia ? <Button icon={<UserPlus size={18} />} onClick={() => setModalOpen(true)}>Novo usuário</Button> : undefined}
       />
       {error ? <Card className="state-message state-message--danger">{error}</Card> : null}
+      {gerencia && !loading && admsAtivos === 1 ? (
+        <Card className="state-message">
+          <p role="status">Só existe uma conta de administrador. Cadastre outra para poder recuperar o acesso.</p>
+        </Card>
+      ) : null}
       <Card title="Quem acessa o Polar">
         {loading ? (
           <Carregando texto="Carregando usuários..." linhas={3} />
@@ -224,8 +229,11 @@ export function UsuariosPage() {
             onChange={(event) => setUserField("papel", event.target.value)}
             options={[
               { label: rotuloDePapel("PROFESSOR"), value: "PROFESSOR" },
+              { label: rotuloDePapel("FUNCIONARIO"), value: "FUNCIONARIO" },
               { label: rotuloDePapel("COORDENADOR"), value: "COORDENADOR" },
+              { label: rotuloDePapel("VICE_COORDENADOR"), value: "VICE_COORDENADOR" },
               { label: rotuloDePapel("DIRETOR"), value: "DIRETOR" },
+              { label: rotuloDePapel("VICE_DIRETOR"), value: "VICE_DIRETOR" },
               { label: rotuloDePapel("ADM"), value: "ADM" }
             ]}
           />

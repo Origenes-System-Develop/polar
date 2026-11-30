@@ -26,7 +26,7 @@ describe("Ocorrencias - concorrencia entre sessoes", () => {
   async function criarOcorrencia(token: string): Promise<string> {
     const response = await request(ctx.app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${token}`)
+      .set("Cookie", token)
       .send({
         alunoId: ctx.ids.aluno,
         categoria: "Não fez atividade",
@@ -41,7 +41,7 @@ describe("Ocorrencias - concorrencia entre sessoes", () => {
   function alterarStatus(token: string, id: string, status: string) {
     return request(ctx.app)
       .patch(`/api/ocorrencias/${id}/status`)
-      .set("Authorization", `Bearer ${token}`)
+      .set("Cookie", token)
       .send({ status });
   }
 
@@ -65,7 +65,7 @@ describe("Ocorrencias - concorrencia entre sessoes", () => {
 
     const historico = await request(ctx.app)
       .get(`/api/ocorrencias/${id}/historico`)
-      .set("Authorization", `Bearer ${t.coordenador}`)
+      .set("Cookie", t.coordenador)
       .expect(200);
     const resolucoes = historico.body.data.filter(
       (h: { acao: string }) => h.acao === "Status alterado de EM_ANALISE para RESOLVIDA"
@@ -91,7 +91,7 @@ describe("Ocorrencias - concorrencia entre sessoes", () => {
     const edicao = Promise.resolve(
       request(ctx.app)
         .patch(`/api/ocorrencias/${id}`)
-        .set("Authorization", `Bearer ${t.professor}`)
+        .set("Cookie", t.professor)
         .send({ descricao: "Descrição editada durante a análise." })
     );
     await pausa.alcancada;
@@ -106,14 +106,14 @@ describe("Ocorrencias - concorrencia entre sessoes", () => {
 
     const detalhe = await request(ctx.app)
       .get(`/api/ocorrencias/${id}`)
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .expect(200);
     expect(detalhe.body.data.status).toBe("EM_ANALISE");
     expect(detalhe.body.data.descricao).toBe("Aluno não entregou a atividade de Programação.");
 
     const historico = await request(ctx.app)
       .get(`/api/ocorrencias/${id}/historico`)
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .expect(200);
     const acoes = historico.body.data.map((h: { acao: string }) => h.acao);
     expect(acoes).toEqual(["Ocorrencia registrada", "Status alterado de REGISTRADA para EM_ANALISE"]);
@@ -134,7 +134,7 @@ describe("Ocorrencias - concorrencia entre sessoes", () => {
 
     await request(ctx.app)
       .patch(`/api/ocorrencias/${id}`)
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .send({ descricao: "Descrição editada antes da análise." })
       .expect(200);
     pausa.liberar();
@@ -143,7 +143,7 @@ describe("Ocorrencias - concorrencia entre sessoes", () => {
 
     const historico = await request(ctx.app)
       .get(`/api/ocorrencias/${id}/historico`)
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .expect(200);
     const registros = historico.body.data.map((h: { acao: string; status: string }) => `${h.status} ${h.acao}`);
     expect(registros).toHaveLength(3);

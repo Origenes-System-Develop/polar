@@ -25,7 +25,7 @@ describe("Escopo de leitura por papel", () => {
   async function criarOcorrencia(token: string, descricao: string): Promise<string> {
     const response = await request(ctx.app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${token}`)
+      .set("Cookie", token)
       .send({
         alunoId: ctx.ids.aluno,
         categoria: "Desrespeito",
@@ -43,13 +43,13 @@ describe("Escopo de leitura por papel", () => {
 
     const global = await request(ctx.app)
       .get("/api/dashboard")
-      .set("Authorization", `Bearer ${t.adm}`)
+      .set("Cookie", t.adm)
       .expect(200);
     expect(global.body.data.totalOcorrencias).toBe(2);
 
     const doProfessor = await request(ctx.app)
       .get("/api/dashboard")
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .expect(200);
     expect(doProfessor.body.data.totalOcorrencias).toBe(1);
 
@@ -63,11 +63,11 @@ describe("Escopo de leitura por papel", () => {
 
     const lista = await request(ctx.app)
       .get("/api/ocorrencias")
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .expect(200);
     const resumo = await request(ctx.app)
       .get("/api/dashboard")
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .expect(200);
 
     expect(resumo.body.data.totalOcorrencias).toBe(lista.body.data.length);
@@ -80,7 +80,7 @@ describe("Escopo de leitura por papel", () => {
     for (const token of [t.coordenador, t.diretor]) {
       const resumo = await request(ctx.app)
         .get("/api/dashboard")
-        .set("Authorization", `Bearer ${token}`)
+        .set("Cookie", token)
         .expect(200);
       expect(resumo.body.data.totalOcorrencias).toBe(2);
     }

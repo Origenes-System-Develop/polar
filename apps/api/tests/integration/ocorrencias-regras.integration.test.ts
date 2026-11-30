@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
-import { buildTestContext, login, tokens, type TestContext } from "./helpers.js";
+import { buildTestContext, login, tokens, type TestContext, cookieDe } from "./helpers.js";
 
 describe("Ocorrencias - regras v3", () => {
   let ctx: TestContext;
@@ -17,7 +17,7 @@ describe("Ocorrencias - regras v3", () => {
   async function criarOcorrencia(token: string): Promise<string> {
     const response = await request(ctx.app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${token}`)
+      .set("Cookie", token)
       .send({
         alunoId: ctx.ids.aluno,
         categoria: "Não fez atividade",
@@ -35,7 +35,7 @@ describe("Ocorrencias - regras v3", () => {
     // ADM cria um segundo professor.
     await request(ctx.app)
       .post("/api/usuarios")
-      .set("Authorization", `Bearer ${t.adm}`)
+      .set("Cookie", t.adm)
       .send({
         nome: "Professora Dois",
         email: "professora2@pola.test",
@@ -47,41 +47,41 @@ describe("Ocorrencias - regras v3", () => {
     const provisorio = await login(ctx.app, "professora2@pola.test", "SenhaForte2!");
     const troca = await request(ctx.app)
       .post("/api/auth/alterar-senha")
-      .set("Authorization", `Bearer ${provisorio}`)
+      .set("Cookie", provisorio)
       .send({ senhaAtual: "SenhaForte2!", novaSenha: "OutraSenha3!" })
       .expect(200);
-    const professor2 = troca.body.token as string;
+    const professor2 = cookieDe(troca);
 
     const idProfessor1 = await criarOcorrencia(t.professor);
 
     // Professor 2 nao ve a ocorrencia do professor 1 na lista.
     const listaProfessor2 = await request(ctx.app)
       .get("/api/ocorrencias")
-      .set("Authorization", `Bearer ${professor2}`)
+      .set("Cookie", professor2)
       .expect(200);
     expect(listaProfessor2.body.data).toHaveLength(0);
 
     // Professor 1 ve a propria.
     const listaProfessor1 = await request(ctx.app)
       .get("/api/ocorrencias")
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .expect(200);
     expect(listaProfessor1.body.data).toHaveLength(1);
 
     // Professor 2 nao acessa o detalhe nem o historico da ocorrencia alheia.
     await request(ctx.app)
       .get(`/api/ocorrencias/${idProfessor1}`)
-      .set("Authorization", `Bearer ${professor2}`)
+      .set("Cookie", professor2)
       .expect(403);
     await request(ctx.app)
       .get(`/api/ocorrencias/${idProfessor1}/historico`)
-      .set("Authorization", `Bearer ${professor2}`)
+      .set("Cookie", professor2)
       .expect(403);
 
     // Coordenacao ve todas.
     const listaCoordenacao = await request(ctx.app)
       .get("/api/ocorrencias")
-      .set("Authorization", `Bearer ${t.coordenador}`)
+      .set("Cookie", t.coordenador)
       .expect(200);
     expect(listaCoordenacao.body.data).toHaveLength(1);
   });
@@ -93,21 +93,21 @@ describe("Ocorrencias - regras v3", () => {
     // ADM (nao autor) nao pode editar, mesmo com permissao ampla.
     await request(ctx.app)
       .patch(`/api/ocorrencias/${id}`)
-      .set("Authorization", `Bearer ${t.adm}`)
+      .set("Cookie", t.adm)
       .send({ descricao: "Tentativa de edicao por terceiro nao autor." })
       .expect(403);
 
     // Autor edita em REGISTRADA.
     await request(ctx.app)
       .patch(`/api/ocorrencias/${id}`)
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .send({ descricao: "Descrição corrigida pelo autor com acentuação." })
       .expect(200);
 
     // A edicao gerou historico.
     const historico = await request(ctx.app)
       .get(`/api/ocorrencias/${id}/historico`)
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .expect(200);
     const acoes = historico.body.data.map((h: { acao: string }) => h.acao);
     expect(acoes).toContain("Ocorrencia editada pelo autor");
@@ -115,12 +115,12 @@ describe("Ocorrencias - regras v3", () => {
     // Depois de EM_ANALISE, nem o autor edita.
     await request(ctx.app)
       .patch(`/api/ocorrencias/${id}/status`)
-      .set("Authorization", `Bearer ${t.coordenador}`)
+      .set("Cookie", t.coordenador)
       .send({ status: "EM_ANALISE" })
       .expect(200);
     await request(ctx.app)
       .patch(`/api/ocorrencias/${id}`)
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .send({ descricao: "Tentativa de edicao fora de REGISTRADA." })
       .expect(409);
   });
@@ -131,13 +131,13 @@ describe("Ocorrencias - regras v3", () => {
 
     await request(ctx.app)
       .patch(`/api/ocorrencias/${id}/status`)
-      .set("Authorization", `Bearer ${t.coordenador}`)
+      .set("Cookie", t.coordenador)
       .send({ status: "EM_ANALISE" })
       .expect(200);
 
     await request(ctx.app)
       .patch(`/api/ocorrencias/${id}/status`)
-      .set("Authorization", `Bearer ${t.coordenador}`)
+      .set("Cookie", t.coordenador)
       .send({
         status: "RESOLVIDA",
         observacao: "Conversa com o aluno realizada; encaminhamento à família registrado."
@@ -146,13 +146,13 @@ describe("Ocorrencias - regras v3", () => {
 
     await request(ctx.app)
       .patch(`/api/ocorrencias/${id}/status`)
-      .set("Authorization", `Bearer ${t.diretor}`)
+      .set("Cookie", t.diretor)
       .send({ status: "ENCERRADA", observacao: "Encerrado após acompanhamento." })
       .expect(200);
 
     const historico = await request(ctx.app)
       .get(`/api/ocorrencias/${id}/historico`)
-      .set("Authorization", `Bearer ${t.coordenador}`)
+      .set("Cookie", t.coordenador)
       .expect(200);
 
     const observacoes = historico.body.data
@@ -166,7 +166,7 @@ describe("Ocorrencias - regras v3", () => {
     const t = await tokens(ctx.app);
     const id = await criarOcorrencia(t.professor);
     const status = (token: string, body: object) =>
-      request(ctx.app).patch(`/api/ocorrencias/${id}/status`).set("Authorization", `Bearer ${token}`).send(body);
+      request(ctx.app).patch(`/api/ocorrencias/${id}/status`).set("Cookie", token).send(body);
 
     await status(t.coordenador, { status: "EM_ANALISE" }).expect(200);
     // Ainda nao resolvida: ninguem devolve.
@@ -186,7 +186,7 @@ describe("Ocorrencias - regras v3", () => {
 
     const historico = await request(ctx.app)
       .get(`/api/ocorrencias/${id}/historico`)
-      .set("Authorization", `Bearer ${t.coordenador}`)
+      .set("Cookie", t.coordenador)
       .expect(200);
     expect(historico.body.data.map((h: { observacao: string | null }) => h.observacao)).toContain(
       "Falta contato com a familia."
@@ -205,7 +205,7 @@ describe("Ocorrencias - regras v3", () => {
     // Caracteres de controle -> 400.
     await request(ctx.app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .send({
         alunoId: ctx.ids.aluno,
         categoria: "Desrespeito",
@@ -218,7 +218,7 @@ describe("Ocorrencias - regras v3", () => {
     // HTML e removido antes de persistir.
     const response = await request(ctx.app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${t.professor}`)
+      .set("Cookie", t.professor)
       .send({
         alunoId: ctx.ids.aluno,
         categoria: "Desrespeito",

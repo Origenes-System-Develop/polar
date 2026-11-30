@@ -22,6 +22,7 @@ function usuarioDemo(email: string): Usuario {
     ativo: true,
     precisaTrocarSenha: false,
     tentativasLoginInvalidas: 0,
+    versaoToken: 0,
     bloqueadoAte: null,
     ultimoLoginEm: null,
     criadoEm: now,
@@ -46,12 +47,12 @@ describe("Coexistencia seed/bootstrap", () => {
     });
     await auth.bootstrapAdminIfNeeded();
 
-    const adminReal = await users.findByEmailOrNome("admin@escola.real");
+    const adminReal = await users.findByEmail("admin@escola.real");
     expect(adminReal).not.toBeNull();
     expect(adminReal?.papel).toBe(PapelUsuario.ADM);
 
     // O usuario de demonstracao continua existindo, intacto.
-    const adminDemo = await users.findByEmailOrNome("admin@escola.demo");
+    const adminDemo = await users.findByEmail("admin@escola.demo");
     expect(adminDemo).not.toBeNull();
   });
 
@@ -70,7 +71,7 @@ describe("Coexistencia seed/bootstrap", () => {
 
     // O guard do seed (replicado aqui) verifica especificamente "admin@escola.demo",
     // nao "existe algum usuario" — por isso continua null, e o seed prosseguiria.
-    const seedJaAplicado = await users.findByEmailOrNome("admin@escola.demo");
+    const seedJaAplicado = await users.findByEmail("admin@escola.demo");
     expect(seedJaAplicado).toBeNull();
   });
 

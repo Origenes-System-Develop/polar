@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { OcorrenciaDetalhada } from "../../services/domain";
+import type { LinhaRelatorio } from "../../services/domain";
 import { ocorrenciasParaCsv } from "./csv";
 
-const base: OcorrenciaDetalhada = {
+const base: LinhaRelatorio = {
   id: "o1",
   alunoId: "a1",
+  envolvidos: [{ alunoId: "a1", papel: "NAO_INFORMADO" }],
   aluno: "Estudante 01",
   turma: "8A",
   categoria: "Atraso",
@@ -20,19 +21,28 @@ const base: OcorrenciaDetalhada = {
 };
 
 describe("ocorrenciasParaCsv", () => {
-  it("gera cabecalho e linha com ; e BOM", () => {
-    const [cabecalho, linha] = ocorrenciasParaCsv([base]).split("\r\n");
-    expect(cabecalho).toBe("﻿Data;Aluno;Turma;Bimestre;Categoria;Prioridade;Status;Descrição;Local;Testemunhas");
-    expect(linha).toMatch(/;Estudante 01;8A;2;Atraso;Alta;Em análise;Chegou atrasado\.;Portao;$/);
+  it("por padrao sai sem descricao, local e testemunhas", () => {
+    const csv = ocorrenciasParaCsv([base]);
+    const [cabecalho, linha] = csv.split("\r\n");
+    expect(cabecalho).toBe("﻿Data;Registro;Aluno;Turma;Bimestre;Categoria;Papel do aluno;Prioridade;Status");
+    expect(linha).toMatch(/;o1;Estudante 01;8A;2;Atraso;Não informado;Alta;Em análise$/);
+    expect(csv).not.toContain("Chegou atrasado.");
+    expect(csv).not.toContain("Portao");
+  });
+
+  it("na exportacao completa leva tambem o texto livre", () => {
+    const [cabecalho, linha] = ocorrenciasParaCsv([base], true).split("\r\n");
+    expect(cabecalho).toBe("﻿Data;Registro;Aluno;Turma;Bimestre;Categoria;Papel do aluno;Prioridade;Status;Descrição;Local;Testemunhas");
+    expect(linha).toMatch(/;o1;Estudante 01;8A;2;Atraso;Não informado;Alta;Em análise;Chegou atrasado\.;Portao;$/);
   });
 
   it("escapa aspas, ponto e virgula e quebra de linha", () => {
-    const csv = ocorrenciasParaCsv([{ ...base, descricao: 'Disse "chega"; saiu\nda sala' }]);
+    const csv = ocorrenciasParaCsv([{ ...base, descricao: 'Disse "chega"; saiu\nda sala' }], true);
     expect(csv).toContain(';"Disse ""chega""; saiu\nda sala";');
   });
 
   it("neutraliza texto que o Excel leria como formula", () => {
-    const csv = ocorrenciasParaCsv([{ ...base, testemunhas: "=HYPERLINK(\"x\")" }]);
+    const csv = ocorrenciasParaCsv([{ ...base, testemunhas: "=HYPERLINK(\"x\")" }], true);
     expect(csv).toContain(`;"'=HYPERLINK(""x"")"`);
   });
 });

@@ -25,7 +25,7 @@ A criação leva 1 a 2 minutos.
 
 O arquivo é idempotente (`CREATE TABLE IF NOT EXISTS`, `CREATE TYPE` dentro de bloco `DO`, `ON CONFLICT` no INSERT das categorias), então rodar duas vezes não quebra nada.
 
-Ao final você deve ter 9 tabelas em **Table Editor**: `users`, `turmas`, `alunos`, `categorias_ocorrencia`, `ocorrencias`, `ocorrencia_historico`, `notas`, `faltas`, `audit_logs`.
+Ao final você deve ter 15 tabelas em **Table Editor**: `users`, `turmas`, `alunos`, `alunos_turmas_historico`, `categorias_ocorrencia`, `ocorrencias`, `ocorrencia_alunos`, `ocorrencia_historico`, `notificacoes_ocorrencia`, `configuracoes`, `tentativas_login`, `recuperacao_senha`, `solicitacoes_titular`, `incidentes` e `audit_logs`. Um banco criado por versão antiga tem ainda `notas` e `faltas` (e a `keepalive`, se o passo 7 já foi feito).
 
 ## 3. Pegar a connection string
 
@@ -53,7 +53,7 @@ SEED_SENHA_PADRAO='<senha das contas de teste>' \
 pnpm seed
 ```
 
-O seed cria as quatro contas de controle, 3 turmas, 15 alunos e 12 ocorrências distribuídas nos quatro estados, com histórico coerente, notas e faltas. Ele é idempotente: se `adm@escola.polar` já existir, não faz nada.
+O seed cria as quatro contas de controle, 3 turmas, 15 alunos e 12 ocorrências distribuídas nos quatro estados, com histórico coerente. Ele é idempotente: se `adm@escola.polar` já existir, não faz nada.
 
 As 12 ocorrências ficam divididas entre dois autores — 6 do professor e 6 do ADM. É de propósito: permite demonstrar ao vivo que o professor enxerga 6 e a coordenação enxerga 12, na listagem **e** no dashboard.
 
@@ -68,6 +68,8 @@ As 12 ocorrências ficam divididas entre dois autores — 6 do professor e 6 do 
 
 Todas compartilham a senha de `SEED_SENHA_PADRAO` e entram direto, sem tela de troca de senha.
 
+Perdeu o acesso de administração? Veja [recuperação de acesso](recuperacao-de-acesso.md), que não apaga nada.
+
 ## 5. Reset das contas
 
 Para apagar todos os usuários e recriar apenas as quatro contas fixas:
@@ -76,13 +78,16 @@ Para apagar todos os usuários e recriar apenas as quatro contas fixas:
 DATABASE_URL='...' DATABASE_SSL=true SEED_SENHA_PADRAO='...' pnpm reset:usuarios
 ```
 
-**Isso apaga junto ocorrências, histórico, notas, faltas, notificações e auditoria** — tudo que referencia `users` por chave estrangeira. É uma ferramenta de reset de base de teste, não de manutenção de produção.
+**Isso apaga junto ocorrências, histórico, notificações e auditoria** — tudo que referencia `users` por chave estrangeira. Histórico e auditoria são protegidos por gatilho (só aceitam inclusões); o script pede a exceção dentro da própria transação. É uma ferramenta de reset de base de teste, não de manutenção de produção.
 
 Depois do reset, `pnpm seed` não roda: o guard do seed é a existência de `adm@escola.polar`, que o reset acabou de recriar. É o comportamento certo — o reset serve para quando você quer só as contas limpas. Para voltar a ter também os dados de demonstração, limpe tudo e rode o seed:
 
 ```sql
-TRUNCATE audit_logs, faltas, notas, ocorrencia_historico,
-         ocorrencias, alunos, turmas, users RESTART IDENTITY CASCADE;
+begin;
+set local polar.excecao = 'reset';
+truncate audit_logs, ocorrencia_historico,
+         ocorrencias, alunos, turmas, users restart identity cascade;
+commit;
 ```
 
 ## 6. Conferir
@@ -113,7 +118,36 @@ from cron.job_run_details d join cron.job j on j.jobid = d.jobid, public.keepali
 where j.jobname = 'polar-keepalive' order by d.start_time desc limit 5;
 ```
 
+Depois de aplicar uma versão nova do `schema.sql`, rodar o arquivo inteiro de novo é seguro (ele é idempotente).
+
+No mesmo SQL Editor, agende a limpeza das janelas vencidas do limite de login (a tabela vem do `schema.sql`):
+
+```sql
+select cron.schedule('polar-limpar-tentativas', '23 3 * * *',
+  $$delete from public.tentativas_login where expira_em < now()$$);
+```
+
+E a limpeza mensal da auditoria que passou do prazo definido em Configurações (sem prazo, não apaga nada):
+
+```sql
+select cron.schedule('polar-limpar-auditoria', '37 3 1 * *', $$select public.limpar_auditoria()$$);
+```
+
 O workflow `keepalive.yml` continua como alarme: se o projeto pausar mesmo assim, ele falha e o GitHub avisa por e-mail. Aí é retomar em **Project → Resume project**, e a única garantia é o plano Pro.
+
+---
+
+## Retirar as tabelas de notas e faltas
+
+Notas e faltas saíram do sistema. Num banco criado antes disso, as tabelas continuam lá. Apague-as **uma vez, só depois de publicar a versão nova** (a anterior ainda as consulta). **Não tem volta.**
+
+1. Confira o que existe e, se a escola precisar, guarde uma cópia:
+
+```sql
+select (select count(*) from notas) as notas, (select count(*) from faltas) as faltas;
+```
+
+2. Rode o conteúdo de `database/remover-notas-faltas.sql`.
 
 ---
 
@@ -143,7 +177,7 @@ psql postgresql://polar:polar@localhost:5432/polar -f database/schema.sql
 TEST_DATABASE_URL=postgresql://polar:polar@localhost:5432/polar_test pnpm --filter @pola/api test
 ```
 
-Cobre acentuação PT-BR, integridade de boolean e data, `NUMERIC` voltando como `number`, atomicidade de status + histórico e detecção de duplicata.
+Cobre acentuação PT-BR, integridade de boolean e data, atomicidade de status + histórico e detecção de duplicata.
 
 ## Problemas comuns
 

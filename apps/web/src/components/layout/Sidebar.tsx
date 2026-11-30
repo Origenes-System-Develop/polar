@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, ClipboardList, ClipboardPlus, GraduationCap, Inbox, Home, PanelLeftClose, PanelLeftOpen, Settings, Users } from "lucide-react";
+import { BarChart3, BookOpen, ClipboardList, ClipboardPlus, GraduationCap, Inbox, Home, PanelLeftClose, PanelLeftOpen, ScrollText, Settings, ShieldAlert, UserCheck, Users } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { canAccess } from "../../app/permissions";
 import { useAuth } from "../../app/providers";
@@ -16,7 +16,10 @@ const navItems = [
   { label: "Alunos", to: "/alunos", icon: GraduationCap, permission: "alunos:view" as const },
   { label: "Turmas", to: "/turmas", icon: BookOpen, permission: "turmas:view" as const },
   { label: "Usuários", to: "/usuarios", icon: Users, permission: "usuarios:senha" as const },
-  { label: "Relatórios", to: "/relatorios", icon: BarChart3, permission: "relatorios:view" as const }
+  { label: "Relatórios", to: "/relatorios", icon: BarChart3, permission: "relatorios:view" as const },
+  { label: "Pedidos sobre dados", to: "/solicitacoes", icon: UserCheck, permission: "lgpd:view" as const },
+  { label: "Incidentes", to: "/incidentes", icon: ShieldAlert, permission: "lgpd:view" as const },
+  { label: "Auditoria", to: "/auditoria", icon: ScrollText, permission: "auditoria:view" as const }
 ];
 
 export function Sidebar({ collapsed = false, onToggle }: { collapsed?: boolean; onToggle?: () => void }) {

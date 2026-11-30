@@ -11,13 +11,15 @@ const conta = (nome) => {
 async function api(caminho, { token, ...opcoes } = {}) {
   const resposta = await fetch(`${url}/api${caminho}`, {
     ...opcoes,
-    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }
+    headers: { "content-type": "application/json", ...(token ? { cookie: token } : {}) }
   });
   const corpo = await resposta.json().catch(() => ({}));
   if (!resposta.ok) throw new Error(`${opcoes.method ?? "GET"} ${caminho} -> ${resposta.status} ${corpo?.error?.message ?? ""}`);
-  return corpo;
+  // No login, "token" e o cookie de sessao ("nome=valor") que as chamadas seguintes devolvem.
+  const cookie = resposta.headers.getSetCookie()[0]?.split(";")[0];
+  return cookie ? { ...corpo, cookie } : corpo;
 }
-const entrar = async (nome) => (await api("/auth/login", { method: "POST", body: JSON.stringify(conta(nome)) })).token;
+const entrar = async (nome) => (await api("/auth/login", { method: "POST", body: JSON.stringify(conta(nome)) })).cookie;
 
 const resultados = [];
 async function passo(numero, titulo, fn) {

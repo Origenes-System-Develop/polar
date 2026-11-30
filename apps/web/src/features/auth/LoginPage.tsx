@@ -1,18 +1,28 @@
 import { LogIn } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/providers";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { MarcaPolar } from "../../components/ui/Marca";
 import { ApiError } from "../../services/api";
+import type { DadosPublicosEscola } from "../../services/domain";
+import { getEscolaPublica } from "../../services/school.service";
 import { loginRequest } from "./auth.service";
 
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { setAuthenticatedUser } = useAuth();
-  const [identifier, setIdentifier] = useState("");
+  const [email, setEmail] = useState("");
+  const [escola, setEscola] = useState<DadosPublicosEscola | null>(null);
+  const porEmail = escola?.recuperacaoPorEmail === true;
+  const encarregado = escola?.privacidade?.encarregadoEmail;
+
+  useEffect(() => {
+    // Sem resposta, fica o texto que manda procurar a direcao.
+    getEscolaPublica().then(setEscola, () => undefined);
+  }, []);
   const [senha, setSenha] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -22,7 +32,7 @@ export function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      const result = await loginRequest(identifier, senha);
+      const result = await loginRequest(email, senha);
       setAuthenticatedUser(result.user);
       const nextPath =
         typeof location.state === "object" && location.state && "from" in location.state
@@ -46,7 +56,7 @@ export function LoginPage() {
         </h1>
 
         <p>
-          O professor registra. A coordenação analisa e resolve. A direção encerra. Cada passo fica no histórico, com
+          Quem presencia registra. A coordenação analisa e resolve. A direção encerra. Cada passo fica no histórico, com
           nome, data e hora, e o histórico não é editado pelo sistema.
         </p>
 
@@ -85,9 +95,10 @@ export function LoginPage() {
 
           <form className="login-form" onSubmit={handleSubmit}>
             <Input
-              label="Usuário ou e-mail"
-              value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
+              label="E-mail"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               autoComplete="username"
             />
             <Input
@@ -108,11 +119,23 @@ export function LoginPage() {
           </form>
 
           <p className="login-access__help">
-            Esqueceu a senha? A direção da sua escola gera uma senha nova para você.
+            {porEmail ? (
+              <>
+                <Link to="/esqueci-senha">Esqueci minha senha</Link>. A direção da escola também pode gerar uma senha nova.
+              </>
+            ) : (
+              "Esqueceu a senha? A direção da sua escola gera uma senha nova para você."
+            )}
           </p>
           <p className="login-access__help">
-            <Link to="/privacidade">Privacidade e proteção de dados</Link> · <Link to="/sobre">Conheça o Polar</Link>
+            <Link to="/privacidade">Privacidade e proteção de dados</Link> · <Link to="/acessibilidade">Acessibilidade</Link> ·{" "}
+            <Link to="/sobre">Conheça o Polar</Link>
           </p>
+          {encarregado ? (
+            <p className="login-access__help">
+              Dúvidas sobre os seus dados: <a href={`mailto:${encarregado}`}>{encarregado}</a>
+            </p>
+          ) : null}
         </div>
       </section>
     </main>

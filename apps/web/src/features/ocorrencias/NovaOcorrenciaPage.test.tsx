@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test/render";
@@ -85,6 +85,79 @@ describe("NovaOcorrenciaPage", () => {
     expect(screen.getByText(DICA_DESCRICAO)).toBeVisible();
     expect(descricao).toHaveAccessibleDescription(DICA_DESCRICAO);
     expect(screen.getByLabelText(/^Testemunhas/)).toHaveAccessibleDescription("Use as iniciais ou a turma, não o nome completo.");
+  });
+
+  it("pede o papel do aluno nas categorias que a escola marcou e envia a escolha", async () => {
+    const user = userEvent.setup();
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (/\/categorias$/.test(String(input))) {
+        return new Response(JSON.stringify({ data: [{ id: "d", nome: "Discriminação", ativa: true, exigePapelAluno: true }] }), { status: 200 });
+      }
+      return original(input, init);
+    });
+    renderWithProviders(<NovaOcorrenciaPage />, ["/ocorrencias/nova"]);
+    await user.click(await screen.findByRole("option", { name: /Estudante 01/ }));
+    // Opcional ate a categoria pedir: com "nao informado" disponivel e nada marcado.
+    expect(screen.getByRole("radio", { name: "Não informado" })).not.toBeChecked();
+
+    await user.click(screen.getByRole("radio", { name: "Discriminação" }));
+    expect(screen.queryByRole("radio", { name: "Não informado" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Média" }));
+    await user.click(screen.getByRole("radio", { name: "2º bimestre" }));
+    await user.type(screen.getByLabelText(/^Local/), "Pátio");
+    await user.type(screen.getByLabelText(/^Descrição/), "Houve ofensa entre alunos no intervalo.");
+    await user.click(screen.getByRole("button", { name: /registrar/i }));
+    expect(await screen.findByText("Informe se o aluno foi autor, vítima ou envolvido.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "Vítima" }));
+    await user.click(screen.getByRole("button", { name: /registrar/i }));
+    const envio = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(envio?.[1]?.body))).toMatchObject({ categoria: "Discriminação", envolvidos: [{ alunoId: "a1", papel: "VITIMA" }] });
+  });
+
+  it("aceita varios alunos e exige o papel de cada um antes de enviar", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NovaOcorrenciaPage />, ["/ocorrencias/nova"]);
+    await user.click(await screen.findByRole("option", { name: /Estudante 01/ }));
+    await user.click(screen.getByRole("button", { name: "Adicionar outro aluno" }));
+    // Quem ja esta na lista nao aparece de novo na busca.
+    expect(screen.queryByRole("option", { name: /Estudante 01/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: /Estudante 02/ }));
+    await user.click(screen.getByRole("button", { name: "Fechar busca" }));
+
+    expect(screen.getByText(/2 alunos na ocorrência\. Falta o papel de 2\./)).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Não informado" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Atraso" }));
+    await user.click(screen.getByRole("radio", { name: "Média" }));
+    await user.click(screen.getByRole("radio", { name: "2º bimestre" }));
+    await user.type(screen.getByLabelText(/^Local/), "Pátio");
+    await user.type(screen.getByLabelText(/^Descrição/), "Chegaram atrasados depois do intervalo.");
+    const primeiro = screen.getByRole("group", { name: /Papel de Estudante 01/ });
+    await user.click(within(primeiro).getByRole("radio", { name: "Autor" }));
+    await user.click(screen.getByRole("button", { name: "Registrar" }));
+    expect(await screen.findByText("Informe o papel de Estudante 02.")).toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+
+    await user.click(within(screen.getByRole("group", { name: /Papel de Estudante 02/ })).getByRole("radio", { name: "Vítima" }));
+    await user.click(screen.getByRole("button", { name: "Registrar" }));
+    const envio = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(envio?.[1]?.body)).envolvidos).toEqual([
+      { alunoId: "a1", papel: "AUTOR" },
+      { alunoId: "a2", papel: "VITIMA" }
+    ]);
+  });
+
+  it("retirar um aluno volta ao registro de um so", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NovaOcorrenciaPage />, ["/ocorrencias/nova"]);
+    await user.click(await screen.findByRole("option", { name: /Estudante 01/ }));
+    await user.click(screen.getByRole("button", { name: "Adicionar outro aluno" }));
+    await user.click(screen.getByRole("option", { name: /Estudante 02/ }));
+    await user.click(screen.getByRole("button", { name: "Retirar Estudante 01" }));
+
+    expect(screen.getByRole("group", { name: "Papel do aluno no fato (opcional)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trocar aluno" })).toBeInTheDocument();
   });
 
   describe("moderacao da descricao", () => {

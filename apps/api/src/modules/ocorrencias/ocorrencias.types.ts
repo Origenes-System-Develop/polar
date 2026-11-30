@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATEGORIAS_OCORRENCIA, PrioridadeOcorrencia, StatusOcorrencia } from "../../shared/domain.js";
+import { PapelAluno, PrioridadeOcorrencia, StatusOcorrencia } from "../../shared/domain.js";
 
 function normalizePrioridade(value: unknown): unknown {
   if (value === undefined || value === null) {
@@ -29,7 +29,8 @@ function removerHtml(value: string): string {
   return value.replace(/<[^>]*>/g, "").trim();
 }
 
-const categoria = z.enum(CATEGORIAS_OCORRENCIA, { message: "Escolha uma categoria da lista." });
+// Aqui so a forma: quem confere se esta na lista do banco e o servico.
+const categoria = z.string().trim().min(1, "Escolha uma categoria da lista.").max(120);
 
 function textoLimpo(max: number) {
   return z
@@ -40,15 +41,34 @@ function textoLimpo(max: number) {
     .transform(removerHtml);
 }
 
-export const createOcorrenciaSchema = z.object({
-  alunoId: z.string().trim().min(1, "Aluno e obrigatorio."),
+// Sem limite de alunos por ocorrencia.
+const envolvidos = z
+  .array(
+    z.object({
+      alunoId: z.string().trim().min(1, "Aluno e obrigatorio."),
+      papel: z.nativeEnum(PapelAluno).default(PapelAluno.NAO_INFORMADO)
+    })
+  )
+  .min(1, "Aluno e obrigatorio.");
+
+const camposDoRegistro = z.object({
+  // Atalho para um aluno so; com `envolvidos`, e ele que vale.
+  alunoId: z.string().trim().min(1, "Aluno e obrigatorio.").optional(),
+  envolvidos: envolvidos.optional(),
   categoria,
   prioridade: z.preprocess(normalizePrioridade, z.nativeEnum(PrioridadeOcorrencia)),
   descricao: textoLimpo(2000).pipe(z.string().min(10, "Descricao deve ter pelo menos 10 caracteres.")),
   local: textoLimpo(160).optional(),
   testemunhas: textoLimpo(240).optional(),
+  papelAluno: z.nativeEnum(PapelAluno).optional(),
   bimestre: z.coerce.number().int().min(1).max(4),
   confirmarModeracao: z.boolean().optional()
+});
+
+export const createOcorrenciaSchema = camposDoRegistro.superRefine((dados, contexto) => {
+  if (!dados.alunoId && !dados.envolvidos) {
+    contexto.addIssue({ code: z.ZodIssueCode.custom, path: ["alunoId"], message: "Aluno e obrigatorio." });
+  }
 });
 
 export const updateOcorrenciaSchema = z.object({
@@ -57,8 +77,17 @@ export const updateOcorrenciaSchema = z.object({
   descricao: textoLimpo(2000).pipe(z.string().min(10)).optional(),
   local: textoLimpo(160).optional(),
   testemunhas: textoLimpo(240).optional(),
+  papelAluno: z.nativeEnum(PapelAluno).optional(),
+  // A lista completa, ja com quem entra e quem sai.
+  envolvidos: envolvidos.optional(),
   confirmarModeracao: z.boolean().optional()
 });
+
+export const retificacaoSchema = z.object({
+  texto: textoLimpo(500).pipe(z.string().min(10, "Escreva a retificacao com pelo menos 10 caracteres."))
+});
+
+export const resumoConvivaSchema = z.object({ comRelato: z.boolean().default(false) });
 
 export const updateStatusSchema = z.object({
   status: z.nativeEnum(StatusOcorrencia),

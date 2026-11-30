@@ -14,9 +14,11 @@ const semTecnico = { oferece: false, serieInicial: 1, serieFinal: 3, cursos: [] 
 
 // GET /escola devolve os dados; o PUT devolve o que a API devolveria.
 function apiDaEscola(aoSalvar: (url: string, corpo: unknown) => Response) {
-  return vi.fn((url: string, opcoes?: RequestInit) =>
-    Promise.resolve(opcoes?.method === "PUT" ? aoSalvar(url, JSON.parse(String(opcoes.body))) : resposta({ data: { nome: "Escola Antiga", cursosTecnicos: semTecnico } }))
-  );
+  return vi.fn((url: string, opcoes?: RequestInit) => {
+    if (opcoes?.method === "PUT") return Promise.resolve(aoSalvar(url, JSON.parse(String(opcoes.body))));
+    if (url.includes("/categorias")) return Promise.resolve(resposta({ data: [] }));
+    return Promise.resolve(resposta({ data: { nome: "Escola Antiga", cursosTecnicos: semTecnico } }));
+  });
 }
 
 describe("ConfiguracoesPage", () => {

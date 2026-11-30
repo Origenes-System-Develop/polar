@@ -1,21 +1,25 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { Download } from "lucide-react";
+import { canAccess } from "../../app/permissions";
+import { useAuth } from "../../app/providers";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { Button } from "../../components/ui/Button";
+import { baixarDadosDoAluno } from "../lgpd/lgpd.service";
 import { Card } from "../../components/ui/Card";
 import { Carregando } from "../../components/ui/Carregando";
 import { Table } from "../../components/ui/Table";
 import { Tabs } from "../../components/ui/Tabs";
-import type { AlunoDetalhado, AlunoTurmaHistorico, Falta, Nota, OcorrenciaDetalhada, Turma } from "../../services/domain";
-import { getAlunoDetalhado, listFaltasByAluno, listHistoricoTurmas, listNotasByAluno, listOcorrenciasDetalhadas, listTurmas } from "../../services/school.service";
+import { PAPEL_ALUNO_LABEL, type AlunoDetalhado, type AlunoTurmaHistorico, type OcorrenciaDetalhada, type Turma } from "../../services/domain";
+import { getAlunoDetalhado, listHistoricoTurmas, listOcorrenciasDetalhadas, listTurmas } from "../../services/school.service";
 import { PrioridadeBadge, StatusBadge } from "../ocorrencias/status";
 
 export function PerfilAlunoPage() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [active, setActive] = useState("ocorrencias");
   const [aluno, setAluno] = useState<AlunoDetalhado | null>(null);
   const [ocorrencias, setOcorrencias] = useState<OcorrenciaDetalhada[]>([]);
-  const [notas, setNotas] = useState<Nota[]>([]);
-  const [faltas, setFaltas] = useState<Falta[]>([]);
   const [historicoTurmas, setHistoricoTurmas] = useState<AlunoTurmaHistorico[]>([]);
   const [turmas, setTurmas] = useState<Turma[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,19 +31,15 @@ export function PerfilAlunoPage() {
     async function load() {
       if (!id) return;
       try {
-        const [nextAluno, nextOcorrencias, nextNotas, nextFaltas, nextHistoricoTurmas, nextTurmas] = await Promise.all([
+        const [nextAluno, nextOcorrencias, nextHistoricoTurmas, nextTurmas] = await Promise.all([
           getAlunoDetalhado(id),
           listOcorrenciasDetalhadas(),
-          listNotasByAluno(id),
-          listFaltasByAluno(id),
           listHistoricoTurmas(id),
           listTurmas()
         ]);
         if (!activeRequest) return;
         setAluno(nextAluno);
-        setOcorrencias(nextOcorrencias.filter((item) => item.alunoId === id));
-        setNotas(nextNotas);
-        setFaltas(nextFaltas);
+        setOcorrencias(nextOcorrencias.filter((item) => item.envolvidos.some((envolvido) => envolvido.alunoId === id)));
         setHistoricoTurmas(nextHistoricoTurmas);
         setTurmas(nextTurmas);
         setError("");
@@ -89,7 +89,20 @@ export function PerfilAlunoPage() {
       <PageHeader title={aluno.nome} breadcrumb={[{ label: "Início", to: "/" }, { label: "Alunos", to: "/alunos" }, { label: aluno.nome }]} />
       <div className="page-grid">
         {error ? <Card className="state-message state-message--danger">{error}</Card> : null}
-        <Card title="Dados do aluno">
+        <Card
+          title="Dados do aluno"
+          action={
+            canAccess(user?.papel, "lgpd:view") ? (
+              <Button
+                variant="secondary"
+                icon={<Download size={16} />}
+                onClick={() => void baixarDadosDoAluno(aluno.id).then(() => setError(""), (falha: unknown) => setError(falha instanceof Error ? falha.message : "Não foi possível exportar os dados."))}
+              >
+                Exportar dados do aluno
+              </Button>
+            ) : null
+          }
+        >
           <div className="grid-3">
             <p>
               <strong>Matrícula:</strong> {aluno.matricula}
@@ -115,35 +128,13 @@ export function PerfilAlunoPage() {
                     data={ocorrencias}
                     columns={[
                       { key: "categoria", header: "Categoria", render: (item) => item.categoria },
+                      {
+                        key: "papel",
+                        header: "Papel",
+                        render: (item) => PAPEL_ALUNO_LABEL[item.envolvidos.find((e) => e.alunoId === id)?.papel ?? "NAO_INFORMADO"]
+                      },
                       { key: "prioridade", header: "Prioridade", render: (item) => <PrioridadeBadge prioridade={item.prioridade} /> },
                       { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} /> }
-                    ]}
-                  />
-                )
-              },
-              {
-                id: "notas",
-                label: "Notas",
-                content: (
-                  <Table
-                    data={notas}
-                    columns={[
-                      { key: "disciplina", header: "Disciplina", render: (item) => item.disciplina },
-                      { key: "etapa", header: "Etapa", render: (item) => item.etapa },
-                      { key: "valor", header: "Valor", render: (item) => item.valor.toFixed(1) }
-                    ]}
-                  />
-                )
-              },
-              {
-                id: "faltas",
-                label: "Faltas",
-                content: (
-                  <Table
-                    data={faltas}
-                    columns={[
-                      { key: "data", header: "Data", render: (item) => item.data },
-                      { key: "justificativa", header: "Justificativa", render: (item) => item.justificativa ?? "Sem justificativa" }
                     ]}
                   />
                 )

@@ -9,12 +9,13 @@ import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
 import { Table } from "../../components/ui/Table";
 import {
-  CATEGORIAS_OCORRENCIA,
+  PAPEL_ALUNO_LABEL,
   PRIORIDADES_OCORRENCIA,
   PRIORIDADE_PESO,
   type OcorrenciaDetalhada
 } from "../../services/domain";
 import { useAuth } from "../../app/providers";
+import { listCategorias } from "../../services/school.service";
 import { listOcorrenciasDetalhadas } from "./ocorrencias.service";
 import { DiasEmAberto } from "./DiasEmAberto";
 import { statusPendentes } from "./pendencias";
@@ -38,8 +39,15 @@ export function OcorrenciasListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [lista, setLista] = useState<string[]>([]);
+
   useEffect(() => {
     let active = true;
+    // Sem a lista, o filtro mostra as categorias que aparecem nos registros.
+    listCategorias().then(
+      (nomes) => active && setLista(nomes),
+      () => undefined
+    );
 
     async function load() {
       try {
@@ -62,10 +70,10 @@ export function OcorrenciasListPage() {
     };
   }, []);
 
-  // Inclui categorias antigas (texto livre) que ainda existam nos registros.
+  // A lista da escola mais as categorias que so existem em registros antigos.
   const categorias = useMemo(
-    () => [...new Set<string>([...CATEGORIAS_OCORRENCIA, ...ocorrencias.map((item) => item.categoria)])],
-    [ocorrencias]
+    () => [...new Set<string>([...lista, ...ocorrencias.map((item) => item.categoria)])],
+    [lista, ocorrencias]
   );
 
   const filtered = useMemo(
@@ -73,7 +81,7 @@ export function OcorrenciasListPage() {
       ocorrencias
         .filter(
           (item) =>
-            item.aluno.toLowerCase().includes(aluno.toLowerCase()) &&
+            item.alunos.some((envolvido) => envolvido.nome.toLowerCase().includes(aluno.toLowerCase())) &&
             (!status || item.status === status) &&
             (pendentes.length === 0 || pendentes.includes(item.status)) &&
             (!prioridade || item.prioridade === prioridade) &&
@@ -90,7 +98,7 @@ export function OcorrenciasListPage() {
   return (
     <>
       <PageHeader
-        title={user?.papel === "PROFESSOR" ? "Minhas ocorrências" : "Ocorrências"}
+        title={user?.papel === "PROFESSOR" || user?.papel === "FUNCIONARIO" ? "Minhas ocorrências" : "Ocorrências"}
         breadcrumb={[{ label: "Início", to: "/" }, { label: "Ocorrências" }]}
         actions={
           <Link to="/ocorrencias/nova">
@@ -190,7 +198,14 @@ export function OcorrenciasListPage() {
                     </Link>
                   )
                 },
-                { key: "categoria", header: "Categoria", render: (item) => item.categoria },
+                {
+                  key: "categoria",
+                  header: "Categoria",
+                  render: (item) =>
+                    item.alunos.length === 1 && item.alunos[0]!.papel !== "NAO_INFORMADO"
+                      ? `${item.categoria} (aluno: ${PAPEL_ALUNO_LABEL[item.alunos[0]!.papel].toLowerCase()})`
+                      : item.categoria
+                },
                 { key: "status", header: "Status", render: (item) => <StatusBadge status={item.status} /> },
                 { key: "prioridade", header: "Prioridade", render: (item) => <PrioridadeBadge prioridade={item.prioridade} /> },
                 {

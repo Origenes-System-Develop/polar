@@ -8,30 +8,30 @@ describe("FE-09, FE-10, BE-03, BD-05 e BE-01", () => {
     const auth = await tokens(app);
     await request(app)
       .put("/api/escola/cursos-tecnicos")
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({ oferece: true, serieInicial: 1, serieFinal: 3, cursos: ["Informática"] })
       .expect(200);
     const turma = await request(app)
       .post("/api/turmas")
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({ nome: "9T", anoLetivo: 2026, turno: "Tarde", tipoEnsino: "TECNICO", curso: "Informática", serie: 1 })
       .expect(201);
 
     const aluno = await request(app)
       .post("/api/alunos")
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({ nome: "Aluno Técnico", matricula: "2026999", turmaId: turma.body.data.id })
       .expect(201);
 
     const ocorrencia = await request(app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ alunoId: aluno.body.data.id, categoria: "Atraso", prioridade: "MEDIA", descricao: "Atraso em aula técnica.", bimestre: 1  })
       .expect(201);
 
     const notificacoes = await request(app)
       .get(`/api/ocorrencias/${ocorrencia.body.data.id}/notificacoes`)
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .expect(200);
 
     expect(notificacoes.body.data.map((item: { destinatario: string }) => item.destinatario).sort()).toEqual([
@@ -47,7 +47,7 @@ describe("FE-09, FE-10, BE-03, BD-05 e BE-01", () => {
 
     await request(app)
       .post("/api/turmas/copiar-ano")
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .send({
         anoOrigem: 2026,
         anoDestino: 2027,
@@ -57,7 +57,7 @@ describe("FE-09, FE-10, BE-03, BD-05 e BE-01", () => {
 
     const historico = await request(app)
       .get(`/api/alunos/${ids.aluno}/historico-turmas`)
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .expect(200);
 
     expect(historico.body.data.map((item: { anoLetivo: number }) => item.anoLetivo).sort()).toEqual([2026, 2027]);
@@ -69,20 +69,20 @@ describe("FE-09, FE-10, BE-03, BD-05 e BE-01", () => {
 
     await request(app)
       .post("/api/ocorrencias")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .send({ alunoId: ids.aluno, categoria: "Desrespeito", prioridade: "ALTA", descricao: "Ocorrência para painel e relatório.", bimestre: 1 })
       .expect(201);
 
     const movimentacoes = await request(app)
       .get("/api/dashboard/movimentacoes-recentes")
-      .set("Authorization", `Bearer ${auth.professor}`)
+      .set("Cookie", auth.professor)
       .expect(200);
     expect(movimentacoes.body.data).toHaveLength(1);
     expect(movimentacoes.body.data[0].usuarioNome).toBe("Professor");
 
     const relatorio = await request(app)
       .get(`/api/relatorios/ocorrencias?turmaId=${ids.turma}`)
-      .set("Authorization", `Bearer ${auth.adm}`)
+      .set("Cookie", auth.adm)
       .expect(200);
     expect(relatorio.body.data.total).toBe(1);
     expect(relatorio.body.data.byTurma).toEqual([{ nome: "8A", total: 1 }]);

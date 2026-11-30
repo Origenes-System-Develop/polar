@@ -74,6 +74,25 @@ jobs:
       - name: End-to-end (PostgreSQL)
         run: node scripts/e2e.mjs "$GITHUB_WORKSPACE" postgresql://polar:polar@localhost:5432/polar_e2e
 
+      # axe-core nas telas principais, em quatro janelas; falha com qualquer violacao. As
+      # ferramentas ficam fora do projeto e usam o Chrome que ja vem no runner.
+      - name: Acessibilidade (axe-core)
+        run: |
+          mkdir -p "$RUNNER_TEMP/a11y"
+          cd "$RUNNER_TEMP/a11y"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright-core@1.65.1 axe-core@4.10.2
+          cd "$GITHUB_WORKSPACE"
+          node scripts/acessibilidade.mjs "$RUNNER_TEMP/a11y"
+
+      - name: Guardar resultado da acessibilidade
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acessibilidade
+          path: a11y-saida/acessibilidade.json
+          if-no-files-found: ignore
+
       - name: Guardar resultados do end-to-end
         if: always()
         uses: actions/upload-artifact@v4
