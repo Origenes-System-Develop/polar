@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CATEGORIAS_OCORRENCIA, type DatabaseState } from "../domain.js";
+import { CATEGORIAS_COM_PAPEL_OBRIGATORIO, CATEGORIAS_OCORRENCIA, PapelAluno, type DatabaseState, type Ocorrencia } from "../domain.js";
 
 export interface DatabaseClient {
   read(): Promise<DatabaseState>;
@@ -31,12 +31,35 @@ export function createInitialState(): DatabaseState {
     auditLogs: [],
     configuracoes: {},
     tentativasLogin: {},
-    categorias: CATEGORIAS_OCORRENCIA.map((nome) => ({ id: nome, nome, ativa: true })),
+    categorias: CATEGORIAS_OCORRENCIA.map((nome) => ({
+      id: nome,
+      nome,
+      ativa: true,
+      exigePapelAluno: CATEGORIAS_COM_PAPEL_OBRIGATORIO.includes(nome)
+    })),
     linksCiencia: {},
     recuperacoesSenha: [],
     solicitacoes: [],
     incidentes: []
   };
+}
+
+// Arquivos anteriores tinham um aluno por ocorrencia, com a ciencia nela: mesma migracao do
+// database/schema.sql.
+function comEnvolvidos(ocorrencia: Ocorrencia): Ocorrencia {
+  if (ocorrencia.envolvidos?.length) return ocorrencia;
+  const { cienciaEm, papelAluno, ...resto } = ocorrencia as Ocorrencia & { cienciaEm?: string | null; papelAluno?: PapelAluno };
+  return {
+    ...resto,
+    envolvidos: [{ alunoId: resto.alunoId, papel: papelAluno ?? PapelAluno.NAO_INFORMADO, cienciaEm: cienciaEm ?? null }]
+  };
+}
+
+function linksPorAluno(links: DatabaseState["linksCiencia"], ocorrencias: Ocorrencia[]): DatabaseState["linksCiencia"] {
+  const alunoDe = new Map(ocorrencias.map((o) => [o.id, o.alunoId]));
+  return Object.fromEntries(
+    Object.entries(links).map(([chave, link]) => [chave.includes(":") ? chave : `${chave}:${alunoDe.get(chave) ?? ""}`, link])
+  );
 }
 
 function normalizeState(input: Partial<DatabaseState> | null): DatabaseState {
@@ -50,7 +73,7 @@ function normalizeState(input: Partial<DatabaseState> | null): DatabaseState {
     turmas: Array.isArray(input.turmas) ? input.turmas : base.turmas,
     alunos: Array.isArray(input.alunos) ? input.alunos : base.alunos,
     alunosTurmasHistorico: Array.isArray(input.alunosTurmasHistorico) ? input.alunosTurmasHistorico : base.alunosTurmasHistorico,
-    ocorrencias: Array.isArray(input.ocorrencias) ? input.ocorrencias : base.ocorrencias,
+    ocorrencias: Array.isArray(input.ocorrencias) ? input.ocorrencias.map(comEnvolvidos) : base.ocorrencias,
     ocorrenciaHistorico: Array.isArray(input.ocorrenciaHistorico)
       ? input.ocorrenciaHistorico
       : base.ocorrenciaHistorico,
@@ -62,8 +85,13 @@ function normalizeState(input: Partial<DatabaseState> | null): DatabaseState {
     auditLogs: Array.isArray(input.auditLogs) ? input.auditLogs : base.auditLogs,
     configuracoes: input.configuracoes && typeof input.configuracoes === "object" ? input.configuracoes : base.configuracoes,
     tentativasLogin: input.tentativasLogin && typeof input.tentativasLogin === "object" ? input.tentativasLogin : base.tentativasLogin,
-    categorias: Array.isArray(input.categorias) ? input.categorias : base.categorias,
-    linksCiencia: input.linksCiencia && typeof input.linksCiencia === "object" ? input.linksCiencia : base.linksCiencia,
+    categorias: Array.isArray(input.categorias)
+      ? input.categorias.map((c) => ({ ...c, exigePapelAluno: c.exigePapelAluno ?? CATEGORIAS_COM_PAPEL_OBRIGATORIO.includes(c.nome) }))
+      : base.categorias,
+    linksCiencia:
+      input.linksCiencia && typeof input.linksCiencia === "object"
+        ? linksPorAluno(input.linksCiencia, input.ocorrencias ?? [])
+        : base.linksCiencia,
     recuperacoesSenha: Array.isArray(input.recuperacoesSenha) ? input.recuperacoesSenha : base.recuperacoesSenha,
     solicitacoes: Array.isArray(input.solicitacoes) ? input.solicitacoes : base.solicitacoes,
     incidentes: Array.isArray(input.incidentes) ? input.incidentes : base.incidentes

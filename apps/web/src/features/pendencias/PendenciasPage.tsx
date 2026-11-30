@@ -8,6 +8,7 @@ import { Carregando } from "../../components/ui/Carregando";
 import { Tabs } from "../../components/ui/Tabs";
 import type { OcorrenciaDetalhada } from "../../services/domain";
 import { DiasEmAberto } from "../ocorrencias/DiasEmAberto";
+import { ehDaDirecao } from "../ocorrencias/pendencias";
 import { PrioridadeBadge, StatusBadge } from "../ocorrencias/status";
 import { usePendencias } from "./usePendencias";
 import "./pendencias.css";
@@ -16,7 +17,7 @@ export function PendenciasPage() {
   const { user } = useAuth();
   const { itens, naoVistas, vistas, carregando, marcarVistas, desmarcarVistas } = usePendencias();
   const [aba, setAba] = useState("novas");
-  const diretor = user?.papel === "DIRETOR";
+  const diretor = ehDaDirecao(user?.papel);
 
   function lista(dados: OcorrenciaDetalhada[], vazio: { titulo: string; texto: string }) {
     if (carregando) return <Carregando texto="Carregando..." linhas={3} />;

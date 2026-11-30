@@ -15,6 +15,17 @@ quem entrava com o nome passa a entrar com o e-mail.
 
 ### Adicionado
 
+- Vários alunos na mesma ocorrência, sem limite, cada um com o papel no fato. Com mais de um, o papel de todos
+  é obrigatório. O autor pode incluir e retirar alunos enquanto a ocorrência estiver registrada.
+- Cada responsável recebe o próprio aviso e link de ciência e vê só o nome do próprio aluno. Apagar os dados
+  de um aluno retira as menções a ele; o texto só sai inteiro quando todos os envolvidos forem apagados.
+- Planilha e CSV com uma linha por aluno e a coluna "Registro"; os totais contam a ocorrência uma vez.
+- Perfis Funcionário, Vice-coordenação e Vice-direção. Funcionário registra e vê só o que registrou; os vices
+  têm as mesmas permissões do titular. Coordenação e direção passam a registrar ocorrências.
+- Quem registrou não analisa, resolve nem encerra a própria ocorrência quando há outra conta ativa da mesma
+  função; sendo a única, pode tratar, e o histórico marca "por quem registrou".
+- Campo "papel do aluno no fato" (autor, vítima, envolvido ou não informado), obrigatório na categoria de
+  discriminação; o ADM escolhe em quais categorias ele é pedido. Sai nas planilhas e no arquivo do aluno.
 - `scripts/e2e.mjs --url`: o roteiro ponta a ponta roda contra um ambiente de teste publicado
   (`docs/deploy/ambiente-de-teste.md`); recusa o endereço de produção.
 - Acessibilidade: auditoria com axe-core no CI (25 telas em quatro janelas, falha com qualquer violação),
@@ -59,6 +70,11 @@ quem entrava com o nome passa a entrar com o e-mail.
 - Apagar dados pessoais do aluno passa a incluir observações do histórico, justificativas de falta e menções
   ao nome e à matrícula em outras ocorrências e na auditoria, numa transação só.
 - A auditoria deixa de guardar o e-mail do primeiro administrador, e os e-mails antigos são removidos.
+
+### Removido
+
+- Notas e faltas: as rotas `/api/notas` e `/api/faltas` e as abas na ficha do aluno saem do sistema. As tabelas
+  e o que já estava gravado ficam no banco e continuam na exportação dos dados do aluno e na anonimização.
 
 ### Corrigido
 

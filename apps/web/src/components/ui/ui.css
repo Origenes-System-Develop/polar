@@ -884,6 +884,54 @@
 
 /* ---------- Escolha de aluno ---------- */
 
+.envolvidos {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.envolvidos__lista,
+.envolvidos__resumo {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.envolvidos__item {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.envolvidos__titulo {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: 1rem;
+}
+
+.envolvidos__resumo {
+  gap: 0;
+  margin-bottom: var(--space-3);
+}
+
+.envolvidos__resumo li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border-input);
+}
+
+.envolvidos__ciencia {
+  border-top: 1px solid var(--color-border-input);
+}
+
+.envolvidos__ciencia summary {
+  cursor: pointer;
+  padding: var(--space-3) 0;
+  font-weight: 700;
+}
+
 .busca-aluno {
   display: grid;
   gap: var(--space-3);
@@ -1130,7 +1178,18 @@
   list-style: none;
 }
 
+.categorias-lista li > span {
+  flex: 1 1 14rem;
+}
+
+.categorias-lista__papel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .categorias-lista li {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -32,6 +32,7 @@ const TABELAS_DEPENDENTES = [
   "incidentes",
   "ocorrencia_historico",
   "notificacoes_ocorrencia",
+  "ocorrencia_alunos",
   "notas",
   "faltas",
   "audit_logs",

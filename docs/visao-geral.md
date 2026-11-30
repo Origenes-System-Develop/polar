@@ -16,7 +16,7 @@ Nas escolas públicas de ensino médio/técnico, o registro de ocorrências disc
 O POLAR digitaliza o processo institucional de ocorrências em um fluxo único que não pode ser burlado:
 
 ```text
-PROFESSOR registra → COORDENAÇÃO analisa e resolve → DIREÇÃO encerra
+QUEM PRESENCIA registra → COORDENAÇÃO analisa e resolve → DIREÇÃO encerra
 ```
 
 Cada ação gera um registro de **histórico imutável** (append-only). O valor central do sistema é o **histórico permanente por aluno**, que permite à gestão identificar reincidência e agir com base em dados.
@@ -27,9 +27,10 @@ O nome evoluiu ao longo do projeto: PM-GPO → Acta → P.O.L.A → **POLAR** (n
 
 | Papel | Pode | Não pode |
 | --- | --- | --- |
-| `PROFESSOR` | Registrar ocorrência; consultar/editar **as próprias** (edição só em `REGISTRADA`); registrar notas e faltas | Alterar status; ver ocorrências de outros professores |
-| `COORDENADOR` | Ver todas; `REGISTRADA→EM_ANALISE`; `EM_ANALISE→RESOLVIDA` (com observação); relatórios operacionais | Encerrar; pular etapas; editar histórico |
-| `DIRETOR` | Ver todas; `RESOLVIDA→ENCERRADA` (com observação); relatórios gerais | Analisar/resolver; editar histórico |
+| `PROFESSOR` | Registrar ocorrência; consultar/editar **as próprias** (edição só em `REGISTRADA`) | Alterar status; ver ocorrências de outras pessoas |
+| `FUNCIONARIO` | O mesmo que o professor | O mesmo que o professor |
+| `COORDENADOR`, `VICE_COORDENADOR` | Registrar; ver todas; `REGISTRADA→EM_ANALISE`; `EM_ANALISE→RESOLVIDA` (com observação); relatórios operacionais | Encerrar; pular etapas; editar histórico |
+| `DIRETOR`, `VICE_DIRETOR` | Registrar; ver todas; `RESOLVIDA→ENCERRADA` (com observação); relatórios gerais | Analisar/resolver; editar histórico |
 | `ADM` | Gerir usuários, turmas, alunos, configurações e auditoria | Alterar status de ocorrência; editar ocorrência de terceiros |
 
 ## 4. Escopo
@@ -49,7 +50,7 @@ O nome evoluiu ao longo do projeto: PM-GPO → Acta → P.O.L.A → **POLAR** (n
 
 ### Desejável (entregue como bônus)
 
-Dashboard de indicadores, filtros combinados, notas e faltas, notificações internas, relatórios, auditoria de ações, observação/encaminhamento nas transições, deploy público.
+Dashboard de indicadores, filtros combinados, notificações internas, relatórios, auditoria de ações, observação/encaminhamento nas transições, deploy público.
 
 ### Fora de escopo
 

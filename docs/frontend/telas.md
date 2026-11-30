@@ -8,7 +8,7 @@
 | Nova ocorrencia | `/ocorrencias/nova` | Registrar ocorrencia | `ocorrencias:create` |
 | Detalhe da ocorrencia | `/ocorrencias/:id` | Ver dados, status, descricao e historico | `ocorrencias:view` |
 | Gestao de alunos | `/alunos` | Buscar alunos e acessar historico | `alunos:view` |
-| Perfil do aluno | `/alunos/:id` | Ver ocorrencias, notas e faltas | `alunos:view` |
+| Perfil do aluno | `/alunos/:id` | Ver ocorrencias e historico de turmas | `alunos:view` |
 | Gestao de turmas | `/turmas` | Listar turmas e permitir edicao por perfil | `turmas:view` |
 | Gestao de usuarios | `/usuarios` | Criar e acompanhar usuarios | `usuarios:manage` |
 | Relatorios | `/relatorios` | Consultar indicadores e filtros | `relatorios:view` |

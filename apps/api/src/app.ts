@@ -15,9 +15,7 @@ import { usersRoutes } from "./modules/users/users.routes.js";
 import { turmasRoutes } from "./modules/turmas/turmas.routes.js";
 import { alunosRoutes } from "./modules/alunos/alunos.routes.js";
 import { ocorrenciasRoutes } from "./modules/ocorrencias/ocorrencias.routes.js";
-import { notasRoutes } from "./modules/notas/notas.routes.js";
 import { escolaRoutes } from "./modules/escola/escola.routes.js";
-import { faltasRoutes } from "./modules/faltas/faltas.routes.js";
 import { dashboardRoutes } from "./modules/dashboard/dashboard.routes.js";
 import { relatoriosRoutes } from "./modules/relatorios/relatorios.routes.js";
 import { auditoriaRoutes } from "./modules/auditoria/auditoria.routes.js";
@@ -104,8 +102,6 @@ export async function createApp(options: CreateAppOptions = {}) {
   app.use("/api/turmas", turmasRoutes(container.services));
   app.use("/api/alunos", alunosRoutes(container.services));
   app.use("/api/ocorrencias", ocorrenciasRoutes(container.services));
-  app.use("/api/notas", notasRoutes(container.services));
-  app.use("/api/faltas", faltasRoutes(container.services));
   app.use("/api/dashboard", dashboardRoutes(container.services));
   app.use("/api/relatorios", relatoriosRoutes(container.services));
   app.use("/api/auditoria", auditoriaRoutes(container.services));

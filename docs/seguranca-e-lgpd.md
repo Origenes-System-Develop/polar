@@ -66,6 +66,6 @@ Recomendação ao cliente: manter registros pelo período de vida escolar do alu
 ### O que o sistema deliberadamente NÃO faz (redução de risco)
 
 - Não expõe dados a alunos nem responsáveis (não são usuários).
-- A única saída de dados é o e-mail de encaminhamento de ocorrência (SMTP configurado pela escola, desligado sem `SMTP_HOST`). Vai para coordenação, direção e o e-mail do responsável cadastrado no aluno. O e-mail ao responsável traz nome do aluno e data, nunca a descrição, e só mostra a categoria se a escola ligar a opção; sai a partir da prioridade configurada (padrão: média). A equipe recebe nome, categoria, prioridade e o link, sem o nome no assunto. O link de ciência vence em 30 dias e pode ser trocado. Não há SMS, push nem outras APIs de terceiros.
+- A única saída de dados é o e-mail de encaminhamento de ocorrência (SMTP configurado pela escola, desligado sem `SMTP_HOST`). Vai para coordenação, direção e o e-mail do responsável cadastrado no aluno. O e-mail ao responsável traz nome do aluno e data, nunca a descrição, e só mostra a categoria se a escola ligar a opção; sai a partir da prioridade configurada (padrão: média). A equipe recebe nome, categoria, prioridade e o link, sem o nome no assunto. Com vários alunos, cada responsável recebe um e-mail e um link só sobre o próprio aluno. O link de ciência vence em 30 dias e pode ser trocado. Não há SMS, push nem outras APIs de terceiros.
 - Não usa IA sobre dados de alunos.
 - Não publica ranking ou comparação entre alunos.

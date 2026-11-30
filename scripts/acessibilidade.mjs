@@ -116,8 +116,16 @@ async function preparar() {
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   await pedir("direcao", "POST", "/lgpd/solicitacoes", { tipo: "ACESSO", alunoId, solicitante: "Pessoa de teste", recebidaEm: hoje });
   await pedir("direcao", "POST", "/lgpd/incidentes", { conhecidoEm: hoje, naturezaDados: "Dados de teste", titulares: "Ninguem" });
+  const ativos = (await pedir("professor", "GET", "/alunos")).filter((a) => a.ativo);
+  const varios = await pedir("professor", "POST", "/ocorrencias", {
+    envolvidos: ativos.slice(0, 6).map((a, i) => ({ alunoId: a.id, papel: ["AUTOR", "VITIMA", "ENVOLVIDO"][i % 3] })),
+    categoria: "Atraso",
+    prioridade: "MEDIA",
+    bimestre: 4,
+    descricao: "Registro com varios alunos criado pela auditoria de acessibilidade."
+  });
   const ciencia = await pedir("coordenacao", "GET", `/ocorrencias/${nova.id}/ciencia`);
-  return { alunoId, nova: nova.id, resolvida: ocorrencias.find((o) => o.status === "RESOLVIDA").id, ciencia: ciencia.caminho };
+  return { alunoId, varios: varios.id, nova: nova.id, resolvida: ocorrencias.find((o) => o.status === "RESOLVIDA").id, ciencia: ciencia.caminho };
 }
 
 const resultados = [];
@@ -181,12 +189,27 @@ try {
     await percorrer("professor", [
       ["Inicio do professor", "/"],
       ["Registrar ocorrencia", "/ocorrencias/nova"],
+      [
+        "Registrar com varios alunos",
+        "/ocorrencias/nova",
+        async (p) => {
+          await p.getByRole("option").first().click();
+          await p.getByRole("button", { name: "Adicionar outro aluno" }).click();
+          await p.getByRole("option").first().click();
+          await p.getByRole("button", { name: "Registrar", exact: true }).click();
+        }
+      ],
       ["Meu perfil", "/perfil"]
     ]);
     await percorrer("coordenacao", [
       ["Pendencias", "/pendencias"],
       ["Lista de ocorrencias", "/ocorrencias"],
       ["Detalhe da ocorrencia", `/ocorrencias/${dados.nova}`],
+      [
+        "Detalhe com varios alunos",
+        `/ocorrencias/${dados.varios}`,
+        (p) => p.locator("summary").first().click()
+      ],
       ["Historico do aluno", `/alunos/${dados.alunoId}`],
       ["Relatorios", "/relatorios"]
     ]);

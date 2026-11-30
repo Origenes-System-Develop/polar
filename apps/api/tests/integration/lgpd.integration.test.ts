@@ -77,11 +77,10 @@ describe("Exportar os dados de um aluno", () => {
       .set("Cookie", auth.coordenador)
       .send({ status: "EM_ANALISE", observacao: "Colega Alheio confirmou." })
       .expect(200);
-    await request(app)
-      .post("/api/faltas")
-      .set("Cookie", auth.professor)
-      .send({ alunoId: ids.aluno, data: "2026-03-10", justificativa: "Consulta" })
-      .expect(201);
+    // Falta guardada de quando o sistema as lancava: continua no direito de acesso do titular.
+    await db.transaction((state) => {
+      state.faltas.push({ id: "falta-antiga", alunoId: ids.aluno, data: "2026-03-10", justificativa: "Consulta", registradaPorId: ids.professor, criadoEm: new Date().toISOString() });
+    });
 
     const exportar = (cookie: string) => request(app).get(`/api/lgpd/alunos/${ids.aluno}/exportacao`).set("Cookie", cookie);
     await exportar(auth.coordenador).expect(403);

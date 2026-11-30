@@ -1,5 +1,8 @@
 import { AppError, badRequest, conflict, conteudoInadequado, forbidden, notFound } from "../../shared/errors/app-error.js";
 import {
+  PAPEIS_COORDENACAO,
+  PAPEIS_DIRECAO,
+  PapelAluno,
   PapelUsuario,
   PrioridadeOcorrencia,
   StatusOcorrencia,
@@ -9,7 +12,6 @@ import {
   type NotificacaoOcorrencia,
   type Ocorrencia,
   type OcorrenciaHistorico,
-  type ResultadoNotificacao
 } from "../../shared/domain.js";
 import type { AlunoRepository } from "../../shared/database/repositories/aluno.repository.js";
 import type { TurmaRepository } from "../../shared/database/repositories/turma.repository.js";
@@ -19,7 +21,7 @@ import type { AuditRepository } from "../../shared/database/repositories/audit.r
 import type { UserRepository } from "../../shared/database/repositories/user.repository.js";
 import type { CategoriaRepository } from "../../shared/database/repositories/categoria.repository.js";
 import type { EnviarEmail } from "../../shared/email.js";
-import { caminhoCiencia, expiracaoCiencia, type LinkCiencia } from "../../shared/ciencia.js";
+import { caminhoCiencia, LINK_DO_REGISTRO, expiracaoCiencia, type LinkCiencia } from "../../shared/ciencia.js";
 import { AVISO_PADRAO, lerAvisoResponsavel } from "../../shared/escola.js";
 import type { ConfiguracaoRepository } from "../../shared/database/repositories/configuracao.repository.js";
 import { randomBytes } from "node:crypto";
@@ -28,6 +30,8 @@ import { agoraIso, novoId } from "../../shared/utils/ids.js";
 import { semEmails } from "../../shared/utils/logs.js";
 import type { AuthenticatedUser } from "../auth/auth.types.js";
 import { analisarDescricao, sugerirRedacao } from "./moderacao/moderacao-descricao.js";
+import { outraContaPodeTratar } from "./quem-trata.js";
+import { enviarEmFila, juntarResultados } from "./envio-de-avisos.js";
 
 const proximoStatus: Record<StatusOcorrencia, StatusOcorrencia | null> = {
   [StatusOcorrencia.REGISTRADA]: StatusOcorrencia.EM_ANALISE,
@@ -86,13 +90,34 @@ function conferirTextos(descricao: string | undefined, testemunhas: string | und
   return { termos, ...(dadosPessoais.length && { dadosPessoais }) };
 }
 
-export interface OcorrenciaCreateInput {
+export interface EnvolvidoInput {
   alunoId: string;
+  papel: PapelAluno;
+}
+
+// Um aluno da ocorrencia com o cadastro, para os avisos.
+interface AlunoNoFato {
+  aluno: Aluno;
+  papel: PapelAluno;
+  tecnico: boolean;
+}
+
+const PAPEL_NO_AVISO: Record<PapelAluno, string> = {
+  NAO_INFORMADO: "papel não informado",
+  AUTOR: "autor",
+  VITIMA: "vítima",
+  ENVOLVIDO: "envolvido"
+};
+
+export interface OcorrenciaCreateInput {
+  alunoId?: string | undefined;
+  envolvidos?: EnvolvidoInput[] | undefined;
   categoria: string;
   prioridade: PrioridadeOcorrencia;
   descricao: string;
   local?: string | undefined;
   testemunhas?: string | undefined;
+  papelAluno?: PapelAluno | undefined;
   bimestre: number;
   confirmarModeracao?: boolean | undefined;
 }
@@ -103,6 +128,8 @@ export interface OcorrenciaUpdateInput {
   descricao?: string | undefined;
   local?: string | undefined;
   testemunhas?: string | undefined;
+  papelAluno?: PapelAluno | undefined;
+  envolvidos?: EnvolvidoInput[] | undefined;
   confirmarModeracao?: boolean | undefined;
 }
 
@@ -110,8 +137,8 @@ export interface OcorrenciaUpdateInput {
  * Escopo de leitura de ocorrencias por papel. Decisao unica, reusada pela listagem,
  * pelo acesso direto por id e pelo dashboard.
  *
- * - `global`: coordenacao, direcao e ADM leem a escola inteira.
- * - `autor`:  professor le apenas o que ele mesmo registrou.
+ * - `global`: coordenacao, direcao (com os vices) e ADM leem a escola inteira.
+ * - `autor`:  professor e funcionario leem apenas o que registraram.
  * - `nenhum`: nega por padrao. Qualquer papel novo cai aqui ate ser decidido
  *   explicitamente.
  */
@@ -120,10 +147,13 @@ export type EscopoOcorrencias = { tipo: "global" } | { tipo: "autor"; usuarioId:
 export function escopoDeOcorrencias(actor: AuthenticatedUser): EscopoOcorrencias {
   switch (actor.papel) {
     case PapelUsuario.COORDENADOR:
+    case PapelUsuario.VICE_COORDENADOR:
     case PapelUsuario.DIRETOR:
+    case PapelUsuario.VICE_DIRETOR:
     case PapelUsuario.ADM:
       return { tipo: "global" };
     case PapelUsuario.PROFESSOR:
+    case PapelUsuario.FUNCIONARIO:
       return { tipo: "autor", usuarioId: actor.id };
     default:
       return { tipo: "nenhum" };
@@ -182,52 +212,74 @@ export class OcorrenciasService {
       throw forbidden("Papel sem permissao de leitura de ocorrencias.");
     }
     if (escopo.tipo === "autor" && ocorrencia.criadoPorId !== escopo.usuarioId) {
-      throw forbidden("Professor consulta apenas as ocorrencias registradas por ele.");
+      throw forbidden("Voce consulta apenas as ocorrencias que registrou.");
     }
     return ocorrencia;
   }
 
-  // Para a equipe repassar ao responsavel (WhatsApp ou copiar): o link de ciencia e o contato.
-  async ciencia(id: string, actor: AuthenticatedUser): Promise<{
-    caminho: string | null;
-    expiraEm: string;
-    cienciaEm: string | null;
-    responsavelNome: string;
-    responsavelContato: string;
-    responsavelEmail: string;
-  }> {
-    const ocorrencia = await this.get(id, actor);
-    const aluno = await this.alunos.findById(ocorrencia.alunoId);
-    const link = await this.ocorrencias.lerLinkCiencia(ocorrencia.id);
-    return {
-      caminho: this.caminhoDaCiencia(ocorrencia, link),
-      expiraEm: expiracaoCiencia(ocorrencia.criadoEm, link).toISOString(),
-      cienciaEm: ocorrencia.cienciaEm ?? null,
-      responsavelNome: aluno?.responsavelNome ?? "",
-      responsavelContato: aluno?.responsavelContato ?? "",
-      responsavelEmail: aluno?.responsavelEmail ?? ""
-    };
+  // Para a tela: as ocorrencias que quem pede registrou e que outra pessoa precisa tratar.
+  async marcarImpedimentos(ocorrencias: Ocorrencia[], actor: AuthenticatedUser): Promise<Array<Ocorrencia & { autorImpedido?: boolean }>> {
+    const temPropria = ocorrencias.some((ocorrencia) => ocorrencia.criadoPorId === actor.id);
+    if (!temPropria || !outraContaPodeTratar(await this.users.list(), actor)) return ocorrencias;
+    return ocorrencias.map((ocorrencia) => (ocorrencia.criadoPorId === actor.id ? { ...ocorrencia, autorImpedido: true } : ocorrencia));
   }
 
-  // Link novo: o anterior para de funcionar e o prazo recomeca.
-  async renovarLinkCiencia(id: string, actor: AuthenticatedUser) {
+  // Para a equipe repassar a cada responsavel (WhatsApp ou copiar): o link de ciencia e o contato.
+  // Os campos soltos sao os do aluno pedido (sem pedir, o primeiro); `responsaveis` traz todos.
+  async ciencia(id: string, actor: AuthenticatedUser, alunoId?: string) {
     const ocorrencia = await this.get(id, actor);
+    const links = await this.ocorrencias.lerLinksCiencia(ocorrencia.id);
+    const responsaveis = await Promise.all(
+      ocorrencia.envolvidos.map(async (envolvido) => {
+        const aluno = await this.alunos.findById(envolvido.alunoId);
+        const link = links.get(envolvido.alunoId) ?? LINK_DO_REGISTRO;
+        return {
+          alunoId: envolvido.alunoId,
+          aluno: aluno?.nome ?? "",
+          caminho: this.caminhoDaCiencia(ocorrencia, envolvido.alunoId, link),
+          expiraEm: expiracaoCiencia(ocorrencia.criadoEm, link).toISOString(),
+          cienciaEm: envolvido.cienciaEm ?? null,
+          responsavelNome: aluno?.responsavelNome ?? "",
+          responsavelContato: aluno?.responsavelContato ?? "",
+          responsavelEmail: aluno?.responsavelEmail ?? ""
+        };
+      })
+    );
+    const pedido = alunoId ? responsaveis.find((r) => r.alunoId === alunoId) : responsaveis[0];
+    if (!pedido) throw notFound("Este aluno nao esta na ocorrencia.");
+    return { ...pedido, responsaveis };
+  }
+
+  // Link novo para um responsavel: o anterior dele para de funcionar e o prazo recomeca.
+  async renovarLinkCiencia(id: string, actor: AuthenticatedUser, alunoId?: string) {
+    const ocorrencia = await this.get(id, actor);
+    const escolhido = this.envolvidoDa(ocorrencia, alunoId);
     const agora = agoraIso();
-    await this.ocorrencias.renovarLinkCiencia(ocorrencia.id, { nonce: randomBytes(12).toString("base64url"), geradoEm: agora });
+    await this.ocorrencias.renovarLinkCiencia(ocorrencia.id, escolhido, {
+      nonce: randomBytes(12).toString("base64url"),
+      geradoEm: agora
+    });
     await this.audit.create({
       id: novoId(),
       usuarioId: actor.id,
       acao: "CIENCIA_LINK_RENOVADO",
       entidade: "ocorrencias",
       entidadeId: ocorrencia.id,
-      metadata: {},
+      metadata: { alunoId: escolhido },
       criadoEm: agora
     });
-    return this.ciencia(ocorrencia.id, actor);
+    return this.ciencia(ocorrencia.id, actor, escolhido);
   }
 
-  private caminhoDaCiencia(ocorrencia: Ocorrencia, link: LinkCiencia): string | null {
-    return this.segredoCiencia ? caminhoCiencia(ocorrencia.id, this.segredoCiencia, ocorrencia.criadoEm, link) : null;
+  // O aluno informado, se estiver na ocorrencia; sem informar, o primeiro.
+  envolvidoDa(ocorrencia: Ocorrencia, alunoId?: string): string {
+    if (!alunoId) return ocorrencia.alunoId;
+    if (!ocorrencia.envolvidos.some((e) => e.alunoId === alunoId)) throw notFound("Este aluno nao esta na ocorrencia.");
+    return alunoId;
+  }
+
+  private caminhoDaCiencia(ocorrencia: Ocorrencia, alunoId: string, link: LinkCiencia): string | null {
+    return this.segredoCiencia ? caminhoCiencia(ocorrencia.id, alunoId, this.segredoCiencia, ocorrencia.criadoEm, link) : null;
   }
 
   async historico(id: string, actor: AuthenticatedUser): Promise<OcorrenciaHistorico[]> {
@@ -241,28 +293,24 @@ export class OcorrenciasService {
   }
 
   async create(input: OcorrenciaCreateInput, actor: AuthenticatedUser): Promise<Ocorrencia> {
-    const { alunoId, categoria, descricao, prioridade } = input;
+    const { categoria, descricao, prioridade } = input;
+    const lista: EnvolvidoInput[] =
+      input.envolvidos ??
+      (input.alunoId ? [{ alunoId: input.alunoId, papel: input.papelAluno ?? PapelAluno.NAO_INFORMADO }] : []);
 
-    if (!alunoId || !categoria || !descricao) {
+    if (!lista.length || !categoria || !descricao) {
       throw badRequest("Ocorrencia exige aluno, categoria, prioridade e descricao.");
     }
     const avisoConfirmado = conferirTextos(descricao, input.testemunhas, input.confirmarModeracao);
     const moderacaoConfirmada = avisoConfirmado !== null;
 
     await this.garantirCategoria(categoria);
-
-    const aluno = await this.alunos.findById(alunoId);
-    if (!aluno || !aluno.ativo) {
-      throw badRequest("Ocorrencia deve estar vinculada a aluno valido.");
-    }
-
-    const turma = await this.turmas.findById(aluno.turmaId);
-    if (!turma) {
-      throw badRequest("Turma do aluno nao encontrada.");
-    }
+    await this.garantirPapeis(categoria, lista);
+    const alunosNoFato = await this.carregarAlunos(lista);
+    const alunoIds = lista.map((e) => e.alunoId);
 
     const duplicate = await this.ocorrencias.findDuplicate({
-      alunoId,
+      alunoIds,
       categoria,
       descricao,
       criadoPorId: actor.id,
@@ -273,9 +321,10 @@ export class OcorrenciasService {
     }
 
     const now = agoraIso();
-    const ocorrencia: Ocorrencia = {
+    const nova: Ocorrencia = {
       id: novoId(),
-      alunoId,
+      alunoId: alunoIds[0]!,
+      envolvidos: lista.map(({ alunoId, papel }) => ({ alunoId, papel })),
       categoria,
       prioridade,
       descricao,
@@ -289,7 +338,7 @@ export class OcorrenciasService {
     };
     const historico: OcorrenciaHistorico = {
       id: novoId(),
-      ocorrenciaId: ocorrencia.id,
+      ocorrenciaId: nova.id,
       status: StatusOcorrencia.REGISTRADA,
       acao: "Ocorrencia registrada",
       observacao: null,
@@ -297,30 +346,20 @@ export class OcorrenciasService {
       criadoEm: now
     };
 
-    await this.ocorrencias.create(ocorrencia, historico);
+    const ocorrencia = await this.ocorrencias.create(nova, historico);
 
-    const destinatarios: DestinatarioNotificacao[] =
-      turma.tipoEnsino === TipoEnsino.TECNICO
-        ? ["PAET", "COORDENACAO", "DIRECAO", "RESPONSAVEL"]
-        : ["COORDENACAO", "DIRECAO", "RESPONSAVEL"];
-    const resultados = await this.enviarEncaminhamentos(ocorrencia, aluno, destinatarios);
-
-    await this.notificacoes.createMany(
-      resultados.map(([destinatario, resultado]) => ({
-        id: novoId(),
-        ocorrenciaId: ocorrencia.id,
-        destinatario,
-        resultado,
-        criadoEm: now
-      }))
-    );
+    await this.avisar(ocorrencia, alunosNoFato, { equipe: true, responsaveisDe: alunoIds }, now);
     await this.audit.create({
       id: novoId(),
       usuarioId: actor.id,
       acao: "OCORRENCIA_CRIADA",
       entidade: "ocorrencias",
       entidadeId: ocorrencia.id,
-      metadata: { alunoId, ...(moderacaoConfirmada && { moderacaoConfirmada }) },
+      metadata: {
+        alunoId: alunoIds[0],
+        ...(alunoIds.length > 1 && { alunoIds }),
+        ...(moderacaoConfirmada && { moderacaoConfirmada })
+      },
       criadoEm: now
     });
     await this.registrarModeracao(avisoConfirmado, ocorrencia.id, actor.id, now);
@@ -328,60 +367,132 @@ export class OcorrenciasService {
     return ocorrencia;
   }
 
-  // E-mail de encaminhamento para equipe e responsavel. Falha de envio nunca desfaz o
-  // registro: fica gravada so como resultado da notificacao. Cada pessoa recebe um
-  // e-mail separado, para ninguem ver o endereco dos outros.
-  private async enviarEncaminhamentos(
+  // Sem repeticao; com mais de um aluno, o papel de cada um e obrigatorio; com um so, apenas nas
+  // categorias que a escola marcou.
+  private async garantirPapeis(categoria: string, lista: EnvolvidoInput[]): Promise<void> {
+    if (new Set(lista.map((e) => e.alunoId)).size !== lista.length) {
+      throw new AppError("O mesmo aluno aparece mais de uma vez.", 400, "VALIDATION_ERROR");
+    }
+    if (!lista.some((e) => e.papel === PapelAluno.NAO_INFORMADO)) return;
+    if (lista.length > 1) {
+      throw new AppError(
+        "Com mais de um aluno, informe o papel de cada um: autor, vitima ou envolvido.",
+        400,
+        "VALIDATION_ERROR"
+      );
+    }
+    await this.garantirPapelDoAluno(categoria, lista[0]!.papel);
+  }
+
+  // Cadastro e tipo de ensino de cada aluno. So quem esta entrando precisa estar ativo.
+  private async carregarAlunos(lista: EnvolvidoInput[], jaEstavam: ReadonlySet<string> = new Set()): Promise<AlunoNoFato[]> {
+    const turmas = new Map((await this.turmas.list()).map((turma) => [turma.id, turma]));
+    return Promise.all(
+      lista.map(async ({ alunoId, papel }) => {
+        const aluno = await this.alunos.findById(alunoId);
+        const novo = !jaEstavam.has(alunoId);
+        if (!aluno || (novo && !aluno.ativo)) {
+          throw badRequest("Ocorrencia deve estar vinculada a aluno valido.");
+        }
+        const turma = turmas.get(aluno.turmaId);
+        if (!turma && novo) {
+          throw badRequest("Turma do aluno nao encontrada.");
+        }
+        return { aluno, papel, tecnico: turma?.tipoEnsino === TipoEnsino.TECNICO };
+      })
+    );
+  }
+
+  // E-mail de encaminhamento para a equipe e para cada responsavel. Falha de envio nunca desfaz o
+  // registro: fica gravada so como resultado da notificacao. Cada pessoa recebe um e-mail
+  // separado, para ninguem ver o endereco dos outros, e cada responsavel le so sobre o proprio aluno.
+  private async avisar(
     ocorrencia: Ocorrencia,
-    aluno: Aluno,
-    destinatarios: DestinatarioNotificacao[]
-  ): Promise<Array<[DestinatarioNotificacao, ResultadoNotificacao]>> {
+    alunosNoFato: AlunoNoFato[],
+    quem: { equipe: boolean; responsaveisDe: string[] },
+    criadoEm: string
+  ): Promise<void> {
     const enviar = this.enviarEmail;
-    const usuarios = enviar ? await this.users.list() : [];
-    const emailsDe = (papel: PapelUsuario) => usuarios.filter((u) => u.ativo && u.papel === papel).map((u) => u.email);
+    const usuarios = enviar && quem.equipe ? await this.users.list() : [];
+    const emailsDe = (papeis: readonly PapelUsuario[]) => usuarios.filter((u) => u.ativo && papeis.includes(u.papel)).map((u) => u.email);
     const data = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(
       new Date(ocorrencia.criadoEm)
     );
     const base = this.appUrl?.replace(/\/$/, "");
     const link = base ? `\n\nAbrir no POLAR: ${base}/ocorrencias/${ocorrencia.id}` : "";
-    const caminho = this.caminhoDaCiencia(ocorrencia, { nonce: "", geradoEm: null });
-    const linkCiencia = base && caminho ? `\n\nConfirme que recebeu este aviso: ${base}${caminho}` : "";
     const aviso = this.configuracoes ? await lerAvisoResponsavel(this.configuracoes) : AVISO_PADRAO;
     // Abaixo da prioridade definida pela escola o responsavel nao recebe e-mail.
     const avisarResponsavel = ORDEM_PRIORIDADE[ocorrencia.prioridade] >= ORDEM_PRIORIDADE[aviso.prioridadeMinima];
     const categoriaNoAviso = aviso.mostrarCategoria ? ` (categoria: ${ocorrencia.categoria})` : "";
+    const unico = alunosNoFato.length === 1 ? alunosNoFato[0]! : null;
+    const quemEsta = unico
+      ? `Aluno: ${unico.aluno.nome}`
+      : `Alunos envolvidos:\n${alunosNoFato.map((a) => `- ${a.aluno.nome} (${PAPEL_NO_AVISO[a.papel]})`).join("\n")}`;
     const paraEquipe = {
       // Sem o nome do aluno no assunto, que aparece em previa de notificacao.
       assunto: "Nova ocorrência registrada",
       texto:
-        `Uma ocorrência foi registrada no POLAR.\n\nAluno: ${aluno.nome}\nData: ${data}\n` +
+        `Uma ocorrência foi registrada no POLAR.\n\n${quemEsta}\nData: ${data}\n` +
         `Categoria: ${ocorrencia.categoria}\nPrioridade: ${ocorrencia.prioridade}${link}`
     };
-    const mensagens: Record<DestinatarioNotificacao, { para: string[]; assunto: string; texto: string }> = {
-      COORDENACAO: { para: emailsDe(PapelUsuario.COORDENADOR), ...paraEquipe },
-      DIRECAO: { para: emailsDe(PapelUsuario.DIRETOR), ...paraEquipe },
-      // O PAET nao tem conta no sistema: o encaminhamento fica so registrado.
-      PAET: { para: [], ...paraEquipe },
-      RESPONSAVEL: {
-        para: avisarResponsavel && aluno.responsavelEmail ? [aluno.responsavelEmail] : [],
-        assunto: "Ocorrência escolar registrada",
-        texto:
-          `Olá${aluno.responsavelNome ? `, ${aluno.responsavelNome}` : ""}.\n\n` +
-          `A escola registrou uma ocorrência envolvendo ${aluno.nome} em ${data}${categoriaNoAviso}.\n` +
-          `Para mais detalhes, procure a coordenação da escola.${linkCiencia}\n\nEste é um aviso automático; não responda este e-mail.`
-      }
-    };
 
-    return Promise.all(
-      destinatarios.map(async (destinatario): Promise<[DestinatarioNotificacao, ResultadoNotificacao]> => {
-        const { para, assunto, texto } = mensagens[destinatario];
-        if (!enviar || para.length === 0) return [destinatario, "NAO_ENVIADO"];
-        const envios = await Promise.allSettled(para.map((email) => enviar({ para: email, assunto, texto })));
-        const falhas = envios.filter((envio): envio is PromiseRejectedResult => envio.status === "rejected");
-        for (const falha of falhas) {
-          console.error(`Falha ao enviar e-mail (${destinatario}) da ocorrencia ${ocorrencia.id}:`, semEmails(String(falha.reason)));
-        }
-        return [destinatario, falhas.length === 0 ? "ENVIADO" : "FALHOU"];
+    interface Encaminhamento {
+      destinatario: DestinatarioNotificacao;
+      alunoId: string | null;
+      mensagens: Array<{ para: string; assunto: string; texto: string }>;
+    }
+    const paraCadaUm = (emails: string[]) => emails.map((para) => ({ para, ...paraEquipe }));
+    const encaminhamentos: Encaminhamento[] = [];
+    if (quem.equipe) {
+      // O PAET nao tem conta no sistema: o encaminhamento fica so registrado.
+      if (alunosNoFato.some((a) => a.tecnico)) encaminhamentos.push({ destinatario: "PAET", alunoId: null, mensagens: [] });
+      encaminhamentos.push(
+        { destinatario: "COORDENACAO", alunoId: null, mensagens: paraCadaUm(emailsDe(PAPEIS_COORDENACAO)) },
+        { destinatario: "DIRECAO", alunoId: null, mensagens: paraCadaUm(emailsDe(PAPEIS_DIRECAO)) }
+      );
+    }
+
+    const links = await this.ocorrencias.lerLinksCiencia(ocorrencia.id);
+    for (const { aluno } of alunosNoFato) {
+      if (!quem.responsaveisDe.includes(aluno.id)) continue;
+      const caminho = this.caminhoDaCiencia(ocorrencia, aluno.id, links.get(aluno.id) ?? LINK_DO_REGISTRO);
+      const linkCiencia = base && caminho ? `\n\nConfirme que recebeu este aviso: ${base}${caminho}` : "";
+      encaminhamentos.push({
+        destinatario: "RESPONSAVEL",
+        alunoId: aluno.id,
+        mensagens:
+          avisarResponsavel && aluno.responsavelEmail
+            ? [
+                {
+                  para: aluno.responsavelEmail,
+                  assunto: "Ocorrência escolar registrada",
+                  texto:
+                    `Olá${aluno.responsavelNome ? `, ${aluno.responsavelNome}` : ""}.\n\n` +
+                    `A escola registrou uma ocorrência envolvendo ${aluno.nome} em ${data}${categoriaNoAviso}.\n` +
+                    `Para mais detalhes, procure a coordenação da escola.${linkCiencia}\n\nEste é um aviso automático; não responda este e-mail.`
+                }
+              ]
+            : []
+      });
+    }
+
+    const mensagens = enviar ? encaminhamentos.flatMap((e) => e.mensagens) : [];
+    const resultados = await enviarEmFila(mensagens.map((mensagem) => () => enviar!(mensagem)));
+    for (const { erro } of resultados) {
+      if (erro) console.error(`Falha ao enviar e-mail da ocorrencia ${ocorrencia.id}:`, semEmails(String(erro)));
+    }
+    let proximo = 0;
+    await this.notificacoes.createMany(
+      encaminhamentos.map((encaminhamento) => {
+        const dele = enviar ? resultados.slice(proximo, (proximo += encaminhamento.mensagens.length)) : [];
+        return {
+          id: novoId(),
+          ocorrenciaId: ocorrencia.id,
+          destinatario: encaminhamento.destinatario,
+          resultado: juntarResultados(dele.map((r) => r.resultado)),
+          alunoId: encaminhamento.alunoId,
+          criadoEm
+        };
       })
     );
   }
@@ -412,6 +523,15 @@ export class OcorrenciasService {
     }
   }
 
+  // Nas categorias marcadas pela escola (discriminacao, de inicio) o papel do aluno e obrigatorio.
+  private async garantirPapelDoAluno(nome: string, papel: PapelAluno = PapelAluno.NAO_INFORMADO): Promise<void> {
+    if (papel !== PapelAluno.NAO_INFORMADO) return;
+    const categorias = await this.categorias.listTodas();
+    if (categorias.some((categoria) => categoria.nome === nome && categoria.exigePapelAluno)) {
+      throw new AppError("Informe se o aluno foi autor, vitima ou envolvido.", 400, "VALIDATION_ERROR");
+    }
+  }
+
   // Regra de edicao: somente o autor, somente enquanto REGISTRADA, e toda
   // edicao gera registro de historico (rastreabilidade completa).
   async update(id: string, input: OcorrenciaUpdateInput, actor: AuthenticatedUser): Promise<Ocorrencia> {
@@ -433,6 +553,22 @@ export class OcorrenciasService {
     if (input.categoria !== undefined && input.categoria !== current.categoria) {
       await this.garantirCategoria(input.categoria);
     }
+    if (input.papelAluno !== undefined && !input.envolvidos && current.envolvidos.length > 1) {
+      throw badRequest("Com mais de um aluno, informe o papel de cada um em envolvidos.");
+    }
+    // A lista que vai ficar: a informada, ou a atual (com o papel novo, quando ha um aluno so).
+    const listaFinal = (atual: Ocorrencia): EnvolvidoInput[] =>
+      input.envolvidos ??
+      atual.envolvidos.map(({ alunoId, papel }) => ({ alunoId, papel: input.papelAluno ?? papel }));
+    const anteriores = new Set(current.envolvidos.map((e) => e.alunoId));
+    await this.garantirPapeis(input.categoria ?? current.categoria, listaFinal(current));
+    const alunosNoFato = input.envolvidos ? await this.carregarAlunos(input.envolvidos, anteriores) : [];
+    const incluidos = alunosNoFato.map((a) => a.aluno.id).filter((alunoId) => !anteriores.has(alunoId));
+    const retirados = input.envolvidos
+      ? [...anteriores].filter((alunoId) => !input.envolvidos!.some((e) => e.alunoId === alunoId))
+      : [];
+    const resumoDaLista = (lista: EnvolvidoInput[]) => lista.map((e) => `${e.alunoId}:${e.papel}`).sort().join();
+    const mudouAlunos = resumoDaLista(listaFinal(current)) !== resumoDaLista(current.envolvidos);
 
     const avisoConfirmado = conferirTextos(input.descricao, input.testemunhas, confirmarModeracao);
     const moderacaoConfirmada = avisoConfirmado !== null;
@@ -448,6 +584,7 @@ export class OcorrenciasService {
           descricao: input.descricao ?? ocorrencia.descricao,
           local: input.local ?? ocorrencia.local ?? "",
           testemunhas: input.testemunhas ?? ocorrencia.testemunhas ?? "",
+          envolvidos: listaFinal(ocorrencia),
           atualizadoEm: now
         };
       },
@@ -455,7 +592,7 @@ export class OcorrenciasService {
         id: novoId(),
         ocorrenciaId: id,
         status: anterior.status,
-        acao: "Ocorrencia editada pelo autor",
+        acao: `Ocorrencia editada pelo autor${mudouAlunos ? " (alunos envolvidos alterados)" : ""}`,
         observacao: null,
         usuarioId: actor.id,
         criadoEm: now
@@ -472,10 +609,18 @@ export class OcorrenciasService {
       acao: "OCORRENCIA_ATUALIZADA",
       entidade: "ocorrencias",
       entidadeId: updated.id,
-      metadata: moderacaoConfirmada ? { moderacaoConfirmada } : {},
+      metadata: {
+        ...(moderacaoConfirmada && { moderacaoConfirmada }),
+        ...(incluidos.length && { alunosIncluidos: incluidos }),
+        ...(retirados.length && { alunosRetirados: retirados })
+      },
       criadoEm: now
     });
     await this.registrarModeracao(avisoConfirmado, id, actor.id, now);
+    // Quem entrou depois do registro: o responsavel e avisado agora.
+    if (incluidos.length) {
+      await this.avisar(updated, alunosNoFato, { equipe: false, responsaveisDe: incluidos }, now);
+    }
 
     return updated;
   }
@@ -489,21 +634,27 @@ export class OcorrenciasService {
     const current = await this.get(id, actor);
     garantirTransicao(current, status);
 
+    const daCoordenacao = PAPEIS_COORDENACAO.includes(actor.papel);
+    const daDirecao = PAPEIS_DIRECAO.includes(actor.papel);
     if (ehDevolucao(current, status)) {
-      if (actor.papel !== PapelUsuario.DIRETOR) {
+      if (!daDirecao) {
         throw forbidden("Apenas diretor pode devolver ocorrencia para a coordenacao.");
       }
       if (!observacao?.trim()) {
         throw badRequest("Informe o motivo da devolucao na observacao.");
       }
-    } else if (status === StatusOcorrencia.EM_ANALISE && actor.papel !== PapelUsuario.COORDENADOR) {
+    } else if (status === StatusOcorrencia.EM_ANALISE && !daCoordenacao) {
       throw forbidden("Apenas coordenador pode colocar ocorrencia em analise.");
     }
-    if (status === StatusOcorrencia.RESOLVIDA && actor.papel !== PapelUsuario.COORDENADOR) {
+    if (status === StatusOcorrencia.RESOLVIDA && !daCoordenacao) {
       throw forbidden("Apenas coordenador pode resolver ocorrencia.");
     }
-    if (status === StatusOcorrencia.ENCERRADA && actor.papel !== PapelUsuario.DIRETOR) {
+    if (status === StatusOcorrencia.ENCERRADA && !daDirecao) {
       throw forbidden("Apenas diretor pode encerrar ocorrencia.");
+    }
+    const propria = current.criadoPorId === actor.id;
+    if (propria && outraContaPodeTratar(await this.users.list(), actor)) {
+      throw forbidden("Voce registrou esta ocorrencia: outra pessoa da mesma funcao precisa trata-la.");
     }
 
     const now = agoraIso();
@@ -523,7 +674,7 @@ export class OcorrenciasService {
         id: novoId(),
         ocorrenciaId: id,
         status,
-        acao: `Status alterado de ${anterior.status} para ${status}`,
+        acao: `Status alterado de ${anterior.status} para ${status}${propria ? " (por quem registrou)" : ""}`,
         observacao: observacao?.trim() ? observacao.trim() : null,
         usuarioId: actor.id,
         criadoEm: now

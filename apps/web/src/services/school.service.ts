@@ -14,8 +14,6 @@ import type {
   DadosEscola,
   DashboardResumo,
   MovimentacaoRecente,
-  Falta,
-  Nota,
   NotificacaoOcorrencia,
   Ocorrencia,
   OcorrenciaDetalhada,
@@ -50,11 +48,21 @@ function alunoDetalhado<T extends Aluno>(aluno: T, turmas: Turma[]): T & { turma
 
 
 function ocorrenciaDetalhada(ocorrencia: Ocorrencia, alunos: Aluno[], turmas: Turma[]): OcorrenciaDetalhada {
-  const aluno = alunos.find((item) => item.id === ocorrencia.alunoId);
+  const porId = new Map(alunos.map((item) => [item.id, item]));
+  const envolvidos = ocorrencia.envolvidos.map((envolvido) => {
+    const aluno = porId.get(envolvido.alunoId);
+    return {
+      ...envolvido,
+      nome: aluno?.nome ?? "Aluno nao encontrado",
+      turma: aluno ? turmaName(turmas, aluno.turmaId) : "Turma nao encontrada"
+    };
+  });
+  const [primeiro, ...outros] = envolvidos;
   return {
     ...ocorrencia,
-    aluno: aluno?.nome ?? "Aluno nao encontrado",
-    turma: aluno ? turmaName(turmas, aluno.turmaId) : "Turma nao encontrada"
+    alunos: envolvidos,
+    aluno: `${primeiro?.nome ?? "Aluno nao encontrado"}${outros.length ? ` e mais ${outros.length}` : ""}`,
+    turma: [...new Set(envolvidos.map((e) => e.turma))].join(", ")
   };
 }
 
@@ -165,10 +173,13 @@ export async function getAlunoDetalhado(id: string): Promise<AlunoDetalhado> {
   return alunoDetalhado(aluno, turmas);
 }
 
+export async function listCategoriasAtivas(): Promise<Categoria[]> {
+  return (await apiRequest<ApiData<Categoria[]>>("/categorias")).data;
+}
+
 // Nomes das categorias ativas, na ordem do formulario.
 export async function listCategorias(): Promise<string[]> {
-  const response = await apiRequest<ApiData<Array<{ nome: string }>>>("/categorias");
-  return response.data.map((categoria) => categoria.nome);
+  return (await listCategoriasAtivas()).map((categoria) => categoria.nome);
 }
 
 export async function listOcorrencias(): Promise<Ocorrencia[]> {
@@ -196,13 +207,21 @@ export async function listHistoricoOcorrencia(id: string): Promise<OcorrenciaHis
   return response.data;
 }
 
-export interface CienciaOcorrencia {
+// A ciencia do responsavel de um aluno.
+export interface CienciaResponsavel {
+  alunoId: string;
+  aluno: string;
   caminho: string | null;
   expiraEm: string;
   cienciaEm: string | null;
   responsavelNome: string;
   responsavelContato: string;
   responsavelEmail: string;
+}
+
+// Um item por aluno da ocorrencia (os campos soltos repetem o aluno pedido, ou o primeiro).
+export interface CienciaOcorrencia extends CienciaResponsavel {
+  responsaveis: CienciaResponsavel[];
 }
 
 export async function getCienciaOcorrencia(id: string): Promise<CienciaOcorrencia> {
@@ -259,16 +278,6 @@ export async function updateOcorrenciaStatus(
     method: "PATCH",
     body: JSON.stringify(observacao?.trim() ? { status, observacao: observacao.trim() } : { status })
   });
-  return response.data;
-}
-
-export async function listNotasByAluno(alunoId: string): Promise<Nota[]> {
-  const response = await apiRequest<ApiData<Nota[]>>(`/notas/alunos/${alunoId}`);
-  return response.data;
-}
-
-export async function listFaltasByAluno(alunoId: string): Promise<Falta[]> {
-  const response = await apiRequest<ApiData<Falta[]>>(`/faltas/alunos/${alunoId}`);
   return response.data;
 }
 
@@ -378,12 +387,17 @@ export async function exportarCompleto(formato: "csv" | "xlsx", filtros: Relator
   return response.data;
 }
 
-export async function registrarCompartilhamento(ocorrenciaId: string, canal: "copiar" | "whatsapp"): Promise<void> {
-  await apiRequest(`/ocorrencias/${ocorrenciaId}/ciencia/compartilhamento`, { method: "POST", body: JSON.stringify({ canal }) });
+export async function registrarCompartilhamento(ocorrenciaId: string, canal: "copiar" | "whatsapp", alunoId: string): Promise<void> {
+  await apiRequest(`/ocorrencias/${ocorrenciaId}/ciencia/compartilhamento`, { method: "POST", body: JSON.stringify({ canal, alunoId }) });
 }
 
-export async function renovarLinkCiencia(ocorrenciaId: string): Promise<CienciaOcorrencia> {
-  return (await apiRequest<ApiData<CienciaOcorrencia>>(`/ocorrencias/${ocorrenciaId}/ciencia/novo-link`, { method: "POST" })).data;
+export async function renovarLinkCiencia(ocorrenciaId: string, alunoId: string): Promise<CienciaOcorrencia> {
+  return (
+    await apiRequest<ApiData<CienciaOcorrencia>>(`/ocorrencias/${ocorrenciaId}/ciencia/novo-link`, {
+      method: "POST",
+      body: JSON.stringify({ alunoId })
+    })
+  ).data;
 }
 
 export async function definirAvisoResponsavel(valor: AvisoResponsavel): Promise<AvisoResponsavel> {
@@ -405,6 +419,14 @@ export async function listTodasCategorias(): Promise<Categoria[]> {
 
 export async function criarCategoria(nome: string): Promise<Categoria> {
   return (await apiRequest<ApiData<Categoria>>("/categorias", { method: "POST", body: JSON.stringify({ nome }) })).data;
+}
+
+export async function definirCategoriaExigePapel(id: string, exigePapelAluno: boolean): Promise<Categoria> {
+  const response = await apiRequest<ApiData<Categoria>>(`/categorias/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ exigePapelAluno })
+  });
+  return response.data;
 }
 
 export async function definirCategoriaAtiva(id: string, ativa: boolean): Promise<Categoria> {

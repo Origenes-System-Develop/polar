@@ -1,4 +1,4 @@
-export type PapelUsuario = "PROFESSOR" | "COORDENADOR" | "DIRETOR" | "ADM";
+export type PapelUsuario = "PROFESSOR" | "FUNCIONARIO" | "COORDENADOR" | "VICE_COORDENADOR" | "DIRETOR" | "VICE_DIRETOR" | "ADM";
 
 export type StatusOcorrencia = "REGISTRADA" | "EM_ANALISE" | "RESOLVIDA" | "ENCERRADA";
 
@@ -17,6 +17,15 @@ export function acaoLegivel(acao: string): string {
     .replace(/^Ocorrencia /, "Ocorrência ")
     .replace(/\b(REGISTRADA|EM_ANALISE|RESOLVIDA|ENCERRADA)\b/g, (status) => STATUS_LABEL[status as StatusOcorrencia].toLowerCase());
 }
+
+export type PapelAluno = "NAO_INFORMADO" | "AUTOR" | "VITIMA" | "ENVOLVIDO";
+
+export const PAPEL_ALUNO_LABEL: Record<PapelAluno, string> = {
+  NAO_INFORMADO: "Não informado",
+  AUTOR: "Autor",
+  VITIMA: "Vítima",
+  ENVOLVIDO: "Envolvido"
+};
 
 export const PRIORIDADES_OCORRENCIA = [
   { value: "BAIXA", label: "Baixa", peso: 1 },
@@ -92,9 +101,17 @@ export interface AlunoComResumoOcorrencias extends Aluno {
 
 export interface AlunoDetalhadoComResumoOcorrencias extends AlunoDetalhado, AlunoComResumoOcorrencias {}
 
+export interface EnvolvidoOcorrencia {
+  alunoId: string;
+  papel: PapelAluno;
+  cienciaEm?: string | null;
+}
+
 export interface Ocorrencia {
   id: string;
+  // O primeiro de `envolvidos`.
   alunoId: string;
+  envolvidos: EnvolvidoOcorrencia[];
   categoria: string;
   prioridade: PrioridadeOcorrencia;
   bimestre: number;
@@ -103,13 +120,17 @@ export interface Ocorrencia {
   testemunhas?: string;
   status: StatusOcorrencia;
   criadoPorId: string;
+  // A API marca quando quem esta vendo registrou e outra pessoa precisa tratar.
+  autorImpedido?: boolean;
   criadoEm: string;
   atualizadoEm: string;
 }
 
 export interface OcorrenciaDetalhada extends Ocorrencia {
+  // Resumo para listas: "Nome" ou "Nome e mais 3"; as turmas envolvidas.
   aluno: string;
   turma: string;
+  alunos: Array<EnvolvidoOcorrencia & { nome: string; turma: string }>;
 }
 
 export interface OcorrenciaHistorico {
@@ -127,27 +148,9 @@ export interface NotificacaoOcorrencia {
   id: string;
   ocorrenciaId: string;
   destinatario: "PAET" | "COORDENACAO" | "DIRECAO" | "RESPONSAVEL";
+  // Nos avisos ao responsavel, de qual aluno.
+  alunoId?: string | null;
   resultado: "ENVIADO" | "FALHOU" | "NAO_ENVIADO";
-  criadoEm: string;
-}
-
-export interface Nota {
-  id: string;
-  alunoId: string;
-  disciplina: string;
-  valor: number;
-  etapa: string;
-  professorId: string;
-  data: string;
-  criadoEm: string;
-}
-
-export interface Falta {
-  id: string;
-  alunoId: string;
-  data: string;
-  justificativa: string | null;
-  registradaPorId: string;
   criadoEm: string;
 }
 
@@ -156,6 +159,8 @@ export interface DashboardResumo {
   ocorrenciasPorStatus: Partial<Record<StatusOcorrencia, number>>;
   ocorrenciasPorPrioridade: Partial<Record<PrioridadeOcorrencia, number>>;
   ocorrenciasPorCategoria: Record<string, number>;
+  // Registradas por quem esta vendo e que outra pessoa precisa tratar.
+  ocorrenciasImpedidasPorStatus?: Partial<Record<StatusOcorrencia, number>>;
 }
 
 export interface MovimentacaoRecente {
@@ -178,7 +183,7 @@ export interface RelatorioOcorrencias {
 }
 
 export interface CreateOcorrenciaPayload {
-  alunoId: string;
+  envolvidos: Array<{ alunoId: string; papel: PapelAluno }>;
   categoria: string;
   prioridade: PrioridadeOcorrencia;
   bimestre: number;
@@ -190,7 +195,7 @@ export interface CreateOcorrenciaPayload {
 
 // Campos que o autor pode alterar enquanto a ocorrencia esta REGISTRADA.
 export type UpdateOcorrenciaPayload = Partial<
-  Pick<CreateOcorrenciaPayload, "categoria" | "prioridade" | "descricao" | "local" | "testemunhas" | "confirmarModeracao">
+  Pick<CreateOcorrenciaPayload, "categoria" | "prioridade" | "descricao" | "local" | "testemunhas" | "envolvidos" | "confirmarModeracao">
 >;
 
 export interface CreateAlunoPayload {
@@ -303,11 +308,12 @@ export interface Categoria {
   id: string;
   nome: string;
   ativa: boolean;
+  exigePapelAluno: boolean;
 }
 
-// Linha do relatorio: o texto livre so vem na exportacao completa.
-export type LinhaRelatorio = Omit<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas"> &
-  Partial<Pick<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas">>;
+// Linha do relatorio, uma por aluno de cada ocorrencia: o texto livre so vem na exportacao completa.
+export type LinhaRelatorio = Omit<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas" | "alunos"> &
+  Partial<Pick<OcorrenciaDetalhada, "descricao" | "local" | "testemunhas">> & { papelAluno?: PapelAluno };
 
 // O que a pagina de privacidade mostra a qualquer visitante.
 export interface DadosPublicosEscola {

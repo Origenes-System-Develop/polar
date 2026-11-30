@@ -43,6 +43,7 @@ const ocorrencias = [
   {
     id: "o1",
     alunoId: "a1",
+    envolvidos: [{ alunoId: "a1", papel: "NAO_INFORMADO", cienciaEm: null }],
     categoria: "Convivencia",
     prioridade: "ALTA",
     bimestre: 1,
@@ -57,6 +58,7 @@ const ocorrencias = [
   {
     id: "o2",
     alunoId: "a2",
+    envolvidos: [{ alunoId: "a2", papel: "NAO_INFORMADO", cienciaEm: null }],
     categoria: "Atraso",
     prioridade: "MEDIA",
     bimestre: 1,
@@ -124,7 +126,7 @@ beforeEach(() => {
 
       if (pathname === "/categorias") {
         const nomes = ["Atraso", "Desrespeito", "Não fez atividade", "Outros"];
-        return new Response(JSON.stringify({ data: nomes.map((nome) => ({ id: nome, nome, ativa: true })) }), { status: 200 });
+        return new Response(JSON.stringify({ data: nomes.map((nome) => ({ id: nome, nome, ativa: true, exigePapelAluno: false })) }), { status: 200 });
       }
 
       if (pathname === "/turmas" && method === "POST") {
@@ -181,6 +183,14 @@ beforeEach(() => {
 
       if (pathname.includes("/ocorrencias/") && pathname.endsWith("/status")) {
         return jsonResponse({ data: { ...ocorrencias[0], status: "RESOLVIDA" } });
+      }
+
+      if (pathname.startsWith("/ocorrencias/") && pathname.endsWith("/ciencia")) {
+        const responsavel = {
+          alunoId: "a1", aluno: "Estudante 01", caminho: "/ciencia/o1/assinatura", expiraEm: "2099-01-01T00:00:00.000Z",
+          cienciaEm: null, responsavelNome: "", responsavelContato: "", responsavelEmail: ""
+        };
+        return jsonResponse({ data: { ...responsavel, responsaveis: [responsavel] } });
       }
 
       if (pathname.startsWith("/ocorrencias/")) {

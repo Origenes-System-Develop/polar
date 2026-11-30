@@ -282,7 +282,7 @@ export function AlunosPage() {
       <ConfirmDialog
         open={!!apagarTarget}
         title="Apagar dados pessoais"
-        message={`Apagar os dados de "${apagarTarget?.nome}"? Somem o nome, a matrícula, os dados do responsável, o texto das ocorrências, as observações do histórico e as justificativas de falta. O nome e a matrícula também saem de outras ocorrências, por busca de texto: abreviação e apelido não são encontrados. As ocorrências continuam contando nos relatórios, sem identificação. Não dá para desfazer.`}
+        message={`Apagar os dados de "${apagarTarget?.nome}"? Somem o nome, a matrícula, os dados do responsável, o texto das ocorrências e as observações do histórico. O nome e a matrícula também saem de outras ocorrências, por busca de texto: abreviação e apelido não são encontrados. Nas ocorrências com outros alunos, saem só as menções a este. As ocorrências continuam contando nos relatórios, sem identificação. Não dá para desfazer.`}
         confirmLabel="Apagar dados"
         onConfirm={handleConfirmApagar}
         onCancel={() => setApagarTarget(null)}

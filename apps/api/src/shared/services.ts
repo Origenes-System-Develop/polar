@@ -38,8 +38,6 @@ import { TurmasService } from "../modules/turmas/turmas.service.js";
 import { AlunosService } from "../modules/alunos/alunos.service.js";
 import { OcorrenciasService } from "../modules/ocorrencias/ocorrencias.service.js";
 import { CienciaService } from "../modules/ciencia/ciencia.service.js";
-import { NotasService } from "../modules/notas/notas.service.js";
-import { FaltasService } from "../modules/faltas/faltas.service.js";
 import { DashboardService } from "../modules/dashboard/dashboard.service.js";
 import { RelatoriosService } from "../modules/relatorios/relatorios.service.js";
 import { AuditoriaService } from "../modules/auditoria/auditoria.service.js";
@@ -78,8 +76,6 @@ export interface Services {
   turmas: TurmasService;
   alunos: AlunosService;
   ocorrencias: OcorrenciasService;
-  notas: NotasService;
-  faltas: FaltasService;
   dashboard: DashboardService;
   relatorios: RelatoriosService;
   auditoria: AuditoriaService;
@@ -176,8 +172,6 @@ export async function createServiceContainer(
       segredoCiencia,
       repositories.configuracoes
     ),
-    notas: new NotasService(repositories.notas, repositories.alunos, repositories.audit),
-    faltas: new FaltasService(repositories.faltas, repositories.alunos, repositories.audit),
     dashboard: new DashboardService(repositories.ocorrencias, repositories.users),
     relatorios: new RelatoriosService(repositories.ocorrencias, repositories.alunos, repositories.turmas, repositories.alunosTurmasHistorico),
     auditoria: new AuditoriaService(repositories.audit, repositories.users),

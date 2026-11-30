@@ -55,11 +55,10 @@ describe("LGPD: apagar dados pessoais do aluno", () => {
       .set("Cookie", auth.coordenador)
       .send({ status: "EM_ANALISE", observacao: "Liguei para a familia do Estudante de teste." })
       .expect(200);
-    await request(app)
-      .post("/api/faltas")
-      .set("Cookie", auth.professor)
-      .send({ alunoId: ids.aluno, data: "2026-03-10", justificativa: "Consulta medica" })
-      .expect(201);
+    // Falta guardada de quando o sistema as lancava: a anonimizacao continua apagando a justificativa.
+    await db.transaction((state) => {
+      state.faltas.push({ id: "falta-antiga", alunoId: ids.aluno, data: "2026-03-10", justificativa: "Consulta medica", registradaPorId: ids.professor, criadoEm: new Date().toISOString() });
+    });
 
     await request(app).delete(`/api/alunos/${ids.aluno}`).set("Cookie", auth.adm).expect(200);
     await request(app).post(`/api/alunos/${ids.aluno}/anonimizar`).set("Cookie", auth.adm).expect(200);

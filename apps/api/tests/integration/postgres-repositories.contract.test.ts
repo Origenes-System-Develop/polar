@@ -20,7 +20,9 @@ import {
   type OcorrenciaHistorico,
   type Turma,
   type Usuario,
-  CATEGORIAS_OCORRENCIA
+  CATEGORIAS_COM_PAPEL_OBRIGATORIO,
+  CATEGORIAS_OCORRENCIA,
+  PapelAluno
 } from "../../src/shared/domain.js";
 import { agoraIso, novoId } from "../../src/shared/utils/ids.js";
 import { createJsonRepositories, type Repositories } from "../../src/shared/services.js";
@@ -192,6 +194,7 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     const ocorrencia: Ocorrencia = {
       id: novoId(),
       alunoId: aluno.id,
+      envolvidos: [{ alunoId: aluno.id, papel: PapelAluno.NAO_INFORMADO }],
       categoria: "Não fez atividade",
       bimestre: 3,
       prioridade: PrioridadeOcorrencia.MEDIA,
@@ -220,12 +223,12 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     expect(lida?.bimestre).toBe(3);
     expect((await repos.ocorrencias.listByBimestre(3)).map((o) => o.id)).toContain(ocorrencia.id);
     expect((await repos.ocorrencias.listByBimestre(1)).map((o) => o.id)).not.toContain(ocorrencia.id);
-    expect(lida?.cienciaEm).toBeNull();
-    const ciente = await repos.ocorrencias.registrarCiencia(ocorrencia.id, now);
-    expect(ciente?.cienciaEm).toBe(now);
+    expect(lida?.envolvidos).toEqual([{ alunoId: aluno.id, papel: PapelAluno.NAO_INFORMADO, cienciaEm: null }]);
+    const ciente = await repos.ocorrencias.registrarCiencia(ocorrencia.id, aluno.id, now);
+    expect(ciente?.envolvidos[0]?.cienciaEm).toBe(now);
     // A segunda confirmacao nao sobrescreve a primeira.
-    const deNovo = await repos.ocorrencias.registrarCiencia(ocorrencia.id, new Date(Date.parse(now) + 60_000).toISOString());
-    expect(deNovo?.cienciaEm).toBe(now);
+    const deNovo = await repos.ocorrencias.registrarCiencia(ocorrencia.id, aluno.id, new Date(Date.parse(now) + 60_000).toISOString());
+    expect(deNovo?.envolvidos[0]?.cienciaEm).toBe(now);
 
     const alunoLido = await repos.alunos.findById(aluno.id);
     expect(alunoLido?.nome).toBe("João Não-Silva Àcêntós");
@@ -265,6 +268,7 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     const ocorrencia: Ocorrencia = {
       id: novoId(),
       alunoId: aluno.id,
+      envolvidos: [{ alunoId: aluno.id, papel: PapelAluno.NAO_INFORMADO }],
       categoria: "Desrespeito",
       bimestre: 1,
       prioridade: PrioridadeOcorrencia.ALTA,
@@ -371,6 +375,7 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     const ocorrencia: Ocorrencia = {
       id: novoId(),
       alunoId: aluno.id,
+      envolvidos: [{ alunoId: aluno.id, papel: PapelAluno.NAO_INFORMADO }],
       categoria: "Atraso",
       bimestre: 2,
       prioridade: PrioridadeOcorrencia.BAIXA,
@@ -393,7 +398,8 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     });
 
     const duplicata = await repos.ocorrencias.findDuplicate({
-      alunoId: aluno.id,
+      // Basta um dos alunos informados ja estar no registro igual.
+      alunoIds: [novoId(), aluno.id],
       categoria: "atraso",
       descricao: "chegou atrasado após o intervalo.",
       criadoPorId: usuario.id,
@@ -402,7 +408,7 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     expect(duplicata?.id).toBe(ocorrencia.id);
 
     const outroCriador = await repos.ocorrencias.findDuplicate({
-      alunoId: aluno.id,
+      alunoIds: [aluno.id],
       categoria: "atraso",
       descricao: "chegou atrasado após o intervalo.",
       criadoPorId: novoId(),
@@ -480,6 +486,7 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
     const ocorrencia: Ocorrencia = {
       id: novoId(),
       alunoId: aluno.id,
+      envolvidos: [{ alunoId: aluno.id, papel: PapelAluno.NAO_INFORMADO }],
       categoria: "Atraso",
       bimestre: 1,
       prioridade: PrioridadeOcorrencia.BAIXA,
@@ -639,20 +646,92 @@ describe.each(bancos)("repositorios: $nome (contrato)", ({ postgres }) => {
   });
 
   it("grava e le o link de ciencia e as categorias da escola", async () => {
-    const { ocorrencia } = await ocorrenciaComHistorico("Aluno Link", "Registro para o link de ciencia.");
-    expect(await repos.ocorrencias.lerLinkCiencia(ocorrencia.id)).toEqual({ nonce: "", geradoEm: null });
+    const { ocorrencia, aluno } = await ocorrenciaComHistorico("Aluno Link", "Registro para o link de ciencia.");
+    expect((await repos.ocorrencias.lerLinksCiencia(ocorrencia.id)).get(aluno.id)?.nonce ?? "").toBe("");
     const link = { nonce: "abc123", geradoEm: "2026-11-29T12:00:00.000Z" };
-    await repos.ocorrencias.renovarLinkCiencia(ocorrencia.id, link);
-    expect(await repos.ocorrencias.lerLinkCiencia(ocorrencia.id)).toEqual(link);
+    await repos.ocorrencias.renovarLinkCiencia(ocorrencia.id, aluno.id, link);
+    expect((await repos.ocorrencias.lerLinksCiencia(ocorrencia.id)).get(aluno.id)).toEqual(link);
 
     const nome = `Categoria ${novoId().slice(0, 8)}`;
-    const criada = await repos.categorias.criar({ id: novoId(), nome, ativa: true });
+    const nova = { nome, ativa: true, exigePapelAluno: false };
+    const criada = await repos.categorias.criar({ id: novoId(), ...nova });
     expect((await repos.categorias.listAtivas()).at(-1)?.nome).toBe(nome);
-    await expect(repos.categorias.criar({ id: novoId(), nome, ativa: true })).rejects.toThrow(/Ja existe/);
-    expect(await repos.categorias.definirAtiva(criada.id, false)).toEqual({ ...criada, ativa: false });
+    await expect(repos.categorias.criar({ id: novoId(), ...nova })).rejects.toThrow(/Ja existe/);
+    expect(await repos.categorias.definirExigePapel(criada.id, true)).toEqual({ ...criada, exigePapelAluno: true });
+    expect(await repos.categorias.definirExigePapel("nao-existe", true)).toBeNull();
+    expect(await repos.categorias.definirAtiva(criada.id, false)).toEqual({ ...criada, ativa: false, exigePapelAluno: true });
     expect(await repos.categorias.definirAtiva("nao-existe", true)).toBeNull();
     expect((await repos.categorias.listTodas()).some((item) => item.id === criada.id)).toBe(true);
     await consultar("DELETE FROM categorias_ocorrencia WHERE id = $1", [criada.id]);
+  });
+
+  it("grava o papel do aluno, os perfis novos e comeca exigindo o papel so em discriminacao", async () => {
+    const exigem = (await repos.categorias.listAtivas()).filter((c) => c.exigePapelAluno).map((c) => c.nome);
+    expect(exigem).toEqual([...CATEGORIAS_COM_PAPEL_OBRIGATORIO]);
+
+    for (const papel of [PapelUsuario.FUNCIONARIO, PapelUsuario.VICE_COORDENADOR, PapelUsuario.VICE_DIRETOR]) {
+      const usuario = { ...novoUsuario(), papel };
+      await repos.users.create(usuario);
+      expect((await repos.users.findById(usuario.id))?.papel).toBe(papel);
+    }
+
+    const { ocorrencia, aluno } = await ocorrenciaComHistorico("Aluno Papel", "Registro para conferir o papel do aluno.");
+    const papel = async () => (await repos.ocorrencias.findById(ocorrencia.id))?.envolvidos[0]?.papel;
+    expect(await papel()).toBe(PapelAluno.NAO_INFORMADO);
+    await repos.ocorrencias.updateWithHistorico(ocorrencia.id, (atual) => ({
+      ...atual,
+      envolvidos: [{ alunoId: aluno.id, papel: PapelAluno.VITIMA }]
+    }));
+    expect(await papel()).toBe(PapelAluno.VITIMA);
+  });
+
+  // Uma ocorrencia com muitos alunos: ordem, papeis, ciencia de cada um, entrada e saida.
+  it("grava varios alunos, preserva a ciencia de quem fica e apaga os dados de um sem perder os dos outros", async () => {
+    const base = await ocorrenciaComHistorico(`Vilma Multi ${novoId().slice(0, 6)}`, "Registro que vai ganhar colegas.");
+    const colegas: Aluno[] = [];
+    for (let i = 1; i <= 7; i++) {
+      const colega = { ...base.aluno, id: novoId(), nome: `Colega Multi ${i} ${novoId().slice(0, 6)}`, matricula: `MU-${novoId().slice(0, 8)}` };
+      await repos.alunos.create(colega);
+      colegas.push(colega);
+    }
+    const { id } = base.ocorrencia;
+    const em = "2026-11-30T12:00:00.000Z";
+    await repos.ocorrencias.registrarCiencia(id, base.aluno.id, em);
+    const lista = [base.aluno, ...colegas].map((a, i) => ({ alunoId: a.id, papel: i === 0 ? PapelAluno.VITIMA : PapelAluno.AUTOR }));
+    const descricao = `${base.aluno.nome} e ${colegas[0]!.nome} discutiram.`;
+    const depois = "2026-11-30T13:00:00.000Z";
+    const salva = await repos.ocorrencias.updateWithHistorico(
+      id,
+      (atual) => ({ ...atual, descricao, envolvidos: lista, atualizadoEm: depois }),
+      { ...base.historico, id: novoId(), observacao: `Ouvi ${base.aluno.nome}.`, acao: "Ocorrencia editada pelo autor" }
+    );
+    expect(salva?.envolvidos).toEqual(lista.map((e, i) => ({ ...e, cienciaEm: i === 0 ? em : null })));
+    const links = await repos.ocorrencias.lerLinksCiencia(id);
+    // Quem entrou depois tem o prazo do link contado a partir da entrada.
+    expect(links.get(colegas[6]!.id)?.geradoEm).toBe(depois);
+    expect((await repos.ocorrencias.findById(id))?.envolvidos.map((e) => e.alunoId)).toEqual(lista.map((e) => e.alunoId));
+
+    // Sai um e a ordem muda: o primeiro da lista passa a ser o alunoId.
+    const menor = [lista[1]!, lista[0]!, ...lista.slice(2, 7)];
+    const reduzida = await repos.ocorrencias.updateWithHistorico(id, (atual) => ({ ...atual, envolvidos: menor }));
+    expect(reduzida?.alunoId).toBe(colegas[0]!.id);
+    expect(reduzida?.envolvidos).toHaveLength(7);
+    expect(reduzida?.envolvidos[1]).toMatchObject({ alunoId: base.aluno.id, cienciaEm: em });
+
+    const apagar = (aluno: Aluno) =>
+      repos.anonimizacao.anonimizar(
+        { aluno: { ...aluno, nome: "Aluno anonimizado", matricula: `ANON-${novoId().slice(0, 8)}` }, termos: [aluno.nome, aluno.matricula] },
+        (contagem) => ({ ...base.log, id: novoId(), acao: "ALUNO_ANONIMIZADO", metadata: { ...contagem } })
+      );
+    const primeira = await apagar(base.aluno);
+    expect(primeira).toMatchObject({ ocorrencias: 0, historico: 2, outrasOcorrencias: 1 });
+    expect((await repos.ocorrencias.findById(id))?.descricao).toBe(`[aluno anonimizado] e ${colegas[0]!.nome} discutiram.`);
+
+    // Quando o ultimo dos envolvidos e apagado, o texto sai inteiro.
+    let ultima = primeira;
+    for (const colega of colegas.slice(0, 6)) ultima = await apagar(colega);
+    expect(ultima.ocorrencias).toBe(1);
+    expect((await repos.ocorrencias.findById(id))?.descricao).toMatch(/^\[Texto removido/);
   });
 
   it("recuperacao de senha: um pedido por pessoa, de uso unico e com prazo; script registra a auditoria", async () => {

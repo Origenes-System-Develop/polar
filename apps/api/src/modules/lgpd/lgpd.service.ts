@@ -138,10 +138,13 @@ export class LgpdService {
 
     const registros = await Promise.all(
       ocorrencias
-        .filter((o) => o.alunoId === alunoId)
-        .map(async (o) => ({
+        .flatMap((o) => o.envolvidos.filter((e) => e.alunoId === alunoId).map((dele) => ({ o, dele })))
+        .map(async ({ o, dele }) => ({
           registradaEm: o.criadoEm,
           categoria: o.categoria,
+          papelDoAluno: dele.papel,
+          // Quantos outros alunos estao no mesmo registro, sem dizer quem.
+          outrosAlunosEnvolvidos: o.envolvidos.length - 1,
           prioridade: o.prioridade,
           bimestre: o.bimestre,
           situacao: o.status,
@@ -149,7 +152,7 @@ export class LgpdService {
           local: limpar(o.local),
           // Testemunhas sao terceiros por definicao.
           testemunhas: o.testemunhas ? TERCEIRO : "",
-          cienciaDoResponsavelEm: o.cienciaEm ?? null,
+          cienciaDoResponsavelEm: dele.cienciaEm ?? null,
           historico: (await this.repos.ocorrencias.listHistorico(o.id)).map((h) => ({
             em: h.criadoEm,
             situacao: h.status,
@@ -157,7 +160,10 @@ export class LgpdService {
             observacao: limpar(h.observacao),
             perfilDeQuemFez: papelDe.get(h.usuarioId) ?? null
           })),
-          avisos: (await this.repos.notificacoesOcorrencia.listByOcorrencia(o.id)).map((n) => ({
+          avisos: (await this.repos.notificacoesOcorrencia.listByOcorrencia(o.id))
+            // Os avisos aos outros responsaveis nao sao dados deste aluno.
+            .filter((n) => !n.alunoId || n.alunoId === alunoId)
+            .map((n) => ({
             em: n.criadoEm,
             destinatario: n.destinatario,
             resultado: n.resultado

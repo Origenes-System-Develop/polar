@@ -115,7 +115,7 @@ export function UserMenu({ variante = "topo" }: { variante?: "topo" | "menu" }) 
               <span>Meu perfil</span>
             </Link>
             {/* So quem registra ocorrencias tem "minhas": para os demais perfis seria so a lista geral. */}
-            {user?.papel === "PROFESSOR" ? (
+            {user?.papel === "PROFESSOR" || user?.papel === "FUNCIONARIO" ? (
               <Link to="/ocorrencias" role="menuitem" onClick={() => setAberto(false)}>
                 <ClipboardList size={18} aria-hidden="true" />
                 <span>Minhas ocorrências</span>

@@ -7,8 +7,13 @@
 
 -- Tipos enumerados. DO $$ ... $$ porque o Postgres nao tem CREATE TYPE IF NOT EXISTS.
 DO $$ BEGIN
-  CREATE TYPE papel_usuario AS ENUM ('PROFESSOR', 'COORDENADOR', 'DIRETOR', 'ADM');
+  CREATE TYPE papel_usuario AS ENUM ('PROFESSOR', 'FUNCIONARIO', 'COORDENADOR', 'VICE_COORDENADOR', 'DIRETOR', 'VICE_DIRETOR', 'ADM');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Funcionario e vices em bancos ja existentes, sem mexer nas contas.
+ALTER TYPE papel_usuario ADD VALUE IF NOT EXISTS 'FUNCIONARIO' AFTER 'PROFESSOR';
+ALTER TYPE papel_usuario ADD VALUE IF NOT EXISTS 'VICE_COORDENADOR' AFTER 'COORDENADOR';
+ALTER TYPE papel_usuario ADD VALUE IF NOT EXISTS 'VICE_DIRETOR' AFTER 'DIRETOR';
 
 DO $$ BEGIN
   CREATE TYPE prioridade_ocorrencia AS ENUM ('BAIXA', 'MEDIA', 'ALTA', 'URGENTE');
@@ -20,6 +25,10 @@ ALTER TYPE prioridade_ocorrencia ADD VALUE IF NOT EXISTS 'URGENTE';
 
 DO $$ BEGIN
   CREATE TYPE status_ocorrencia AS ENUM ('REGISTRADA', 'EM_ANALISE', 'RESOLVIDA', 'ENCERRADA');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE papel_aluno_ocorrencia AS ENUM ('NAO_INFORMADO', 'AUTOR', 'VITIMA', 'ENVOLVIDO');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
@@ -373,7 +382,7 @@ DO $$ BEGIN
       WHERE usuario_id IN (SELECT id FROM users WHERE papel::text = 'ALUNO');
     DELETE FROM users WHERE papel::text = 'ALUNO';
     ALTER TYPE papel_usuario RENAME TO papel_usuario_antigo;
-    CREATE TYPE papel_usuario AS ENUM ('PROFESSOR', 'COORDENADOR', 'DIRETOR', 'ADM');
+    CREATE TYPE papel_usuario AS ENUM ('PROFESSOR', 'FUNCIONARIO', 'COORDENADOR', 'VICE_COORDENADOR', 'DIRETOR', 'VICE_DIRETOR', 'ADM');
     ALTER TABLE users ALTER COLUMN papel TYPE papel_usuario USING papel::text::papel_usuario;
     DROP TYPE papel_usuario_antigo;
   END IF;
@@ -412,6 +421,18 @@ INSERT INTO categorias_ocorrencia (id, nome, ativa, ordem) VALUES
   ('categoria-ma-conduta', 'Má conduta', TRUE, 200),
   ('categoria-outros', 'Outros', TRUE, 210)
 ON CONFLICT (id) DO UPDATE SET ordem = EXCLUDED.ordem;
+
+-- Categorias que exigem o papel do aluno. So na criacao da coluna a de discriminacao e marcada:
+-- rodar de novo nao desfaz a escolha da escola.
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema() AND table_name = 'categorias_ocorrencia' AND column_name = 'exige_papel_aluno'
+  ) THEN
+    ALTER TABLE categorias_ocorrencia ADD COLUMN exige_papel_aluno BOOLEAN NOT NULL DEFAULT FALSE;
+    UPDATE categorias_ocorrencia SET exige_papel_aluno = TRUE WHERE id = 'categoria-discriminacao';
+  END IF;
+END $$;
 
 -- Liga cada ocorrencia a categoria. O texto continua gravado como foi registrado; ocorrencia
 -- antiga com texto fora da lista fica sem categoria_id.
@@ -531,3 +552,59 @@ BEGIN
   RETURN apagadas;
 END $$ LANGUAGE plpgsql;
 REVOKE EXECUTE ON FUNCTION limpar_auditoria() FROM PUBLIC;
+
+-- Varios alunos por ocorrencia, cada um com o papel no fato e a ciencia do proprio responsavel.
+-- ocorrencias.aluno_id continua com o primeiro da lista (e ciencia_* fica para o codigo anterior,
+-- que segue no ar entre a aplicacao deste arquivo e a publicacao).
+CREATE TABLE IF NOT EXISTS ocorrencia_alunos (
+  ocorrencia_id CHAR(36) NOT NULL,
+  aluno_id CHAR(36) NOT NULL,
+  papel papel_aluno_ocorrencia NOT NULL DEFAULT 'NAO_INFORMADO',
+  ordem INTEGER NOT NULL DEFAULT 1,
+  ciencia_em TIMESTAMPTZ(3) NULL,
+  ciencia_nonce VARCHAR(32) NOT NULL DEFAULT '',
+  ciencia_link_em TIMESTAMPTZ(3) NULL,
+  CONSTRAINT pk_ocorrencia_alunos PRIMARY KEY (ocorrencia_id, aluno_id),
+  CONSTRAINT fk_ocorrencia_alunos_ocorrencia FOREIGN KEY (ocorrencia_id) REFERENCES ocorrencias (id) ON DELETE CASCADE,
+  CONSTRAINT fk_ocorrencia_alunos_aluno FOREIGN KEY (aluno_id) REFERENCES alunos (id)
+);
+CREATE INDEX IF NOT EXISTS idx_ocorrencia_alunos_aluno ON ocorrencia_alunos (aluno_id);
+-- Sem policy: fica fechada para a API publica do Supabase. A API entra como dona da tabela.
+ALTER TABLE ocorrencia_alunos ENABLE ROW LEVEL SECURITY;
+
+-- Registros anteriores: o aluno e a ciencia que estavam na ocorrencia.
+INSERT INTO ocorrencia_alunos (ocorrencia_id, aluno_id, ciencia_em, ciencia_nonce, ciencia_link_em)
+SELECT o.id, o.aluno_id, o.ciencia_em, o.ciencia_nonce, o.ciencia_link_em FROM ocorrencias o
+ WHERE NOT EXISTS (SELECT 1 FROM ocorrencia_alunos e WHERE e.ocorrencia_id = o.id)
+ON CONFLICT DO NOTHING;
+
+-- Ocorrencia gravada sem a lista (codigo anterior): ao fim da transacao ela recebe o aluno_id.
+CREATE OR REPLACE FUNCTION completar_envolvidos() RETURNS trigger AS $$
+BEGIN
+  INSERT INTO ocorrencia_alunos (ocorrencia_id, aluno_id)
+  SELECT o.id, o.aluno_id FROM ocorrencias o
+   WHERE o.id = NEW.id AND NOT EXISTS (SELECT 1 FROM ocorrencia_alunos e WHERE e.ocorrencia_id = o.id)
+  ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_ocorrencias_envolvidos ON ocorrencias;
+CREATE CONSTRAINT TRIGGER trg_ocorrencias_envolvidos
+  AFTER INSERT ON ocorrencias DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION completar_envolvidos();
+
+-- Ciencia confirmada pelo codigo anterior: vale tambem na lista.
+CREATE OR REPLACE FUNCTION copiar_ciencia_antiga() RETURNS trigger AS $$
+BEGIN
+  UPDATE ocorrencia_alunos SET ciencia_em = NEW.ciencia_em
+   WHERE ocorrencia_id = NEW.id AND aluno_id = NEW.aluno_id AND ciencia_em IS NULL;
+  RETURN NULL;
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_ocorrencias_ciencia ON ocorrencias;
+CREATE TRIGGER trg_ocorrencias_ciencia
+  AFTER UPDATE OF ciencia_em ON ocorrencias
+  FOR EACH ROW WHEN (NEW.ciencia_em IS NOT NULL) EXECUTE FUNCTION copiar_ciencia_antiga();
+
+-- Nos avisos ao responsavel, de qual aluno (sem dado pessoal: so o identificador).
+ALTER TABLE notificacoes_ocorrencia ADD COLUMN IF NOT EXISTS aluno_id CHAR(36) NULL;

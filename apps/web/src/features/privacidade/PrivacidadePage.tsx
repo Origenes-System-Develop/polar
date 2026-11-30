@@ -62,8 +62,9 @@ export function PrivacidadePage() {
         <h2>Quais dados</h2>
         <ul>
           <li>Equipe da escola: nome, e-mail, perfil de acesso, imagem de perfil e registro das ações no sistema.</li>
-          <li>Alunos: nome, matrícula, turma, notas, faltas e as ocorrências registradas sobre eles.</li>
+          <li>Alunos: nome, matrícula, turma e as ocorrências registradas sobre eles.</li>
           <li>Responsáveis: nome, telefone e e-mail, usados só para avisar sobre ocorrências.</li>
+          <li>Notas e faltas lançadas em versões anteriores: não são mais usadas, mas seguem guardadas até serem apagadas.</li>
         </ul>
         <p>
           A escola pede que os textos livres não tragam diagnóstico, laudo, religião, origem, orientação sexual nem dados de
@@ -79,7 +80,7 @@ export function PrivacidadePage() {
 
         <h2>Quem vê</h2>
         <p>
-          Cada pessoa vê só o que o perfil permite: o professor vê as ocorrências que registrou; coordenação, direção e
+          Cada pessoa vê só o que o perfil permite: professores e funcionários veem as ocorrências que registraram; coordenação, direção e
           administração veem as da escola. As ações ficam registradas, com autor, data e hora, inclusive quem abriu uma
           ocorrência ou a ficha de um aluno, quem exportou um relatório e quem compartilhou o link de ciência.
         </p>
@@ -87,7 +88,8 @@ export function PrivacidadePage() {
         <h2>O que vai nos e-mails</h2>
         <p>
           O responsável recebe o nome do aluno e a data{escola?.mostrarCategoriaNoAviso ? ", além da categoria da ocorrência" : ""},
-          nunca o relato escrito pelo professor. A coordenação e a direção recebem nome, categoria e prioridade.
+          nunca o relato escrito por quem registrou. Quando a ocorrência envolve mais de um aluno, cada responsável é avisado só sobre o
+          próprio. A coordenação e a direção recebem nome, categoria e prioridade.
         </p>
 
         <h2>Com quem os dados são compartilhados</h2>

@@ -1,5 +1,5 @@
 import type { DatabaseClient } from "../database.js";
-import type { Aluno, AuditLog } from "../../domain.js";
+import { ALUNO_ANONIMIZADO, type Aluno, type AuditLog } from "../../domain.js";
 import { trocarMencoes, trocarMencoesEmValor } from "../../utils/mencoes.js";
 
 // O gatilho do banco so aceita trocar a observacao do historico por um texto que comeca assim.
@@ -46,9 +46,15 @@ export class JsonAnonimizacaoRepository implements AnonimizacaoRepository {
       };
       state.alunos = state.alunos.map((atual) => (atual.id === aluno.id ? aluno : atual));
 
+      // Ocorrencia so dele (ou cujos outros alunos ja foram apagados): o texto sai inteiro. Com
+      // outros alunos, saem apenas as mencoes a ele.
+      const anonimos = new Set(state.alunos.filter((a) => a.nome === ALUNO_ANONIMIZADO).map((a) => a.id));
       const dele = new Set<string>();
+      const compartilhadas = new Set<string>();
       for (const ocorrencia of state.ocorrencias) {
-        if (ocorrencia.alunoId === aluno.id) {
+        const envolve = ocorrencia.envolvidos.some((e) => e.alunoId === aluno.id);
+        if (envolve && !ocorrencia.envolvidos.every((e) => anonimos.has(e.alunoId))) compartilhadas.add(ocorrencia.id);
+        else if (envolve) {
           dele.add(ocorrencia.id);
           Object.assign(ocorrencia, { descricao: TEXTO_REMOVIDO, local: "", testemunhas: "" });
           linhas.ocorrencias += 1;
@@ -62,7 +68,10 @@ export class JsonAnonimizacaoRepository implements AnonimizacaoRepository {
         }
       }
       for (const item of state.ocorrenciaHistorico) {
-        if (dele.has(item.ocorrenciaId) && item.observacao && item.observacao !== TEXTO_REMOVIDO) {
+        if (!item.observacao || item.observacao === TEXTO_REMOVIDO) continue;
+        // O banco so aceita trocar a observacao inteira: nas compartilhadas, so a que o cita.
+        const cita = compartilhadas.has(item.ocorrenciaId) && trocarMencoes(item.observacao, termos, MENCAO_REMOVIDA) !== item.observacao;
+        if (dele.has(item.ocorrenciaId) || cita) {
           item.observacao = TEXTO_REMOVIDO;
           linhas.historico += 1;
         }

@@ -177,7 +177,7 @@ describe("Categorias da escola", () => {
     await request(app).patch(`/api/categorias/${nova}`).set("Cookie", auth.adm).send({ ativa: false }).expect(200);
     expect(await ativas()).not.toContain("Uso de patinete");
     const todas = await request(app).get("/api/categorias/todas").set("Cookie", auth.adm).expect(200);
-    expect(todas.body.data).toContainEqual({ id: nova, nome: "Uso de patinete", ativa: false });
+    expect(todas.body.data).toContainEqual({ id: nova, nome: "Uso de patinete", ativa: false, exigePapelAluno: false });
     await request(app).get("/api/categorias/todas").set("Cookie", auth.professor).expect(403);
     await request(app)
       .post("/api/ocorrencias")
@@ -190,7 +190,7 @@ describe("Categorias da escola", () => {
   it("nao deixa a escola sem categoria ativa", async () => {
     const { app, auth, db } = await contexto();
     await db.transaction((state) => {
-      state.categorias = [{ id: "unica", nome: "Atraso", ativa: true }];
+      state.categorias = [{ id: "unica", nome: "Atraso", ativa: true, exigePapelAluno: false }];
     });
     await request(app).patch("/api/categorias/unica").set("Cookie", auth.adm).send({ ativa: false }).expect(409);
   });

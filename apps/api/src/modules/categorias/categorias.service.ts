@@ -23,7 +23,7 @@ export class CategoriasService {
     if (todas.some((categoria) => categoria.nome.toLowerCase() === nome.toLowerCase())) {
       throw conflict("Ja existe uma categoria com este nome.");
     }
-    const criada = await this.categorias.criar({ id: novoId(), nome, ativa: true });
+    const criada = await this.categorias.criar({ id: novoId(), nome, ativa: true, exigePapelAluno: false });
     await this.registrar("CATEGORIA_CRIADA", criada, usuarioId);
     return criada;
   }
@@ -39,6 +39,13 @@ export class CategoriasService {
     const categoria = await this.categorias.definirAtiva(id, ativa);
     if (!categoria) throw notFound("Categoria nao encontrada.");
     await this.registrar(ativa ? "CATEGORIA_ATIVADA" : "CATEGORIA_DESATIVADA", categoria, usuarioId);
+    return categoria;
+  }
+
+  async definirExigePapel(id: string, exige: boolean, usuarioId: string): Promise<Categoria> {
+    const categoria = await this.categorias.definirExigePapel(id, exige);
+    if (!categoria) throw notFound("Categoria nao encontrada.");
+    await this.registrar(exige ? "CATEGORIA_PAPEL_OBRIGATORIO" : "CATEGORIA_PAPEL_OPCIONAL", categoria, usuarioId);
     return categoria;
   }
 

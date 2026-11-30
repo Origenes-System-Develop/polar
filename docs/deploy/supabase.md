@@ -53,7 +53,7 @@ SEED_SENHA_PADRAO='<senha das contas de teste>' \
 pnpm seed
 ```
 
-O seed cria as quatro contas de controle, 3 turmas, 15 alunos e 12 ocorrências distribuídas nos quatro estados, com histórico coerente, notas e faltas. Ele é idempotente: se `adm@escola.polar` já existir, não faz nada.
+O seed cria as quatro contas de controle, 3 turmas, 15 alunos e 12 ocorrências distribuídas nos quatro estados, com histórico coerente. Ele é idempotente: se `adm@escola.polar` já existir, não faz nada.
 
 As 12 ocorrências ficam divididas entre dois autores — 6 do professor e 6 do ADM. É de propósito: permite demonstrar ao vivo que o professor enxerga 6 e a coordenação enxerga 12, na listagem **e** no dashboard.
 

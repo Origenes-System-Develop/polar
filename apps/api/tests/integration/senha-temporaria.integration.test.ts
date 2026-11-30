@@ -9,7 +9,7 @@ describe("Senha temporaria", () => {
     for (const papel of Object.values(PapelUsuario)) {
       const senha = gerarSenhaTemporaria(papel);
       expect(senha.length).toBeGreaterThanOrEqual(12);
-      expect([...senha].filter((c) => /[A-Za-z]/.test(c)).join("").toUpperCase().split("").sort().join("")).toBe([...papel].sort().join(""));
+      expect([...senha].filter((c) => /[A-Za-z]/.test(c)).join("").toUpperCase().split("").sort().join("")).toBe([...papel.replace(/_/g, "")].sort().join(""));
       expect(senha).toMatch(/[!@#$%&*?]/);
       expect(senha).toMatch(/[2-9]/);
     }

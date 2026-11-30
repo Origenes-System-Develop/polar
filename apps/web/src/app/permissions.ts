@@ -20,27 +20,38 @@ export type Permission =
   | "auditoria:view"
   | "lgpd:view";
 
+const REGISTRO: Permission[] = ["dashboard:view", "ocorrencias:view", "ocorrencias:create", "alunos:view"];
+
+const COORDENACAO: Permission[] = [
+  "dashboard:view",
+  "ocorrencias:view",
+  "ocorrencias:create",
+  "ocorrencias:status:analise",
+  "ocorrencias:status:resolver",
+  "alunos:view",
+  "turmas:view",
+  "relatorios:view"
+];
+
+const DIRECAO: Permission[] = [
+  "dashboard:view",
+  "ocorrencias:view",
+  "ocorrencias:create",
+  "ocorrencias:status:encerrar",
+  "ocorrencias:status:devolver",
+  "usuarios:senha",
+  "relatorios:view",
+  "relatorios:exportar-completo",
+  "lgpd:view"
+];
+
 const rolePermissions: Record<UserRole, Permission[]> = {
-  PROFESSOR: ["dashboard:view", "ocorrencias:view", "ocorrencias:create", "alunos:view"],
-  COORDENADOR: [
-    "dashboard:view",
-    "ocorrencias:view",
-    "ocorrencias:status:analise",
-    "ocorrencias:status:resolver",
-    "alunos:view",
-    "turmas:view",
-    "relatorios:view"
-  ],
-  DIRETOR: [
-    "dashboard:view",
-    "ocorrencias:view",
-    "ocorrencias:status:encerrar",
-    "ocorrencias:status:devolver",
-    "usuarios:senha",
-    "relatorios:view",
-    "relatorios:exportar-completo",
-    "lgpd:view"
-  ],
+  PROFESSOR: REGISTRO,
+  FUNCIONARIO: REGISTRO,
+  COORDENADOR: COORDENACAO,
+  VICE_COORDENADOR: COORDENACAO,
+  DIRETOR: DIRECAO,
+  VICE_DIRETOR: DIRECAO,
   ADM: [
     "dashboard:view",
     "ocorrencias:view",

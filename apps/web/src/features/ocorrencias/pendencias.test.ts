@@ -20,10 +20,20 @@ describe("pendencias", () => {
     expect(contarPendencias("DIRETOR", resumo)).toBe(2);
   });
 
+  it("os vices tem as mesmas pendencias do titular", () => {
+    expect(contarPendencias("VICE_COORDENADOR", resumo)).toBe(7);
+    expect(contarPendencias("VICE_DIRETOR", resumo)).toBe(2);
+    expect(descricaoPendencias("VICE_DIRETOR", 2)).toBe(descricaoPendencias("DIRETOR", 2));
+  });
+
+  it("nao conta as que a pessoa registrou e outra precisa tratar", () => {
+    expect(contarPendencias("COORDENADOR", { ...resumo, ocorrenciasImpedidasPorStatus: { REGISTRADA: 1, ENCERRADA: 1 } })).toBe(6);
+  });
+
   // O ADM tem todas as permissoes, mas o backend restringe as transicoes ao papel
   // exato -- entao ele nao pode mover nada e nao deve receber pendencia.
   it("nao atribui pendencia a quem nao muda status", () => {
-    for (const papel of ["PROFESSOR", "ADM"] as const) {
+    for (const papel of ["PROFESSOR", "FUNCIONARIO", "ADM"] as const) {
       expect(statusPendentes(papel)).toEqual([]);
       expect(contarPendencias(papel, resumo)).toBe(0);
     }

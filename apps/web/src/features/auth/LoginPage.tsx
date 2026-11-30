@@ -56,7 +56,7 @@ export function LoginPage() {
         </h1>
 
         <p>
-          O professor registra. A coordenação analisa e resolve. A direção encerra. Cada passo fica no histórico, com
+          Quem presencia registra. A coordenação analisa e resolve. A direção encerra. Cada passo fica no histórico, com
           nome, data e hora, e o histórico não é editado pelo sistema.
         </p>
 

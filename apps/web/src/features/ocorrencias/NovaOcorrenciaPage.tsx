@@ -7,27 +7,33 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Escolha } from "../../components/ui/Escolha";
 import { Input } from "../../components/ui/Input";
-import { listAlunosDetalhados, listCategorias } from "../../services/school.service";
+import { listAlunosDetalhados, listCategoriasAtivas } from "../../services/school.service";
 import {
   PRIORIDADES_OCORRENCIA,
   type AlunoDetalhado,
+  type Categoria,
   type Ocorrencia,
   type PrioridadeOcorrencia,
   type UpdateOcorrenciaPayload
 } from "../../services/domain";
 import { ApiError } from "../../services/api";
-import { BuscaAluno } from "./BuscaAluno";
+import { AlunosEnvolvidos, semPapelObrigatorio, type Envolvido } from "./AlunosEnvolvidos";
 import { createOcorrencia, getOcorrencia, updateOcorrencia } from "./ocorrencias.service";
 
 export const DICA_DESCRICAO =
   "Descreva só o que foi dito ou feito. Não inclua diagnóstico, laudo, religião, origem ou orientação sexual, nem dados de outras pessoas, salvo se indispensáveis.";
 
-const camposEditaveis =["categoria", "prioridade", "descricao", "local", "testemunhas"] as const;
+const camposEditaveis = ["categoria", "prioridade", "descricao", "local", "testemunhas"] as const;
+
+// Como a lista vai para a API: sem papel escolhido, "nao informado".
+const paraEnvio = (envolvidos: Envolvido[]) => envolvidos.map(({ alunoId, papel }) => ({ alunoId, papel: papel || ("NAO_INFORMADO" as const) }));
 
 // Prioridade e bimestre nao tem valor inicial: quem registra escolhe. Um padrao
 // ("Media", "1º bimestre") seria aceito sem ninguem conferir e entraria errado no dado.
 const schema = z.object({
-  alunoId: z.string().min(1, "Selecione um aluno."),
+  envolvidos: z
+    .array(z.object({ alunoId: z.string(), papel: z.enum(["", "NAO_INFORMADO", "AUTOR", "VITIMA", "ENVOLVIDO"]) }))
+    .min(1, "Selecione um aluno."),
   categoria: z.string().min(1, "Informe a categoria."),
   prioridade: z.enum(["BAIXA", "MEDIA", "ALTA", "URGENTE"], { message: "Informe a prioridade." }),
   bimestre: z.coerce.number().int().min(1, "Informe o bimestre.").max(4, "Informe o bimestre."),
@@ -37,7 +43,7 @@ const schema = z.object({
 });
 
 interface FormState {
-  alunoId: string;
+  envolvidos: Envolvido[];
   categoria: string;
   prioridade: string;
   bimestre: string;
@@ -47,7 +53,7 @@ interface FormState {
 }
 
 const initialState: FormState = {
-  alunoId: "",
+  envolvidos: [],
   categoria: "",
   prioridade: "",
   bimestre: "",
@@ -68,11 +74,12 @@ export function NovaOcorrenciaPage() {
   const [original, setOriginal] = useState<Ocorrencia | null>(null);
   const [form, setForm] = useState<FormState>(initialState);
   const [alunos, setAlunos] = useState<AlunoDetalhado[]>([]);
-  const [lista, setLista] = useState<string[]>([]);
+  const [ativas, setAtivas] = useState<Categoria[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState("");
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  const [cobrarPapel, setCobrarPapel] = useState(false);
   const [moderacao, setModeracao] = useState<{ mensagem: string; sugestao: string | null; dadosPessoais: string[] } | null>(null);
 
   useEffect(() => {
@@ -83,15 +90,15 @@ export function NovaOcorrenciaPage() {
         const [nextAlunos, atual, nextCategorias] = await Promise.all([
           listAlunosDetalhados(),
           id ? getOcorrencia(id) : Promise.resolve(null),
-          listCategorias()
+          listCategoriasAtivas()
         ]);
         if (!active) return;
         setAlunos(nextAlunos);
-        setLista(nextCategorias);
+        setAtivas(nextCategorias);
         if (atual) {
           setOriginal(atual);
           setForm({
-            alunoId: atual.alunoId,
+            envolvidos: atual.envolvidos.map(({ alunoId, papel }) => ({ alunoId, papel })),
             categoria: atual.categoria,
             prioridade: atual.prioridade,
             bimestre: String(atual.bimestre),
@@ -116,7 +123,7 @@ export function NovaOcorrenciaPage() {
     };
   }, [id]);
 
-  function setField(field: keyof FormState, value: string) {
+  function setField(field: Exclude<keyof FormState, "envolvidos">, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
     if (field === "descricao" || field === "testemunhas") setModeracao(null);
@@ -125,12 +132,17 @@ export function NovaOcorrenciaPage() {
   const editando = Boolean(id);
 
   // Ocorrencia antiga pode ter categoria fora da lista: mantem como opcao para nao sumir.
+  const lista = ativas.map((categoria) => categoria.nome);
   const categorias = original && !lista.includes(original.categoria) ? [...lista, original.categoria] : lista;
+  // Categorias que a escola marcou (discriminacao, de inicio) pedem o papel do aluno.
+  const exigePapel = ativas.some((categoria) => categoria.nome === form.categoria && categoria.exigePapelAluno);
 
   async function registrar(confirmarModeracao = false) {
     const result = schema.safeParse(form);
-    if (!result.success) {
-      setErrors(Object.fromEntries(Object.entries(result.error.flatten().fieldErrors).map(([key, value]) => [key, value?.[0]])));
+    const faltaPapel = semPapelObrigatorio(form.envolvidos, exigePapel).length > 0;
+    setCobrarPapel(faltaPapel);
+    if (!result.success || faltaPapel) {
+      setErrors(result.success ? {} : Object.fromEntries(Object.entries(result.error.flatten().fieldErrors).map(([key, value]) => [key, value?.[0]])));
       return;
     }
 
@@ -145,6 +157,9 @@ export function NovaOcorrenciaPage() {
         const alteracoes: UpdateOcorrenciaPayload = Object.fromEntries(
           camposEditaveis.filter((campo) => result.data[campo] !== (original[campo] ?? "")).map((campo) => [campo, result.data[campo]])
         );
+        const lista = paraEnvio(result.data.envolvidos);
+        const antes = original.envolvidos.map(({ alunoId, papel }) => ({ alunoId, papel }));
+        if (JSON.stringify(lista) !== JSON.stringify(antes)) alteracoes.envolvidos = lista;
         // A API recusa corpo vazio; sem mudanca, so volta para o detalhe.
         if (Object.keys(alteracoes).length > 0) {
           await updateOcorrencia(original.id, { ...alteracoes, ...(confirmarModeracao && { confirmarModeracao }) });
@@ -153,7 +168,7 @@ export function NovaOcorrenciaPage() {
         return;
       }
       const ocorrencia = await createOcorrencia({
-        alunoId: result.data.alunoId,
+        envolvidos: paraEnvio(result.data.envolvidos),
         categoria: result.data.categoria,
         prioridade: result.data.prioridade as PrioridadeOcorrencia,
         bimestre: result.data.bimestre,
@@ -197,8 +212,19 @@ export function NovaOcorrenciaPage() {
       <form onSubmit={handleSubmit} noValidate>
         <Card className="form-unico">
         <section className="form-bloco">
-          <h2 className="form-bloco__titulo">Aluno</h2>
-          <BuscaAluno alunos={alunos} value={form.alunoId} onChange={(alunoId) => setField("alunoId", alunoId)} loading={loading} travado={editando} error={errors.alunoId} />
+          <h2 className="form-bloco__titulo">Quem está envolvido</h2>
+          <AlunosEnvolvidos
+            alunos={alunos}
+            envolvidos={form.envolvidos}
+            onChange={(envolvidos) => {
+              setForm((atual) => ({ ...atual, envolvidos }));
+              setErrors((atual) => (atual.envolvidos ? { ...atual, envolvidos: undefined } : atual));
+            }}
+            exigePapel={exigePapel}
+            cobrarPapel={cobrarPapel}
+            loading={loading}
+            error={errors.envolvidos}
+          />
         </section>
 
         <section className="form-bloco">
