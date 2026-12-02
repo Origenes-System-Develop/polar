@@ -597,7 +597,7 @@ def demo(t):
 def fluxo(t):
     w, h = 1000, 220
     estados = [("REGISTRADA", t["azul"], t["azul_suave"]), ("EM ANÁLISE", t["amarelo"], t["amarelo_suave"]), ("RESOLVIDA", t["verde"], t["verde_suave"]), ("ENCERRADA", t["roxo"], t["roxo_suave"])]
-    quem = ["Professor registra", "Coordenação analisa", "Coordenação resolve", "Direção encerra"]
+    quem = ["Quem presenciou registra", "Coordenação analisa", "Coordenação resolve", "Direção encerra"]
     css = f"""
 .fio{{stroke-dasharray:6 6;animation:flui 1.4s linear infinite}}
 @keyframes flui{{to{{stroke-dashoffset:-12}}}}
@@ -614,7 +614,7 @@ def fluxo(t):
         cards += caixa(x, 78, 175, 64, suave, cor, 12)
         cards += texto(x + 87, 116, nome, 15, 800, cor, "middle")
         cards += texto(x + 87, 56, q, 14, 600, t["mudo"], "middle")
-        cards += texto(x + 87, 172, f"passo {i + 1} de 4" if i < 3 else "somente leitura", 12, 400, t["mudo"], "middle")
+        cards += texto(x + 87, 172, f"passo {i + 1} de 4" if i < 3 else "estado final", 12, 400, t["mudo"], "middle")
         if i < 3:
             linhas += f'<line class="fio" x1="{x + 181}" x2="{x + 234}" y1="110" y2="110" stroke="{t["borda"]}" stroke-width="2"/>'
             linhas += f'<path d="M{x + 228} 104l8 6-8 6" fill="none" stroke="{t["mudo"]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
@@ -635,22 +635,30 @@ ICONES = {
     "rosto": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.4 3.6-7 8-7s8 2.6 8 7",
     "lupa": "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5",
     "moeda": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 12h6",
+    "grupo": "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a2.5 2.5 0 1 0 0-5M21 19c0-2-1.5-3.5-4-4",
+    "escudo": "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z",
+    "email": "M4 6h16v12H4zM4 7l8 6 8-6",
+    "acesso": "M12 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM5 8h14M12 8v6l-3 7M12 14l3 7",
 }
 
 RECURSOS = [
-    ("fluxo", "Fluxo fechado", ["4 estados e 3 transições,", "cada uma de um papel.", "Pular etapa dá erro 409."]),
-    ("historico", "Histórico que não se apaga", ["Toda ação grava um registro.", "Tentar editar devolve 405."]),
-    ("olho", "Cada um vê o seu", ["O professor só vê o que registrou.", "Coordenação e direção veem tudo."]),
+    ("fluxo", "Fluxo fechado", ["4 estados, cada passo de um", "papel. Pular etapa dá erro 409.", "A direção pode devolver."]),
+    ("historico", "Histórico que não se apaga", ["O banco recusa alterar ou", "apagar o histórico e a", "auditoria."]),
+    ("olho", "Cada um vê o seu", ["Quem registra só vê o que", "registrou. Coordenação e", "direção veem tudo."]),
     ("fila", "Pendências em ordem", ["Fila por urgência, sem ficar", "caso perdido. A primeira vem", "marcada."]),
     ("grafico", "Relatórios de verdade", ["Gráficos por turma, mês e", "status, com filtros e planilha", "para baixar."]),
     ("rosto", "Estúdio de avatar", ["Mais de 70 cabelos e 20 roupas,", "feitos aqui, sem enviar nada", "para terceiros."]),
-    ("lupa", "Auditoria", ["Login, criação, edição e mudança", "de status ficam registrados."]),
+    ("lupa", "Auditoria", ["Entradas, leituras, exportações", "e mudanças, com tela de", "consulta e filtros."]),
     ("moeda", "Custo zero", ["Site na Vercel, API como função", "e banco no Supabase, tudo no", "plano gratuito."]),
+    ("grupo", "Vários alunos", ["Cada aluno do fato tem o seu", "papel: autor, vítima ou", "envolvido. Sem limite."]),
+    ("escudo", "LGPD no sistema", ["Pedido do titular (com página", "pública), exportação, registro", "de incidentes e anonimização."]),
+    ("email", "Família avisada", ["Com e-mail configurado, o", "responsável recebe um link de", "ciência com validade."]),
+    ("acesso", "Acessibilidade", ["Auditoria automática no CI", "(axe) e conferência de teclado", "e zoom."]),
 ]
 
 
 def recursos(t):
-    w, h = 1000, 470
+    w, h = 1000, 690
     css = f"""
 .c{{animation:entra .7s both}}
 @keyframes entra{{from{{opacity:0;transform:translateY(10px)}}}}
@@ -670,7 +678,7 @@ def recursos(t):
         for j, l in enumerate(linhas):
             corpo += texto(x + 18, y + 126 + j * 21, l, 12.5, 400, t["mudo"])
         corpo += "</g>"
-    return cabeca(w, h, "O que o Polar faz: fluxo fechado, histórico que não se apaga, cada um vê o seu, pendências em ordem, relatórios, estúdio de avatar, auditoria e custo zero.", css) + corpo + "</svg>"
+    return cabeca(w, h, "O que o Polar faz: fluxo fechado, histórico que não se apaga, cada um vê o seu, pendências em ordem, relatórios, estúdio de avatar, auditoria, custo zero, vários alunos, LGPD, aviso à família e acessibilidade.", css) + corpo + "</svg>"
 
 
 # =============================================================================================
@@ -711,31 +719,33 @@ def tabela(t, titulo, colunas, linhas, larguras, w=1000, linha_h=50, tam=16):
 def papeis(t):
     return tabela(
         t,
-        "Quem faz o quê: o professor registra, a coordenação analisa e resolve, a direção encerra e a administração cuida dos cadastros.",
+        "Quem faz o quê: professores e funcionários registram, a coordenação analisa e resolve, a direção encerra ou devolve e a administração cuida dos cadastros. Os vices têm o papel do titular.",
         ["Papel", "^Registra", "Muda o status", "Vê"],
         [
-            ["Professor", "ok", "-", "só as próprias ocorrências"],
-            ["Coordenação", "-", "*análise e resolução", "tudo, mais relatórios"],
-            ["Direção", "-", "*encerramento", "tudo, mais relatórios"],
+            ["Professor, funcionário", "ok", "-", "só as próprias ocorrências"],
+            ["Coordenação e vice", "ok", "*análise e resolução", "tudo, mais relatórios"],
+            ["Direção e vice", "ok", "*encerra ou devolve", "tudo, mais relatórios e pedidos"],
             ["Administração", "ok", "-", "tudo, e gerencia alunos, turmas e usuários"],
         ],
-        [210, 150, 220, 420],
+        [250, 130, 230, 390],
     )
 
 
 def seguranca(t):
     return tabela(
         t,
-        "Segurança: senhas com bcrypt, sessão com JWT, permissão decidida no servidor, entrada validada com Zod, consultas parametrizadas, avatar validado, helmet e CodeQL.",
+        "Segurança: senhas com bcrypt, sessão em cookie protegido e revogável, histórico protegido no banco, permissão decidida no servidor, entrada validada com Zod, consultas parametrizadas, avatar validado, helmet e CodeQL.",
         ["Medida", "Como"],
         [
             ["Senhas", "bcrypt. Nenhuma resposta devolve o hash. A senha temporária vale até o primeiro acesso."],
-            ["Sessão", "JWT com validade. 5 tentativas erradas bloqueiam o usuário por 15 minutos."],
+            ["Sessão", "Cookie HttpOnly que o servidor revoga. 5 senhas erradas bloqueiam por 15 minutos."],
+            ["Histórico", "O banco recusa alterar ou apagar o histórico e a auditoria."],
             ["Permissão", "Decidida no servidor, em toda rota. A tela só esconde, nunca autoriza."],
             ["Entrada", "Zod em todos os endpoints. HTML e caracteres de controle são recusados."],
             ["Banco", "Consultas 100% parametrizadas."],
             ["Avatar", "O SVG é validado no servidor (sem script, sem imagem externa)."],
             ["Cabeçalhos e código", "helmet com CSP, e CodeQL do GitHub em todo pull request."],
+            ["Dados pessoais", "Pedido do titular, exportação, anonimização e prazo de guarda (LGPD)."],
         ],
         [210, 790],
         linha_h=46,
@@ -878,7 +888,7 @@ DOCS = [
     ("seguranca-lgpd", "Segurança e LGPD", "OWASP e dados de menores"),
     ("uso-de-ia", "Uso de IA", "Declaração de uso"),
     ("roteiro", "Roteiro da apresentação", "Para ensaiar a banca"),
-    ("changelog", "Histórico de versões", "Do v1.0 ao v3.2"),
+    ("changelog", "Histórico de versões", "Do v1.0 ao v3.4"),
 ]
 
 
@@ -902,7 +912,7 @@ def estrutura():
         ("out", "."),
         ("out", "├── apps"),
         ("out", "│   ├── api        Express + TypeScript: auth, usuários, turmas, alunos,"),
-        ("out", "│   │              ocorrências, notas, faltas, dashboard, relatórios, auditoria"),
+        ("out", "│   │              ocorrências, dashboard, relatórios, auditoria, pedidos do titular"),
         ("out", "│   └── web        React + TypeScript: telas, componentes, estúdio de avatar"),
         ("out", "├── database       schema.sql, contas e dados de demonstração"),
         ("out", "├── docs           produto, arquitetura, banco, testes, segurança, deploy"),
@@ -935,7 +945,7 @@ def passeio(t):
         [
             ["*1", "Entrada", "O professor entra com o e-mail da escola."],
             ["*2", "Início", "O painel do dia: números, últimas ocorrências e o aviso de pendências."],
-            ["*3", "Registro", "Aluno, categoria, gravidade e relato numa tela só. O aviso confirma."],
+            ["*3", "Registro", "Alunos e o papel de cada um, categoria, prioridade e relato numa tela só."],
             ["*4", "Pendências", "A fila chega em ordem de urgência, e a primeira vem marcada."],
             ["*5", "Resolução", "A coordenação analisa, escreve a observação e marca como resolvida."],
             ["*6", "Encerramento", "A direção encerra. Dali em diante a ocorrência é só leitura."],
@@ -965,15 +975,15 @@ def entrega(t):
 def regras(t):
     return tabela(
         t,
-        "Regras que não mudam: quatro estados e três transições, histórico que só cresce, nada é apagado, o servidor decide a permissão.",
+        "Regras que não mudam: quatro estados, três passos para frente, histórico que só cresce, o servidor decide a permissão.",
         ["#", "Regra"],
         [
-            ["*1", "Só existem 4 estados e 3 transições, cada uma de um papel. Pular etapa dá erro 409."],
-            ["*2", "Professor não muda status e só vê as próprias ocorrências."],
-            ["*3", "Editar: só o autor, só em REGISTRADA, sempre com histórico."],
-            ["*4", "O histórico só cresce. Tentativa de editar devolve 405."],
-            ["*5", "Ocorrência ENCERRADA é somente leitura, para sempre."],
-            ["*6", "Nada é apagado de verdade: alunos, turmas e usuários são inativados."],
+            ["*1", "Só existem 4 estados. Três passos avançam, cada um de um papel, e a direção pode devolver."],
+            ["*2", "Quem registra não muda status e só vê as próprias ocorrências."],
+            ["*3", "Editar: só o autor, só em REGISTRADA. Depois disso, só retificação, no histórico."],
+            ["*4", "O histórico só cresce, e o banco recusa alterar ou apagar. Editar devolve 405."],
+            ["*5", "Ocorrência ENCERRADA não muda de status nem de relato."],
+            ["*6", "Alunos, turmas e usuários são inativados. Dado pessoal só sai pela anonimização."],
             ["*7", "Autor e data vêm do servidor, nunca do formulário."],
             ["*8", "O servidor é a única autoridade de permissão."],
             ["*9", "Aluno nunca é usuário do sistema."],
