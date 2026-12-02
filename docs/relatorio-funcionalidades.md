@@ -1,6 +1,6 @@
 # POLAR — Relatório de Funcionalidades do Sistema
 
-> Levantamento feito a partir da leitura do código-fonte (API em `apps/api`, web em `apps/web`, banco em `database/`). Onde a documentação existente (`docs/`, README) diverge do código, **vale o código** e a divergência está sinalizada na seção 12.
+> Atualizado em **30/11/2026** sobre a **versão 3.4.0** (`develop`, commit `c0985d2`). Levantamento feito pela leitura do código-fonte (API em `apps/api`, web em `apps/web`, banco em `database/`). Onde a documentação existente diverge do código, **vale o código**; o que falta ou diverge está na seção 12.
 
 ---
 
@@ -9,258 +9,296 @@
 O **POLAR (P.O.L.A)** é um sistema de gestão de **ocorrências escolares**. Ele substitui o registro informal (papel, conversa, mensagem) por um fluxo institucional único, rastreável e auditável:
 
 ```text
-PROFESSOR registra → COORDENAÇÃO analisa e resolve → DIREÇÃO encerra
-   (REGISTRADA)        (EM_ANALISE → RESOLVIDA)         (ENCERRADA)
+Quem presencia registra → COORDENAÇÃO analisa e resolve → DIREÇÃO encerra
+      (REGISTRADA)           (EM_ANALISE → RESOLVIDA)        (ENCERRADA)
 ```
 
-Em torno desse núcleo existem módulos de apoio: cadastro de alunos, turmas (com virada de ano letivo), usuários, notas, faltas, dashboard, relatórios e auditoria.
+Em torno desse núcleo há: aviso e ciência do responsável, cadastro de alunos, turmas (com virada de ano letivo), usuários, pendências, dashboard, relatórios com exportação, auditoria, configurações da escola e recursos de proteção de dados (LGPD).
 
 | Item | Valor |
 | --- | --- |
 | Arquitetura | Monorepo pnpm: `apps/api` (Express 5 + TypeScript), `apps/web` (React 18 + Vite) |
-| Banco | PostgreSQL 15 (Supabase) em produção; arquivo JSON apenas em desenvolvimento (produção recusa subir sem Postgres) |
-| Versão da API | 3.0.0 (banner em `GET /api`) |
-| Produção | Vercel (SPA no CDN + API como função serverless sob `/api`) + Supabase |
-| Telas | 13 rotas no frontend |
+| Banco | PostgreSQL (Supabase) em produção; arquivo JSON só em desenvolvimento (produção recusa subir sem PostgreSQL) |
+| Versão | 3.4.0 (`GET /api`) |
+| Produção | `polarescolar.vercel.app`: SPA no CDN + API como função serverless sob `/api` + Supabase |
+| Telas | 8 públicas e 17 autenticadas, mais "Acesso negado" e "404" |
+| Instalação no celular | PWA (manifesto e service worker). O service worker **nunca guarda respostas da API** |
 
 ---
 
-## 2. Perfis (papéis) e o que cada um pode fazer
+## 2. Perfis e o que cada um pode fazer
 
-Existem cinco papéis. A autoridade de permissão é **sempre o backend**; o frontend apenas esconde menus e botões.
+São **sete perfis**. O vice tem as mesmas permissões do titular e age no fluxo como ele, por isso aparecem juntos. A autoridade de permissão é **sempre o backend**; a interface só esconde menus e botões.
 
-| Funcionalidade | PROFESSOR | COORDENADOR | DIRETOR | ADM | ALUNO |
-| --- | :-: | :-: | :-: | :-: | :-: |
-| Registrar ocorrência | ✅ | — | — | ✅ | — |
-| Editar a própria ocorrência (só em `REGISTRADA`) | ✅ (autor) | — | — | ✅ (se for autor) | — |
-| Ver ocorrências | só as que registrou | todas | todas | todas | nenhuma (lista vazia) |
-| Colocar em análise / marcar resolvida | — | ✅ | — | — | — |
-| Encerrar ocorrência | — | — | ✅ | — | — |
-| Consultar histórico e encaminhamentos | ✅ (no escopo) | ✅ | ✅ | ✅ | — |
-| Consultar alunos / turmas (API) | ✅ | ✅ | ✅ | ✅ | — |
-| Criar/editar/inativar alunos | — | — | — | ✅ | — |
-| Criar/editar/inativar turmas, virar ano | — | — | — | ✅ | — |
-| Gerenciar usuários | — | — | — | ✅ | — |
-| Registrar notas e faltas (API) | ✅ | ✅ | — | ✅ | — |
-| Relatórios | — | ✅ | ✅ | ✅ | — |
-| Auditoria (API) | — | — | — | ✅ | — |
-| Dashboard | ✅ | ✅ | ✅ | ✅ | ✅ (zerado) |
+- **Professor** e **Funcionário** (quem presencia)
+- **Coordenação** e **Vice-coordenação**
+- **Direção** e **Vice-direção**
+- **Administração (ADM)**
 
-Observações importantes (verificadas em `permissions.ts` e `ocorrencias.service.ts`):
+| Funcionalidade | Prof./Func. | Coordenação | Direção | ADM |
+| --- | :-: | :-: | :-: | :-: |
+| Registrar ocorrência | ✅ | ✅ | ✅ | ✅ |
+| Editar ocorrência (só o autor, só em `REGISTRADA`) | ✅ | ✅ | ✅ | ✅ |
+| Ver ocorrências | só as que registrou | todas | todas | todas |
+| Colocar em análise / marcar resolvida | — | ✅ | — | — |
+| Encerrar ou devolver à coordenação | — | — | ✅ | — |
+| Retificar o relato (depois de `REGISTRADA`) | — | ✅ | ✅ | — |
+| Copiar resumo para a Conviva | — | ✅ | ✅ | ✅ |
+| Link de ciência (ver, compartilhar, gerar novo) | nas que registrou | ✅ | ✅ | ✅ |
+| Consultar alunos e turmas | ✅ | ✅ | ✅ | ✅ |
+| Cadastrar, editar, inativar e anonimizar alunos; consentimento | — | — | — | ✅ |
+| Gerenciar turmas e virar o ano | — | — | — | ✅ |
+| Cadastrar, ativar e desativar usuários | — | — | — | ✅ |
+| Redefinir a senha de outra conta | — | — | ✅ (menos ADM) | ✅ |
+| Relatórios e exportação sem texto livre | — | ✅ | ✅ | ✅ |
+| Exportação completa (descrição, local, testemunhas) | — | — | ✅ | ✅ |
+| LGPD: pedidos de titulares, incidentes, exportar dados de um aluno | — | — | ✅ | ✅ |
+| Encerrar todas as sessões | — | — | — | ✅ |
+| Configurações da escola e categorias | — | — | — | ✅ |
+| Auditoria | — | — | — | ✅ |
+| Dashboard | ✅ | ✅ | ✅ | ✅ |
 
-- **O ADM tem todas as permissões, mas não executa transições de status.** A regra de transição é por *papel exato* (COORDENADOR ou DIRETOR), não por permissão.
-- **O ALUNO consegue fazer login, mas não vê nenhuma ocorrência**: o modelo ainda não vincula `Usuário → Aluno`. É um estado deliberado e documentado no código (escopo `nenhum`, negado por padrão; qualquer papel novo também cai nele).
-- No **frontend**, as permissões são ligeiramente mais restritivas que as do backend (ex.: DIRETOR não vê o menu Alunos, embora a API permita; PROFESSOR não vê Turmas, embora a tela de nova ocorrência consulte turmas).
+Observações:
+
+- **O ADM tem todas as permissões, mas não muda o status de ocorrências.** A transição é decidida pelo *perfil* (coordenação ou direção), não pela permissão.
+- **Quem registrou não analisa, resolve nem encerra a própria ocorrência** quando há outra conta ativa da mesma função (titular ou vice). Sendo a única, pode tratar, e o histórico marca "(por quem registrou)".
+- Não existe perfil de aluno.
+- No menu, "Turmas" aparece para coordenação e ADM; "Pendências", para coordenação e direção.
 
 ---
 
 ## 3. Autenticação e segurança de acesso
 
-**Login** (`POST /api/auth/login`, tela `/login`)
-- Aceita **e-mail** + senha.
-- Usuário inativo ou inexistente recebe a mesma mensagem genérica ("Usuário ou senha inválidos"), sem revelar qual campo falhou.
-- **Bloqueio por conta:** após **5 tentativas inválidas** o usuário fica bloqueado por **15 minutos** (`423 USER_LOCKED`). Login bem-sucedido zera o contador.
-- **Rate-limit:** 20 tentativas por IP + e-mail e 200 por IP a cada 15 minutos (`429`), contadas no banco.
-- Emite **JWT** (emissor `pola-api`, expiração padrão **8h**, configurável) com id e versão da sessão, em cookie `HttpOnly`. Senhas armazenadas com **bcrypt (custo 10)**; nenhuma resposta devolve hash.
-- Registra `ultimoLoginEm` e audita `LOGIN_SUCESSO` / `LOGIN_FALHA`.
+**Login** (`/login`, `POST /api/auth/login`)
+- **E-mail** e senha. Conta inativa ou inexistente recebe a mesma mensagem genérica.
+- **Bloqueio por conta:** 5 senhas erradas bloqueiam por 15 minutos (`423 USER_LOCKED`). Se a conta bloqueada for de administração, ela recebe um e-mail de aviso.
+- **Limite de tentativas** no login: 20 por IP + e-mail e 200 por IP a cada 15 minutos (`429`). Os contadores de todo o grupo `/api/auth` ficam no banco e valem entre instâncias.
 
 **Sessão**
-- `GET /api/auth/me` devolve o usuário do token.
-- O frontend guarda o token e protege rotas por permissão (`ProtectedRoute`); sem permissão vai para a tela **Acesso negado**; rota inexistente vai para **404**. Menu "Sair" no `UserMenu`.
+- JWT (emissor `pola-api`, 8 h por padrão) em cookie `polar_sessao` **`HttpOnly`**, **`SameSite=Strict`**, restrito a `/api` e `Secure` em produção. O token não vai para o `localStorage` nem para o corpo da resposta.
+- A cada requisição a conta é conferida no banco: desativar, mudar o perfil, trocar ou redefinir a senha **derrubam as sessões abertas** na hora.
+- **Sair** (`POST /api/auth/sair`) encerra no servidor todas as sessões da conta. O ADM pode encerrar as de todo mundo.
+- Escrita pedida por outra origem é recusada (`403`), além de `helmet`, CORS por lista (`CORS_ORIGIN`) e corpo JSON de até 1 MB.
 
-**Troca de senha** (`POST /api/auth/alterar-senha`)
-- Exige a senha atual. Nova senha: **8 a 72 caracteres**, sem espaço nas bordas, sem caracteres de controle. Zera a flag `precisaTrocarSenha` e audita `SENHA_ALTERADA`.
+**Senhas**
+- 8 a 72 caracteres, sem espaço nas bordas nem caracteres de controle; armazenadas com **bcrypt (custo 10)**.
+- **Senha provisória obriga a troca:** até trocar, a pessoa só acessa o perfil (a API responde `403 TROCA_SENHA_OBRIGATORIA` no restante).
+- **Esqueci minha senha** (`/esqueci-senha`): link de uso único, válido por 30 minutos; a resposta é igual exista ou não o e-mail. Depende de servidor de e-mail e `APP_URL`.
+- **Redefinição pela direção ou ADM:** gera senha provisória mostrada uma vez. Ninguém redefine a própria por essa via, e só um ADM redefine a de outro ADM.
+- **Emergência:** `pnpm redefinir:senha`, rodado no servidor.
+- O sistema não deixa desativar nem rebaixar o **último ADM ativo**.
 
-**Bootstrap do administrador**
-- Se `BOOTSTRAP_ADMIN_PASSWORD` estiver definida e o e-mail do admin (`admin@pola.local` por padrão) não existir, o sistema cria o ADM no boot, com `precisaTrocarSenha = true`. Em produção, a senha `admin123` é recusada. Coexiste com os dados do seed em qualquer ordem.
+**Primeiro administrador:** com `BOOTSTRAP_ADMIN_PASSWORD` definida e o e-mail (`admin@pola.local` por padrão) inexistente, o ADM é criado na subida, com troca obrigatória. Em produção, `admin123` é recusada.
 
-**Cabeçalhos e rede:** `helmet`, CORS por lista de origens (`CORS_ORIGIN`), corpo JSON limitado a 1 MB.
+**Perfil** (`/perfil`): dados da conta, troca de senha e imagem (iniciais ou avatar montado no estúdio, `/perfil/estudio`).
 
 ---
 
 ## 4. Ocorrências (núcleo do sistema)
 
 ### 4.1 Registro
-Tela **Nova ocorrência** (`/ocorrencias/nova`) — campos: aluno, turma, bimestre (1º–4º), categoria, prioridade, local, testemunhas, descrição.
+Tela **Registrar ocorrência** (`/ocorrencias/nova`), em blocos: quem está envolvido (busca por nome, turma ou matrícula), o que aconteceu (categoria e descrição), prioridade e bimestre, local e testemunhas.
 
-Regras (API, `POST /api/ocorrencias`):
-- Aluno deve existir e estar **ativo**; a turma do aluno deve existir.
-- **Categoria**: texto livre, até 120 caracteres. **Descrição**: 10 a 2000 caracteres. **Local**: até 160. **Testemunhas**: até 240.
-- **Prioridade**: `BAIXA`, `MEDIA`, `ALTA`, `URGENTE` (aceita variações com acento, "MÉDIA", "URGÊNCIA").
-- **Bimestre**: inteiro de 1 a 4 (também imposto por `CHECK` no banco).
-- Todo texto passa por validação: **tags HTML são removidas** e **caracteres de controle são rejeitados**; acentuação PT-BR é sempre válida.
-- **Autor e data são derivados no backend** — nunca digitados.
-- **Anti-duplicidade:** mesma combinação aluno + categoria + descrição + autor em janela de **5 minutos** → `409`.
-- Nasce em `REGISTRADA`, com a primeira linha de histórico ("Ocorrência registrada") e auditoria `OCORRENCIA_CRIADA`.
+- **Vários alunos na mesma ocorrência**, sem limite. Cada um tem um papel: **autor, vítima, envolvido** ou não informado. Com dois ou mais, o papel de todos é obrigatório; com um só, apenas nas categorias que a escola marcar (de início, discriminação).
+- Alunos precisam estar **ativos** e em turma existente; o mesmo aluno não entra duas vezes.
+- **Categoria:** escolhida na lista da escola (21 iniciais, ajustáveis).
+- **Descrição:** 10 a 2000 caracteres. **Local:** até 160. **Testemunhas:** até 240.
+- **Prioridade:** Baixa, Média, Alta ou Urgente. **Bimestre:** 1 a 4.
+- HTML é removido e caracteres de controle são rejeitados; acentuação é sempre válida.
+- **Autor e data são derivados no backend.**
+- **Duplicidade:** mesmos alunos, categoria, descrição e autor em menos de 5 minutos → `409`.
+
+**Aviso antes de gravar** (`422 CONTEUDO_INADEQUADO`): se a descrição tem termos ofensivos (com sugestão de redação), ou se descrição ou testemunhas parecem ter CPF, telefone, e-mail, laudo, CID, diagnóstico ou atestado, nada é salvo até a pessoa revisar ou confirmar. A confirmação vai para a auditoria (`MODERACAO_CONFIRMADA`), com os tipos encontrados, sem o texto.
 
 ### 4.2 Máquina de estados
-Quatro estados, três transições para frente e uma devolução, cada uma restrita a um papel:
 
 | De | Para | Quem |
 | --- | --- | --- |
-| `REGISTRADA` | `EM_ANALISE` | COORDENADOR |
-| `EM_ANALISE` | `RESOLVIDA` | COORDENADOR |
-| `RESOLVIDA` | `ENCERRADA` | DIRETOR |
-| `RESOLVIDA` | `EM_ANALISE` (devolução) | DIRETOR, com **observação obrigatória** |
+| `REGISTRADA` | `EM_ANALISE` | Coordenação ou vice |
+| `EM_ANALISE` | `RESOLVIDA` | Coordenação ou vice |
+| `RESOLVIDA` | `ENCERRADA` | Direção ou vice |
+| `RESOLVIDA` | `EM_ANALISE` (devolução) | Direção ou vice, com **observação obrigatória** |
 
-- Pular etapa → `409 "Status não pode pular etapas"`.
-- **Devolução:** se a direção discordar da resolução, devolve a ocorrência à coordenação com o motivo (sem observação → `400`; coordenador tentando devolver → `403`). A ocorrência volta a ser pendência da coordenação, que a resolve de novo. A devolução fica no histórico e na auditoria. Ocorrência `ENCERRADA` é **somente leitura para sempre** (`409`). Papel errado → `403`.
-- Cada transição aceita **observação opcional** (até 500 caracteres), gravada no histórico junto com a mudança.
-- As regras são verificadas **duas vezes**: antes de gravar (falha rápida) e **dentro da transação**, sobre o registro lido, evitando condição de corrida entre sessões (há teste de concorrência dedicado).
+- Pular etapa → `409`. Perfil errado → `403`. Ocorrência `ENCERRADA` é **somente leitura** (`409`).
+- Observação de até 500 caracteres em cada mudança, gravada no histórico.
+- As regras são verificadas antes de gravar e **de novo dentro da transação**, contra corrida entre sessões.
+- A interface pede confirmação para encerrar.
 
-### 4.3 Edição
-`PATCH`/`PUT /api/ocorrencias/:id` — **somente o autor**, **somente em `REGISTRADA`**; exige ao menos um campo; gera linha de histórico ("Ocorrência editada pelo autor") e auditoria `OCORRENCIA_ATUALIZADA`. Não é possível alterar aluno nem bimestre depois de criada.
+### 4.3 Edição, retificação e histórico
+- **Edição** (`/ocorrencias/:id/editar`): só o autor, só em `REGISTRADA`. Muda categoria, prioridade, textos e a **lista de alunos**; o bimestre não muda. O responsável de um aluno incluído depois é avisado nesse momento.
+- **Retificação** (coordenação ou direção, depois de `REGISTRADA`): texto de 10 a 500 caracteres que entra no histórico **sem apagar o original** nem mudar o status.
+- **Histórico só aceita inclusões:** `PUT`/`PATCH` nele respondem `405`, e no PostgreSQL gatilhos recusam alterar, apagar ou truncar. A exceção controlada é a remoção de texto ao apagar dados pessoais.
 
-### 4.4 Histórico imutável (append-only)
-- Cada criação, edição e transição gera uma linha com status, ação, observação, usuário e data.
-- Tentativa de `PUT`/`PATCH` em `/ocorrencias/:id/historico/:historicoId` responde sempre **`405`**. Não existe rota de exclusão.
+### 4.4 Visibilidade
+A mesma regra vale para listagem, acesso por id e dashboard: coordenação, direção e ADM veem tudo; professor e funcionário veem só o que registraram (ocorrência alheia → `403`).
 
-### 4.5 Encaminhamentos automáticos
-Ao criar uma ocorrência, o sistema registra **notificações** de destinatários conforme o tipo de ensino da turma:
-- Turma **REGULAR** → `COORDENACAO`, `DIRECAO`.
-- Turma **TECNICO** → `PAET`, `COORDENACAO`, `DIRECAO`.
+### 4.5 Telas
+- **Lista** (`/ocorrencias`; "Minhas ocorrências" para professor e funcionário): filtros por aluno, status, prioridade, categoria e bimestre, ordenação por prioridade; colunas aluno, categoria, status, prioridade, bimestre e tempo em aberto.
+- **Detalhe** (`/ocorrencias/:id`): dados gerais, alunos e papéis, descrição, histórico, ações permitidas ao perfil naquele status, retificação, resumo para a Conviva, avisos enviados e ciência dos responsáveis.
+- **Indicadores:** status e prioridade com texto, não só cor; tempo em aberto normal (0–3 dias), alerta (4 a 7) e crítico (8 ou mais). Encerrada não envelhece.
 
-> Essas notificações são **registros persistidos** (resultado fixo `ENVIADO`), exibidos no detalhe. **Não há envio real** de e-mail/SMS/push.
-
-### 4.6 Visibilidade (escopo por papel)
-Regra única, reutilizada na listagem, no acesso por id e no dashboard: coordenação/direção/ADM veem tudo; professor vê apenas o que registrou (ocorrência alheia → `403`); aluno e papéis desconhecidos não veem nada.
-
-### 4.7 Telas
-- **Lista** (`/ocorrencias`; título "Minhas ocorrências" para o professor): filtros por **aluno** (texto), **status**, **prioridade**, **categoria** (texto), **bimestre** e ordenação por prioridade (maior→menor / menor→maior / mais recentes). Colunas: aluno, categoria, status, prioridade, bimestre, **dias em aberto** e botão Visualizar.
-- **Detalhe** (`/ocorrencias/:id`): dados gerais (aluno, turma, bimestre, categoria, status, prioridade), descrição, local, testemunhas, **histórico em linha do tempo** com observações, **encaminhamentos automáticos**, e o painel **Ações permitidas** — mostra só os botões que o papel atual pode executar para o status atual ("Colocar em análise", "Marcar resolvida", "Encerrar"), com campo de observação.
-- **Indicadores visuais:** badge de status; badge de prioridade com símbolo e texto (●/▲/!, não depende só de cor); **"dias em aberto"** com três níveis — normal (0–3 dias), alerta (≥4), crítico (≥8); ocorrência encerrada não envelhece (mostra "—").
+### 4.6 Resumo para a Conviva
+Texto para colar no registro oficial da rede: categoria, data, bimestre e quantidade de alunos por papel, **sem nomes**. O relato só entra se marcado e confirmado. A cópia fica na auditoria. Não há integração automática com a Conviva.
 
 ---
 
-## 5. Dashboard e pendências
+## 5. Avisos e ciência do responsável
 
-**Dashboard** (`/`, `GET /api/dashboard` e `/movimentacoes-recentes`)
-- Saudação com avatar/iniciais e papel; botão "Nova ocorrência" quando o papel pode criar.
-- Quatro cartões: **Pendências** (para coordenador/diretor) ou **Total** (demais), **Em análise**, **Graves ou urgentes** (ALTA + URGENTE) e **Encerradas**.
-- Tabela das **5 últimas ocorrências**, painel de **ações rápidas** (Ocorrências, Relatórios) e **movimentações recentes** (5 últimas linhas de histórico, com nome do autor).
-- O backend também calcula totais por status, prioridade e categoria — **sempre no escopo do papel**.
+**Encaminhamentos ao registrar** (um registro por destinatário):
 
-**Pendências** (frontend, derivado do dashboard — sem estado no servidor)
-- COORDENADOR: pendente = `REGISTRADA` + `EM_ANALISE`. DIRETOR: pendente = `RESOLVIDA`.
-- **Sino na barra superior** com contador (mostra "9+" acima de 9) que leva à lista de ocorrências. Professor, ADM e aluno não veem o sino.
+| Destinatário | Quando | E-mail |
+| --- | --- | --- |
+| Coordenação (e vices) | sempre | para cada conta ativa |
+| Direção (e vices) | sempre | para cada conta ativa |
+| PAET | algum aluno em turma técnica | não há: só o registro |
+| Responsável de cada aluno | sempre registrado | só se o aluno tem e-mail de responsável e a prioridade alcança o mínimo da escola (padrão: **Média**) |
 
----
+- E-mail real por SMTP. Sem SMTP configurado, nada sai e o resultado fica "Registrado no Polar, sem e-mail". Resultados: enviado, falhou ou não enviado.
+- Os envios vão em fila (5 por vez, 10 segundos no total) dentro do pedido de registro; falha de envio **não desfaz** a ocorrência.
+- O assunto do e-mail à equipe não leva o nome do aluno. Cada responsável lê **só sobre o próprio aluno**; a categoria só aparece se a escola ligar.
 
-## 6. Alunos
-
-- **Lista** (`/alunos`): busca por texto e filtro por turma; cada aluno mostra **total de ocorrências** e indicador de **ocorrência grave** (ALTA/URGENTE).
-- **Cadastro** (somente ADM): nome (2–120), matrícula (1–40, **única**), turma (por id ou nome; deve estar ativa), nome e contato do responsável.
-- **Edição** parcial pela API; **inativação** por confirmação ("Inativar aluno").
-- **Não existe exclusão física.** Ao inativar, a auditoria registra `ALUNO_DESATIVADO` ou `ALUNO_DESATIVADO_COM_HISTORICO` (indicando se havia ocorrências preservadas).
-- **Perfil do aluno** (`/alunos/:id`): dados (matrícula, turma, status) e abas **Ocorrências** (com gravidade), **Notas**, **Faltas** e **Turmas** (histórico de turmas por ano letivo).
-- Histórico de turmas: `GET /api/alunos/:id/historico-turmas`.
+**Ciência** (`/ciencia/:id/:assinatura`, sem login)
+- Link assinado (HMAC) por aluno, válido por **30 dias**; vencido responde `410`, adulterado ou trocado responde `404`.
+- A página mostra escola, nome do aluno, data, categoria (se a escola ligar) e o contato do encarregado. O responsável confirma o recebimento, e a data fica registrada por aluno.
+- Na ocorrência, a equipe pode **copiar o link**, **enviar por WhatsApp** (com confirmação; a mensagem leva só o primeiro nome) ou **gerar um novo link**, que invalida o anterior. Tudo isso é auditado.
 
 ---
 
-## 7. Turmas e virada de ano letivo
+## 6. Dashboard e pendências
 
-- **Cadastro** (somente ADM): nome (único), ano letivo (2000–2100), turno (padrão "Integral"), **tipo de ensino** `REGULAR` ou `TECNICO` (o técnico inclui o PAET nos encaminhamentos).
-- **Edição** (inclusive reativação) e **inativação** (`DELETE` apenas marca `ativa = false`). Não é permitido inativar turma com alunos vinculados (`409`).
-- Para quem não gerencia, a coluna de ação mostra "Consulta".
-- **Virar ano letivo** (`POST /api/turmas/copiar-ano`, modal na tela): o ADM escolhe ano de origem e destino e, para cada turma de origem, define o **nome, turno e tipo de ensino da nova turma** e **quais alunos migram**. A API valida e executa de forma atômica:
-  - destino > origem; o ano de destino **não pode já ter turmas**;
-  - turmas de origem pertencentes ao ano de origem e usadas uma única vez;
-  - nomes de destino únicos e inéditos;
-  - cada aluno: existente, **ativo**, pertencente ao ano de origem, em **uma só turma** de destino, sem histórico já gravado no ano de destino.
-  - O resultado preserva o **histórico aluno–turma por ano** (`alunos_turmas_historico`, único por aluno+ano), que é usado nos relatórios para atribuir a ocorrência à turma do ano em que ocorreu.
+**Dashboard** (`/`)
+- Saudação, escola, perfil, data e botão "Registrar ocorrência".
+- Quatro cartões: **Pendências** (coordenação e direção) ou **Total**, **Em análise**, **Graves ou urgentes** e **Encerradas**.
+- Cinco ocorrências recentes, atalhos e "O que mudou" (últimas 5 linhas de histórico). Tudo no escopo do perfil.
 
----
-
-## 8. Usuários
-
-Tela `/usuarios` (somente ADM) — "Gestão de acessos":
-- Lista com status; **criação** com nome, e-mail, perfil (qualquer um dos 5 papéis) e **senha temporária** (política de senha acima). Usuário criado nasce com `precisaTrocarSenha = true`.
-- **Ativar/desativar** (desativar pede confirmação). Edição de nome/e-mail/papel/ativo pela API; e-mail duplicado → `409`.
-- Auditoria: `USUARIO_CRIADO`, `USUARIO_ATUALIZADO`.
+**Pendências** (`/pendencias`, para coordenação e direção)
+- Coordenação: `REGISTRADA` e `EM_ANALISE`. Direção: `RESOLVIDA`. Ficam de fora as que a própria pessoa registrou e outra precisa tratar.
+- Ordenadas da mais urgente e antiga, com abas "Não vistas" e "Todas" e sino com contador. O que já foi visto fica guardado **só no navegador**.
 
 ---
 
-## 9. Notas e faltas (API + exibição)
+## 7. Alunos
 
-- **Notas** (`POST /api/notas`, `GET /api/notas/alunos/:id`): disciplina, valor **0 a 10**, etapa, data (`AAAA-MM-DD`); o professor responsável é o usuário autenticado. Aluno precisa estar ativo. Auditoria `NOTA_REGISTRADA`.
-- **Faltas** (`POST /api/faltas`, `GET /api/faltas/alunos/:id`): aluno, data, justificativa opcional; **uma falta por aluno por dia** (restrição única no banco). Auditoria `FALTA_REGISTRADA`.
-- Ambas aparecem nas abas do **perfil do aluno**. **Não há tela de lançamento** — só a API (ver seção 12).
+- **Lista** (`/alunos`): busca e filtro por turma, total de ocorrências e indicador de ocorrência grave por aluno.
+- **Cadastro** (ADM): nome (2–120), matrícula (única), turma ativa, nome, telefone e e-mail do responsável.
+- **Inativação** no lugar de exclusão; a auditoria diz se havia histórico.
+- **Apagar dados pessoais** (ADM, só aluno inativo, **irreversível**): remove nome, matrícula e responsável, o consentimento e as menções em textos, históricos, pedidos e auditoria, numa transação. Os números continuam nos relatórios. Em ocorrência com vários alunos, o texto só sai inteiro quando todos forem apagados.
+- **Consentimento do responsável** (desligado por padrão): quando ligado, o ADM registra ou revoga por aluno, guardando o texto do termo.
+- **Ficha** (`/alunos/:id`): dados, abas **Ocorrências** (com o papel, no escopo de quem vê) e **Turmas** (por ano letivo). Direção e ADM têm "Exportar dados do aluno". A consulta da ficha é auditada.
 
 ---
 
-## 10. Relatórios
+## 8. Turmas, virada de ano e usuários
 
-Tela `/relatorios` (`GET /api/relatorios/ocorrencias`), acessível a coordenador, diretor e ADM:
-- **Filtros:** bimestre, turma, data inicial e final (formato `AAAA-MM-DD`; data inicial maior que a final → `400`).
-- **Cartões:** Total, Resolvidas, Encerradas, Categorias.
-- **Gráfico de barras** de ocorrências por turma e **gráfico de linha** da evolução mensal (SVG próprio, sem biblioteca), cada um acompanhado de tabela.
-- A API também devolve totais por status, prioridade e categoria e as 5 mais recentes.
-- A turma de cada ocorrência é resolvida pelo **histórico do ano** em que foi criada (cai na turma atual se não houver histórico).
-- Existe `GET /api/relatorios/alunos/:id` (ocorrências do aluno agrupadas por status, útil para reincidência), mas a tela não o consome.
-- O botão **"Exportação futura"** está desabilitado.
+**Turmas** (`/turmas`; gestão só do ADM)
+- Nome único, ano letivo (2000–2100), turno e tipo **Regular** ou **Técnico**. Turma técnica exige que a escola ofereça cursos técnicos, com curso da lista dela e série dentro do intervalo definido.
+- Inativar não é permitido com alunos **ativos** vinculados (`409`).
+- **Virar ano letivo:** escolhe origem e destino (posterior) e, para cada turma, nome ainda não usado, turno, tipo e quais alunos ativos migram. É atômico, recusa ano de destino que já tenha turmas e preserva o histórico aluno–turma por ano. A série das turmas novas é ajustada depois.
+
+**Usuários** (`/usuarios`)
+- ADM: cadastra (nome, e-mail, perfil; a senha provisória aparece uma vez), ativa e desativa.
+- Direção e ADM: redefinem senhas.
+- A tela avisa quando só há um administrador.
+
+---
+
+## 9. Relatórios
+
+`/relatorios`, para coordenação, direção e ADM:
+
+- **Filtros:** ano, bimestre, turma e período (com atalhos).
+- **Cartões:** Total, Resolvidas, Encerradas e Categorias.
+- **Gráficos** (SVG próprio): por turma, mês a mês, por status, alunos por papel no fato e categorias mais comuns.
+- **Exportação:** planilha Excel, CSV e impressão/PDF. A planilha e o CSV têm **uma linha por aluno** de cada ocorrência; os totais contam a ocorrência uma vez.
+- Por padrão a planilha e o CSV saem **sem descrição, local e testemunhas**. A versão completa é de direção e ADM, pede confirmação e só é liberada depois de anotada na auditoria.
+- A turma de cada ocorrência vem do histórico do ano em que ela foi criada.
+
+---
+
+## 10. Configurações da escola e LGPD
+
+**Configurações** (`/configuracoes`, ADM): conta; aparência (tema claro, escuro ou automático); nome da escola; cursos técnicos; aviso ao responsável (prioridade mínima e categoria); categorias (criar, desativar e exigir o papel do aluno; não se apaga nem renomeia); consentimento; dados de privacidade (controlador, encarregado, base legal, canal); prazo de guarda da auditoria e dos dados de alunos.
+
+**Páginas públicas:** `/privacidade`, `/pedido-sobre-dados`, `/acessibilidade` e `/sobre`.
+
+**Direitos do titular**
+- Pedido sem login em `/pedido-sobre-dados`: gera protocolo e prazo, tem limite de 5 envios por hora e por endereço, armadilha contra robôs e aviso por e-mail à direção e ao ADM, sem dados pessoais.
+- **Pedidos sobre dados** (`/solicitacoes`): registro, ligação ao aluno depois de confirmar quem pediu, resposta ou recusa justificada, prazo de **15 dias** e filtro dos que vencem em até 3.
+- **Exportação dos dados de um aluno:** os nomes de outras pessoas cadastradas são trocados por `[terceiro]` por busca de texto, e o arquivo pede revisão antes da entrega.
+
+**Incidentes** (`/incidentes`): registro dos itens da comunicação (art. 48) e das datas de aviso à ANPD e aos titulares.
+
+**Prazo de guarda:** uma tarefa mensal da Vercel (dia 1) apaga os dados pessoais de alunos inativos há mais que o prazo e avisa o ADM; exige `CRON_SECRET`. Sem prazo definido, nada é apagado. O ADM também pode aplicar na hora.
+
+Documentos para a escola avaliar ficam em `docs/lgpd/`.
 
 ---
 
 ## 11. Auditoria
 
-Tabela `audit_logs` (usuário, ação, entidade, id, metadados, data), consultável em `GET /api/auditoria` (somente ADM). Ações gravadas:
+Tela `/auditoria` e `GET /api/auditoria` (ADM): filtros por pessoa, ação, assunto e período, paginada (50 por página, até 200).
 
-`LOGIN_SUCESSO`, `LOGIN_FALHA`, `SENHA_ALTERADA`, `BOOTSTRAP_ADMIN_CRIADO`, `USUARIO_CRIADO/ATUALIZADO`, `TURMA_CRIADA/ATUALIZADA/INATIVADA`, `ALUNO_CRIADO/ATUALIZADO/DESATIVADO[_COM_HISTORICO]`, `OCORRENCIA_CRIADA/ATUALIZADA/STATUS_ALTERADO` (com de→para), `NOTA_REGISTRADA`, `FALTA_REGISTRADA`.
+- Registra acessos (entrada, erro de senha, saída), senhas, usuários, alunos, turmas, ocorrências (criação, edição, status, retificação), ciência, relatórios e exportações, configurações, categorias e LGPD.
+- **Leituras também:** abrir ocorrência, abrir ficha de aluno e consultar relatório (uma anotação por pessoa, registro e hora).
+- Só aceita inclusões (gatilhos no PostgreSQL). Não guarda e-mails.
+- O prazo de guarda é aplicado pela função `limpar_auditoria()`, que precisa estar agendada no `pg_cron`.
 
 ---
 
-## 12. Lacunas e divergências encontradas (importante)
+## 12. Lacunas e pontos de atenção
 
-Itens verificados no código; o que está **implementado na API mas sem tela**, ou **mock**, ou **diverge da documentação**:
+Verificados no código:
 
 | # | Situação | Detalhe |
 | --- | --- | --- |
-| 1 | **Configurações é maquete** | `/configuracoes` mostra campos fixos ("Escola P.O.L.A", ano 2026) e um botão Salvar que **não faz nada**; não há API de configurações (a permissão `GERENCIAR_CONFIGURACOES` existe, sem uso real). |
-| 2 | **Sem tela de auditoria** | O endpoint existe, mas nenhuma página o consome. |
-| 3 | **Sem tela para lançar notas/faltas** | Só API; o perfil do aluno apenas lista. |
-| 4 | **Sem tela de edição de ocorrência** | A API permite (autor, `REGISTRADA`); o frontend não oferece o fluxo. |
-| 5 | **Sem tela de troca de senha** | A API existe e `precisaTrocarSenha` é devolvido, mas o frontend **não força nem oferece** a troca. Usuários criados com senha temporária e o admin do bootstrap não são direcionados a trocá-la. |
-| 6 | **Recuperação de senha** | Não existe; a tela de login orienta procurar a coordenação — mas só o ADM gerencia usuários, e não há "redefinir senha" no CRUD (a edição não altera senha). |
-| 7 | **Notificações são simuladas** | Apenas registros `ENVIADO`; nada é enviado de fato. |
-| 8 | **Conta ALUNO sem utilidade** | Entra, mas não vê dados (sem vínculo Usuário→Aluno). |
-| 9 | **Botão "Nova ocorrência" na lista** | Aparece para todos os papéis que acessam a lista; coordenador/diretor receberiam acesso negado ao tentar abrir a rota. |
-| 10 | **Escopo de alunos/notas/faltas** | Qualquer papel com `CONSULTAR_ALUNOS` (inclusive professor) lê **todos** os alunos, notas e faltas da escola; não há restrição por turma lecionada. |
-| 11 | **Categorias** | A tabela `categorias_ocorrencia` existe no schema, mas a categoria na ocorrência é **texto livre** (sem lista controlada na API nem na tela). |
-| 12 | **Docs desatualizadas** | README/`endpoints.md` descrevem `master` como única branch longa e omitem `bimestre`, `copiar-ano`, `historico-turmas`, `notificacoes` e `movimentacoes-recentes`. O fluxo real (memória do projeto) é `develop → release → master`. O README fala em "Deploy público no ar" como pendente, porém o sistema já está publicado em `polarescolar.vercel.app`. |
-| 13 | **Rate-limit em memória** | Resolvido: os contadores do login ficam no banco (os limites das rotas autenticadas seguem em memória). |
-| 14 | **CI** | O workflow roda lint, typecheck, test e build, mas só dispara em `master` e `develop` (não em `release`). |
+| 1 | **Sem tela de edição de usuário** | A API altera nome, e-mail e perfil; a tela só cadastra, ativa/desativa e redefine senha. |
+| 2 | **Tema só para o ADM** | O seletor está em Configurações; os demais perfis seguem o tema do aparelho. |
+| 3 | **Leitura ampla de alunos** | Professor e funcionário consultam todos os alunos, com os dados do responsável, o total de ocorrências e o indicador de grave de toda a escola (não há restrição por turma). |
+| 4 | **Sem aviso em mudança de status** | O e-mail sai no registro (e para o responsável de aluno incluído depois). Análise, resolução, devolução e encerramento não avisam. |
+| 5 | **Sem reenvio de e-mail** | O que falhou ou não saiu no prazo da fila não é tentado de novo. O PAET não tem conta nem e-mail. |
+| 6 | **Aviso de texto parcial** | Cobre descrição (ofensas e dados sensíveis) e testemunhas (dados sensíveis) no registro e na edição. Local, observação de status e retificação não são verificados; ali há só a orientação na tela. |
+| 7 | **Local: tela e API divergem** | A tela exige; a API aceita vazio. |
+| 8 | **Relatório por aluno sem tela** | `GET /api/relatorios/alunos/:id` existe e a interface não consome. |
+| 9 | **Limites de requisição desiguais** | `/api/auth` e o pedido público contam no banco; configurações, categorias, LGPD, ciência e tarefas contam em memória, por instância; ocorrências, alunos, turmas, usuários, dashboard, relatórios e auditoria não têm limite próprio. |
+| 10 | **RLS no banco** | O `schema.sql` liga Row Level Security em apenas 5 tabelas (tentativas de login, recuperação de senha, pedidos de titulares, incidentes e alunos da ocorrência). **Conferir no painel** a situação das demais em produção. |
+| 11 | **Depende de configuração** | E-mails (SMTP e `APP_URL`), prazo de guarda (`CRON_SECRET`) e limpezas agendadas (`pg_cron`, passo 7 de `docs/deploy/supabase.md`). |
+| 12 | **`docs/api/endpoints.md` incompleto** | Faltam, entre outras, avatar, `copiar-ano`, `historico-turmas`, anonimização, `notificacoes`, `movimentacoes-recentes` e a ciência pública. |
+| 13 | **CI** | Dispara em `master` e `develop`, não em `release`. O comentário do roteiro ponta a ponta fala em 42 casos; hoje são 49. |
+| 14 | **Pausa do Supabase** | No plano Free o banco pode pausar por inatividade. Há gravação diária pelo `pg_cron` e um alarme no GitHub, sem garantia documentada pelo provedor. |
 
 ---
 
 ## 13. Dados, banco e operação
 
-**Tabelas** (`database/schema.sql`, idempotente): `users`, `turmas`, `alunos`, `alunos_turmas_historico`, `categorias_ocorrencia`, `ocorrencias`, `ocorrencia_historico`, `notificacoes_ocorrencia`, `notas`, `faltas`, `audit_logs`, mais enums (`papel_usuario`, `prioridade_ocorrencia`, `status_ocorrencia`, `tipo_ensino`). Restrições: e-mail, nome de turma e matrícula únicos; `bimestre IN (1..4)`; `nota 0–10`; `falta única por aluno/dia`; índices por status, aluno, autor, data e busca case-insensitive.
+**Tabelas** (`database/schema.sql`, idempotente): `users`, `turmas`, `alunos`, `alunos_turmas_historico`, `categorias_ocorrencia`, `ocorrencias`, `ocorrencia_alunos`, `ocorrencia_historico`, `notificacoes_ocorrencia`, `configuracoes`, `tentativas_login`, `recuperacao_senha`, `solicitacoes_titular`, `incidentes`, `audit_logs`.
 
-**Camada de dados:** padrão repositório com duas implementações — PostgreSQL (`pg`, queries parametrizadas, transações reais) e JSON local. O schema é aplicado **manualmente** antes do deploy em `master`.
+**Notas e faltas foram retiradas** por decisão da escola. Em banco antigo, as tabelas saem com `database/remover-notas-faltas.sql`, rodado uma vez depois da publicação (não tem volta).
 
-**Seed e contas de demonstração:** `pnpm seed` popula dados fictícios ("Registro demonstrativo") e cria uma conta por papel: `professor@`, `coordenacao@`, `direcao@`, `adm@`, `aluno@escola.polar`, todas com a senha de `SEED_SENHA_PADRAO`. `pnpm reset:usuarios` redefine usuários.
+**Camada de dados:** repositórios com duas implementações (PostgreSQL com `pg` e JSON local). O schema é aplicado **manualmente** antes de publicar em `master`. Fluxo de entrega: `develop → release → master`.
 
-**Erros:** contrato único `{ error: { code, message, details? } }` — `400` (validação Zod), `401`, `403`, `404`, `405`, `409`, `423`, `429`, `500` (sem vazar detalhes).
+**Dados de demonstração:** `pnpm seed` cria dados fictícios e quatro contas (`professor@`, `coordenacao@`, `direcao@`, `adm@escola.polar`) com a senha de `SEED_SENHA_PADRAO`. `pnpm reset:usuarios` redefine usuários.
 
-**Qualidade:** `pnpm lint | typecheck | test | build`. Testes de integração HTTP reais na API (auth, escopo por papel, regras e concorrência de ocorrências, usuários/turmas/alunos, dashboard acadêmico, bootstrap×seed, contrato dos repositórios Postgres quando `TEST_DATABASE_URL` está definido) e testes de componentes/serviços no web (rota protegida, login, lista/nova ocorrência, dashboard, pendências, status, dias em aberto, cliente de API).
+**Erros:** `{ error: { code, message, details? } }` — `400`, `401`, `403`, `404`, `405`, `409`, `410`, `422`, `423`, `429`, `500` (sem detalhes internos).
 
-**Deploy:** `vercel.json` reescreve `/api/*` para a função `api/index.ts` (15 s, região `gru1`) e o restante para o `index.html` do SPA.
+**Qualidade:** `pnpm lint | typecheck | test | build`. O CI roda esses passos, aplica o schema num PostgreSQL 15, executa o roteiro ponta a ponta (49 casos) nos dois bancos e a auditoria de acessibilidade com axe-core em quatro larguras. Há 39 arquivos de teste na API e 40 na web.
+
+**Deploy:** `vercel.json` envia `/api/*` à função `api/index.ts` (15 s, região `gru1`), o restante ao `index.html`, e agenda a tarefa mensal do prazo de guarda.
 
 ---
 
 ## 14. Regras de negócio inegociáveis (resumo)
 
-1. Quatro estados, três transições para frente e a devolução da direção (`RESOLVIDA → EM_ANALISE`, com observação obrigatória), cada uma restrita a um papel; pular etapa → `409`.
-2. Professor não altera status e só vê as próprias ocorrências.
-3. Edição: só o autor, só em `REGISTRADA`, sempre com histórico.
-4. Histórico é append-only; tentativa de edição → `405`.
-5. Ocorrência `ENCERRADA` é somente leitura.
-6. Sem exclusão física: alunos, turmas e usuários são **inativados**.
-7. Autor e data são sempre derivados no backend.
-8. O backend é a única autoridade de permissão.
-9. Aluno não tem escopo de leitura de ocorrências.
-10. Acentuação PT-BR é sempre válida; HTML e caracteres de controle são barrados.
+1. Quatro estados, três transições para frente e a devolução da direção (com observação obrigatória), cada uma restrita a um perfil; pular etapa → `409`.
+2. Professor e funcionário não mudam status e só veem o que registraram.
+3. Quem registrou não trata a própria ocorrência se houver outra conta ativa da mesma função.
+4. Edição: só o autor, só em `REGISTRADA`, sempre com histórico. Depois disso, só retificação.
+5. Histórico e auditoria aceitam apenas inclusões.
+6. Ocorrência `ENCERRADA` não muda de status nem é editada.
+7. Alunos, turmas e usuários são **inativados**, não excluídos; dados pessoais de aluno inativo podem ser apagados.
+8. Autor e data são derivados no backend.
+9. O backend é a única autoridade de permissão.
+10. Cada responsável vê só o próprio aluno.
 
 ---
 
-*Escopo da verificação: leitura estática do código e da documentação. Não executei a aplicação nem a suíte de testes para este relatório.*
+*Escopo da verificação: leitura do código na `develop` (`c0985d2`). O CI desse commit terminou com sucesso e `GET /api` em produção respondeu 3.4.0 em 30/11/2026. Não executei a aplicação nem os testes na máquina para este relatório, e não conferi em produção as variáveis de ambiente, os agendamentos do `pg_cron` nem as regras de acesso do banco.*
