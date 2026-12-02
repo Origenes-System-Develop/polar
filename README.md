@@ -36,7 +36,7 @@
 
 Na maioria das escolas, ocorrência disciplinar ainda é papel, conversa de corredor ou mensagem avulsa. A informação se perde, ninguém sabe em que etapa o caso está e não existe histórico do aluno.
 
-O **Polar** põe isso em um fluxo só: o **professor registra**, a **coordenação analisa e resolve**, a **direção encerra**. Cada passo fica gravado e **ninguém consegue apagar ou reescrever o histórico**. Com o tempo, o Polar mostra a reincidência de cada aluno.
+O **Polar** põe isso em um fluxo só: quem presenciou o fato **registra**, a **coordenação analisa e resolve**, a **direção encerra** (ou devolve). Cada passo fica gravado e **ninguém consegue apagar ou reescrever o histórico**. Com o tempo, o Polar mostra a reincidência de cada aluno.
 
 O nome vem da estrela que aponta o norte. Quem o construiu é a **Polaris**, a constelação da Ursa Menor: o Polar é a estrela que guia, a Polaris é o grupo em volta dela.
 
@@ -87,7 +87,7 @@ Para ver o sistema inteiro, abra o [site no ar](https://polarescolar.vercel.app/
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/recursos-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/recursos-claro.svg">
-  <img alt="O que o Polar faz: fluxo fechado, histórico que não se apaga, cada um vê o seu, pendências em ordem, relatórios, estúdio de avatar, auditoria e custo zero." src="docs/assets/recursos-claro.svg" width="100%">
+  <img alt="O que o Polar faz: fluxo fechado, histórico que não se apaga, cada um vê o seu, pendências em ordem, relatórios, estúdio de avatar, auditoria, custo zero, vários alunos, LGPD, aviso à família e acessibilidade." src="docs/assets/recursos-claro.svg" width="100%">
 </picture>
 
 </div>
@@ -99,7 +99,7 @@ Para ver o sistema inteiro, abra o [site no ar](https://polarescolar.vercel.app/
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/papeis-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/papeis-claro.svg">
-  <img alt="Professor registra, coordenação muda o status na análise e na resolução, direção encerra, administração gerencia alunos, turmas e usuários." src="docs/assets/papeis-claro.svg" width="100%">
+  <img alt="Professores e funcionários registram, a coordenação muda o status na análise e na resolução, a direção encerra ou devolve, a administração gerencia alunos, turmas e usuários. Os vices têm o papel do titular." src="docs/assets/papeis-claro.svg" width="100%">
 </picture>
 
 </div>
@@ -125,7 +125,7 @@ Monorepo com pnpm workspaces: `apps/web` (React 18, Vite, TypeScript, CSS puro c
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/seguranca-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/seguranca-claro.svg">
-  <img alt="Segurança: senhas com bcrypt, sessão com JWT, permissão no servidor, entrada validada com Zod, consultas parametrizadas, avatar validado, helmet e CodeQL." src="docs/assets/seguranca-claro.svg" width="100%">
+  <img alt="Segurança: senhas com bcrypt, sessão em cookie protegido e revogável, histórico protegido no banco, permissão no servidor, entrada validada com Zod, consultas parametrizadas, avatar validado, helmet e CodeQL." src="docs/assets/seguranca-claro.svg" width="100%">
 </picture>
 
 </div>
@@ -207,7 +207,7 @@ Passo a passo: [Supabase](docs/deploy/supabase.md) (banco, primeiro) e [Vercel](
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/regras-escuro.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/regras-claro.svg">
-  <img alt="Regras que não mudam: quatro estados e três transições, histórico que só cresce, nada é apagado, o servidor decide a permissão." src="docs/assets/regras-claro.svg" width="100%">
+  <img alt="Regras que não mudam: quatro estados, três passos para frente, histórico que só cresce, o servidor decide a permissão." src="docs/assets/regras-claro.svg" width="100%">
 </picture>
 
 </div>
@@ -242,6 +242,20 @@ Passo a passo: [Supabase](docs/deploy/supabase.md) (banco, primeiro) e [Vercel](
 <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/doc-changelog-escuro.svg"><source media="(prefers-color-scheme: light)" srcset="docs/assets/doc-changelog-claro.svg"><img alt="Histórico de versões" src="docs/assets/doc-changelog-claro.svg" width="49%"></picture></a>
 
 </div>
+
+## ✦ Situação do projeto
+
+A versão **[v3.4](https://github.com/Origenes-System-Develop/polar/releases/tag/v3.4)** (30/11/2026) é a última da equipe Polaris. O Polar foi feito como Trabalho de Conclusão de Curso e, com esta atualização do README, **a equipe encerra o trabalho no sistema**. Este repositório não deve receber novas mudanças da equipe e pode ser arquivado. O endereço publicado pode sair do ar sem aviso.
+
+O que ficou de fora, para quem quiser continuar:
+
+- **E-mail:** os avisos às famílias e o "Esqueci minha senha" só funcionam depois de configurar um servidor de e-mail (`SMTP_*` e `APP_URL`). Sem isso, nada é enviado.
+- **LGPD:** a base legal, o encarregado e os prazos de guarda dependem da escola e da Secretaria da Educação. O consentimento do responsável vem desligado. As minutas do relatório de impacto, da política de acesso, do requerimento do titular e da regra com a Conviva estão em [docs/lgpd](docs/lgpd/) e [docs/guias](docs/guias/), sem aprovação.
+- **Pessoas:** as folhas do teste de usabilidade e de entrevistas estão em [docs/testes](docs/testes/), e não foram aplicadas. Não houve teste com leitor de tela nem com pessoas com deficiência.
+- **Conviva SP:** não há integração; o Polar só gera um resumo sem nomes para copiar e colar.
+- **Escolas:** cada instalação atende uma escola.
+
+O histórico de cada versão está no [CHANGELOG](CHANGELOG.md).
 
 ## ✦ Quem construiu
 

@@ -5,208 +5,255 @@
 **POLAR**  
 Sistema institucional para registro, acompanhamento, resolução e encerramento de ocorrências escolares.
 
-**Versão:** Documento canônico do produto  
-**Finalidade:** padronizar conceitos, papéis, estados e regras do sistema
+**Versão do sistema:** 3.4 (atualizado em 1º de dezembro de 2026)  
+**Finalidade:** padronizar conceitos, perfis, estados e regras do sistema
 
 ## 1. Apresentação
 
 Este glossário reúne os principais termos, conceitos e regras utilizados no desenvolvimento do POLAR. Seu objetivo é garantir uma linguagem única em toda a documentação do projeto, evitando ambiguidades na descrição das funcionalidades e do fluxo institucional de ocorrências.
 
-O POLAR foi concebido para substituir registros informais e dispersos de ocorrências disciplinares e pedagógicas por um processo digital, rastreável e baseado em permissões. O fluxo institucional segue uma sequência obrigatória:
-
-**Professor registra → Coordenação analisa e resolve → Direção encerra**
+O POLAR foi concebido para substituir registros informais e dispersos de ocorrências disciplinares e pedagógicas por um processo digital, rastreável e baseado em permissões.
 
 ### Fluxo oficial
 
-**PROFESSOR registra → COORDENAÇÃO analisa e resolve → DIREÇÃO encerra**
+**Quem presencia REGISTRA → COORDENAÇÃO analisa e resolve → DIREÇÃO encerra**
 
 ## 2. Glossário de termos
 
 ### Aluno
-Entidade que representa o estudante cadastrado no sistema.
+Estudante cadastrado no sistema. Não tem conta de acesso.
+
+### Anonimização
+Remoção irreversível dos dados que identificam um aluno inativo: cadastro, responsável, textos das ocorrências, observações do histórico, pedidos ligados a ele e menções ao nome e à matrícula. A busca no texto não encontra apelidos nem abreviações.
 
 ### Ocorrência
-Registro institucional de um fato disciplinar ou pedagógico relacionado a um aluno. É criada pelo professor e contém, entre outras informações, aluno, categoria, prioridade, descrição, autor, data e status. O termo oficial é “ocorrência”; não devem ser utilizados “chamado”, “ticket” ou “tarefa”.
+Registro institucional de um fato disciplinar ou pedagógico que envolve um ou mais alunos. Contém categoria, prioridade, bimestre, descrição, local, testemunhas, autor, data e status. O termo oficial é “ocorrência”; não usar “chamado”, “ticket” ou “tarefa”.
+
+### Papel do aluno no fato
+Indica se o aluno foi **autor**, **vítima** ou **envolvido**, ou se o papel não foi informado. É obrigatório quando há mais de um aluno e nas categorias marcadas pela escola.
 
 ### Histórico da ocorrência
-Conjunto de registros gerados automaticamente a cada ação relevante realizada sobre uma ocorrência. O histórico é append-only, ou seja, novos registros podem ser acrescentados, mas os registros existentes não podem ser editados ou excluídos.
+Registros gerados a cada ação relevante sobre a ocorrência. Aceita apenas inclusões: a API não edita, e o banco recusa alterar ou apagar, com exceções controladas para a anonimização.
 
-### Histórico permanente por aluno
-Visão que reúne as ocorrências relacionadas a um determinado aluno ao longo do tempo. Seu objetivo principal é permitir que a gestão identifique reincidências e tome decisões com base no histórico institucional.
+### Histórico por aluno
+Visão das ocorrências de um aluno ao longo do tempo, que permite à gestão identificar reincidências.
 
 ### Reincidência
-Identificação da repetição de ocorrências envolvendo o mesmo aluno. O acompanhamento da reincidência é um dos principais valores do POLAR, pois transforma registros isolados em informação útil para a gestão escolar.
+Repetição de ocorrências envolvendo o mesmo aluno.
 
 ### Fluxo institucional
-Sequência obrigatória de responsabilidades no tratamento de uma ocorrência: o professor registra, a coordenação analisa e resolve, e a direção encerra. O fluxo não pode ser burlado ou ter etapas puladas.
+Sequência obrigatória de responsabilidades: o registro, a análise e a resolução pela coordenação e o encerramento pela direção. Nenhuma etapa pode ser pulada.
 
-### Estado
-Situação atual de uma ocorrência dentro do fluxo institucional. O POLAR possui exatamente quatro estados oficiais: **REGISTRADA, EM_ANALISE, RESOLVIDA e ENCERRADA**.
+### Separação de funções
+Quem registrou uma ocorrência não a analisa, resolve nem encerra quando há outra conta ativa da mesma função. Sendo a única, pode tratá-la, e o histórico marca “por quem registrou”.
+
+### Estado (status)
+Situação da ocorrência no fluxo. Há quatro estados: **REGISTRADA, EM_ANALISE, RESOLVIDA e ENCERRADA**.
 
 ### REGISTRADA
-Estado inicial de toda ocorrência após seu registro pelo professor. Indica que a ocorrência foi cadastrada e aguarda análise da coordenação.
+Estado inicial de toda ocorrência. O autor ainda pode editá-la.
 
 ### EM_ANALISE
-Estado que indica que a coordenação assumiu a análise da ocorrência. A mudança para esse estado é realizada exclusivamente pela coordenação.
+A coordenação assumiu a análise.
 
 ### RESOLVIDA
-Estado que indica que a coordenação concluiu o tratamento da ocorrência. A transição para RESOLVIDA exige observação e é exclusiva da coordenação. Ser resolvida não significa estar formalmente encerrada.
+A coordenação concluiu o tratamento. Ainda não está encerrada.
 
 ### ENCERRADA
-Estado final da ocorrência. O encerramento é um ato institucional formal realizado exclusivamente pela direção, com observação. Após encerrada, a ocorrência torna-se somente leitura.
+Estado final, aplicado pela direção. O relato e o status não mudam mais, salvo a anonimização.
 
 ### Transição de estado
-Mudança controlada de um estado para outro. O POLAR possui exatamente três transições oficiais:
+Mudança controlada de um estado para outro:
 
-- **REGISTRADA → EM_ANALISE**
-- **EM_ANALISE → RESOLVIDA**
-- **RESOLVIDA → ENCERRADA**
+- **REGISTRADA → EM_ANALISE** (coordenação)
+- **EM_ANALISE → RESOLVIDA** (coordenação)
+- **RESOLVIDA → ENCERRADA** (direção)
+- **RESOLVIDA → EM_ANALISE** (devolução pela direção, com motivo)
 
-Cada transição é vinculada a um papel específico.
+### Devolução
+Retorno de uma ocorrência resolvida para análise, feito pela direção. O motivo é obrigatório.
 
-### Rastreabilidade
-Capacidade de identificar o que foi feito, por quem e quando. No POLAR, é garantida principalmente pelo histórico automático e imutável das ações.
-
-### Append-only
-Modelo de histórico no qual informações podem apenas ser acrescentadas. Registros anteriores não são alterados nem excluídos, preservando a integridade e a rastreabilidade do processo.
-
-### RBAC
-Controle de acesso baseado em papéis (Role-Based Access Control). As permissões são definidas de acordo com o papel do usuário e aplicadas no backend. A interface pode ocultar opções, mas a segurança não depende dela.
-
-### Backend
-Parte do sistema responsável por processar regras, autenticação, permissões, validações, transições de estado e persistência dos dados. No POLAR, o backend é a camada que efetivamente garante o RBAC.
-
-### Autenticação JWT
-Mecanismo utilizado para identificar usuários por meio de JSON Web Tokens (JWT). Após o login, o token permite que o backend reconheça a identidade e o papel do usuário nas requisições.
-
-### Senha em hash
-Forma segura de armazenamento de senhas em que a senha original não é salva diretamente no banco de dados. O POLAR utiliza bcrypt para gerar o hash das senhas.
-
-### bcrypt
-Algoritmo utilizado pelo sistema para realizar o hash das senhas antes de armazená-las. Seu uso reduz o risco associado ao armazenamento de senhas em texto puro.
-
-### Zod
-Biblioteca utilizada para validação e definição de esquemas de entrada. No POLAR, é responsável por validar os dados recebidos pela aplicação, incluindo textos com acentuação em português do Brasil.
-
-### PostgreSQL
-Sistema gerenciador de banco de dados relacional utilizado para a persistência real do POLAR. Os dados devem permanecer armazenados mesmo após uma reinicialização da aplicação.
-
-### Persistência
-Capacidade de manter os dados armazenados de forma duradoura. No MVP, a persistência é realizada em PostgreSQL e deve sobreviver a reinicializações do sistema.
-
-### Ocorrência somente leitura
-Regra aplicada às ocorrências no estado ENCERRADA. Depois do encerramento, os dados não podem mais ser alterados.
+### Retificação
+Correção do relato anotada pela coordenação ou pela direção depois que a ocorrência sai de REGISTRADA. Entra no histórico sem apagar o original.
 
 ### Observação
-Informação textual registrada durante determinadas transições de estado. A resolução pela coordenação e o encerramento pela direção devem conter observação.
+Texto opcional registrado nas mudanças de status. É obrigatório apenas na devolução.
 
-### Professor
-Papel responsável por registrar ocorrências, consultar e editar as próprias ocorrências enquanto estiverem em REGISTRADA, além de registrar notas e faltas. Não pode alterar o status nem visualizar ocorrências de outros professores.
+### Ciência do responsável
+Confirmação de que o responsável recebeu o aviso, feita por um link próprio, sem conta.
 
-### Coordenador
-Papel responsável por visualizar todas as ocorrências, iniciar a análise e concluir a resolução. Pode realizar REGISTRADA → EM_ANALISE e EM_ANALISE → RESOLVIDA, sendo esta última acompanhada de observação. Não pode encerrar ocorrências nem editar o histórico.
-
-### Diretor
-Papel responsável pelo encerramento institucional. Pode visualizar todas as ocorrências e realizar exclusivamente a transição RESOLVIDA → ENCERRADA, com observação. Não pode analisar ou resolver ocorrências.
-
-### ADM
-Papel administrativo responsável por gerenciar usuários, turmas, alunos, configurações e auditoria. Não pode alterar o status de ocorrências nem editar ocorrências de terceiros.
-
-### Usuário
-Conta utilizada para autenticação e controle de acesso ao sistema. O usuário possui um papel, como PROFESSOR, COORDENADOR, DIRETOR ou ADM. Alunos não têm conta de acesso.
-
-### Autor da ocorrência
-Usuário responsável pelo registro da ocorrência. O autor não é informado livremente pelo cliente; ele é derivado pelo backend a partir do usuário autenticado.
-
-### Data da ocorrência
-Data e horário associados ao registro da ocorrência. Assim como o autor, devem ser definidos pelo backend, evitando que o cliente manipule essas informações.
+### Link de ciência
+Endereço assinado, válido por 30 dias, que pode ser gerado de novo. Mostra a escola, o próprio aluno e a data; a categoria só aparece se a escola ligar a opção, e a descrição nunca aparece.
 
 ### Prioridade
-Classificação da urgência ou relevância da ocorrência. O POLAR possui exatamente três valores: **BAIXA, MEDIA e ALTA**.
+Urgência da ocorrência: **BAIXA, MEDIA, ALTA e URGENTE**.
 
 ### Categoria
-Classificação do tipo de ocorrência registrada. É uma informação obrigatória para caracterizar o fato no momento do cadastro.
+Tipo da ocorrência, escolhido entre as categorias ativas da escola. O sistema começa com 21.
+
+### Bimestre
+Período letivo (1º a 4º) ao qual a ocorrência é associada.
 
 ### Descrição
-Relato textual do fato ocorrido. Para garantir um mínimo de informação útil, a descrição deve possuir pelo menos 10 caracteres.
+Relato do fato, com pelo menos 10 e no máximo 2.000 caracteres.
 
-### Notas e faltas
-Informações acadêmicas que podem ser registradas pelo professor. Fazem parte do escopo desejável do sistema, mas não constituem o núcleo obrigatório do MVP.
+### Relato
+Conjunto dos textos livres da ocorrência: descrição, local, testemunhas e observações.
 
-### Dashboard
-Painel visual para apresentação de indicadores do sistema. É uma funcionalidade desejável, podendo apresentar informações operacionais sem substituir o histórico de ocorrências.
+### Moderação de texto
+Aviso mostrado antes de gravar quando o texto tem termo de uma lista de ofensas ou parece conter dado pessoal ou de saúde. A pessoa decide, e a confirmação fica na auditoria.
 
-### Relatórios
-Recursos destinados à organização e apresentação de informações das ocorrências. São considerados funcionalidades desejáveis, não obrigatórias para o MVP.
+### Autor da ocorrência
+Usuário que fez o registro. O servidor o identifica pela sessão.
 
-### Notificações internas
-Avisos apresentados dentro do sistema para informar usuários sobre acontecimentos ou mudanças relevantes. Constituem funcionalidade bônus, fora do núcleo obrigatório do MVP.
+### Data do registro
+Data e horário definidos pelo servidor.
+
+### Rastreabilidade
+Capacidade de saber o que foi feito, por quem e quando.
+
+### Append-only
+Modelo em que registros só podem ser acrescentados.
 
 ### Auditoria
-Recurso de acompanhamento de ações administrativas e operacionais realizadas no sistema. É desejável e complementa a rastreabilidade proporcionada pelo histórico das ocorrências.
+Registro das ações no sistema, como entradas, consultas, mudanças, exportações e compartilhamento de links. É consultada pelo ADM.
+
+### Perfil (papel)
+Conjunto de permissões da conta.
+
+### RBAC
+Controle de acesso baseado em papéis. As permissões são aplicadas no servidor; esconder um botão na tela não é medida de segurança.
+
+### Professor
+Registra ocorrências, consulta as próprias e as edita enquanto REGISTRADA, e consulta alunos. Não muda status nem vê registros de colegas.
+
+### Funcionário
+Profissional que presencia fatos na escola. Tem as mesmas permissões do professor.
+
+### Coordenador e Vice-coordenador
+Registram, veem todas as ocorrências, iniciam a análise, resolvem, retificam e emitem relatórios. Não encerram.
+
+### Diretor e Vice-diretor
+Registram, veem todas, encerram ou devolvem, retificam, emitem relatórios e a exportação completa, atendem pedidos sobre dados, registram incidentes e geram senha provisória. Não analisam nem resolvem.
+
+### ADM
+Gerencia usuários, turmas, alunos, categorias, configurações e auditoria; lê as ocorrências, pode registrar, emite relatórios e atende pedidos sobre dados. Não muda status nem edita ocorrências de outras pessoas.
+
+### Usuário
+Conta de acesso de um profissional da escola. Alunos e responsáveis não têm conta.
+
+### Sessão
+Período autenticado, mantido por um cookie que scripts da página não leem. Vence em 8 horas e pode ser encerrado pelo servidor.
+
+### JWT
+Token assinado usado dentro do cookie de sessão.
+
+### Senha em hash
+A senha original não é guardada no banco; guarda-se um resumo gerado com bcrypt.
+
+### Senha provisória
+Senha gerada para o primeiro acesso ou a recuperação, trocada obrigatoriamente antes de usar o sistema.
+
+### Dashboard
+Painel com indicadores do sistema.
+
+### Relatórios
+Consultas e exportações das ocorrências. Planilhas e CSV saem sem descrição, local e testemunhas.
+
+### Exportação completa
+Exportação com os textos, restrita à direção e ao ADM, com confirmação e registro na auditoria.
+
+### Pedido do titular
+Solicitação sobre dados pessoais (LGPD), feita na escola ou pela página pública, com prazo de 15 dias.
+
+### Incidente
+Dado pessoal visto, copiado, alterado ou perdido por quem não deveria. O sistema mantém um registro dos incidentes.
+
+### Prazo de guarda
+Tempo definido pela escola para manter os dados antes da anonimização ou da limpeza da auditoria.
+
+### Consentimento
+Registro opcional do consentimento do responsável, desligado por padrão. Não define sozinho a base legal do tratamento.
+
+### Controlador, operador e encarregado
+Termos da LGPD: quem decide sobre o tratamento; quem trata em nome de quem decide; e quem faz a comunicação com os titulares e com a autoridade nacional. No POLAR, o controlador e o encarregado dependem de definição da escola ou da rede.
+
+### Resumo para a Conviva
+Texto copiado pela coordenação ou pela direção para colar na Plataforma Conviva SP. Não há integração entre os sistemas.
+
+### Cadastro
+Inclusão de usuários, turmas e alunos por usuários autorizados.
+
+### Sem auto-cadastro
+Ninguém cria a própria conta.
+
+### Segurança por padrão
+Acesso não permitido de forma explícita é negado.
+
+### Backend
+Parte do sistema que processa regras, autenticação, permissões, validações e gravação dos dados.
+
+### Zod
+Biblioteca de validação das entradas.
+
+### PostgreSQL
+Banco de dados relacional da versão publicada.
+
+### Persistência
+Capacidade de manter os dados depois de reiniciar a aplicação.
 
 ### MVP
-Produto Mínimo Viável. No POLAR, corresponde ao conjunto obrigatório de funcionalidades que precisa funcionar para que o projeto seja considerado concluído.
+Produto Mínimo Viável: o primeiro conjunto de funções indispensáveis do projeto.
 
 ### Definition of Done
-Critério utilizado para considerar uma funcionalidade efetivamente concluída. No POLAR, uma funcionalidade só está pronta quando funciona pela interface, persiste no banco, respeita as permissões e aparece corretamente nas listagens.
+Uma função está pronta quando funciona pela interface, grava no banco, respeita as permissões e aparece corretamente nas listagens.
 
 ### Critério de aceite
-Conjunto de condições que deve ser cumprido para validar o MVP. O roteiro principal possui seis passos:
+Condições para validar uma entrega. O roteiro principal do MVP tem seis passos:
 
 1. login do professor;
 2. registro da ocorrência;
 3. visualização pela coordenação;
-4. resolução pela coordenação com observação;
+4. resolução pela coordenação;
 5. encerramento pela direção;
-6. conferência do histórico com autores e datas corretos.
-
-### Cadastro
-Operação de inclusão de usuários, turmas e alunos no sistema. O cadastro é realizado por usuários autorizados e não existe auto-cadastro.
-
-### Sem auto-cadastro
-Regra segundo a qual usuários não criam suas próprias contas. O gerenciamento das contas ocorre de forma institucional por meio de usuários autorizados.
-
-### Segurança por padrão
-Princípio segundo o qual acessos não explicitamente permitidos devem ser negados. Um papel novo, por exemplo, não vê ocorrência alguma até que seu escopo seja definido.
+6. conferência do histórico com autores e datas.
 
 ### Sistema institucional
-Característica do POLAR que o diferencia de sistemas de suporte ou help desk. O sistema representa um processo formal da escola, com responsabilidades, etapas, registros e encerramento institucional.
+Característica que diferencia o POLAR de um sistema de chamados: ele representa um processo da escola, com responsabilidades, etapas e encerramento.
 
-## Estados oficiais
+## 3. Matriz resumida de perfis e permissões
 
-Conjunto fechado de estados permitidos para uma ocorrência. São apenas: **REGISTRADA, EM_ANALISE, RESOLVIDA e ENCERRADA**. Não existe o estado “Em atendimento”.
-
-## 3. Matriz resumida de papéis e permissões
-
-| Papel | Principais permissões | Restrições principais |
+| Perfil | Principais permissões | Restrições principais |
 |---|---|---|
-| **PROFESSOR** | Registrar ocorrência; consultar/editar próprias em REGISTRADA; registrar notas e faltas. | Não altera status; não visualiza ocorrências de outros professores. |
-| **COORDENADOR** | Visualizar todas; REGISTRADA → EM_ANALISE; EM_ANALISE → RESOLVIDA com observação; relatórios operacionais. | Não encerra; não pula etapas; não edita histórico. |
-| **DIRETOR** | Visualizar todas; RESOLVIDA → ENCERRADA com observação; relatórios gerais. | Não analisa; não resolve; não edita histórico. |
-| **ADM** | Gerenciar usuários, turmas, alunos, configurações e auditoria. | Não altera status de ocorrência; não edita ocorrência de terceiros. |
+| **PROFESSOR e FUNCIONARIO** | Registrar; consultar e editar as próprias em REGISTRADA; consultar alunos. | Não mudam status; não veem registros de colegas; não emitem relatórios. |
+| **COORDENADOR e VICE_COORDENADOR** | Registrar; ver todas; analisar; resolver; retificar; relatórios. | Não encerram nem devolvem. |
+| **DIRETOR e VICE_DIRETOR** | Registrar; ver todas; encerrar ou devolver; retificar; relatórios; exportação completa; pedidos sobre dados; incidentes; senha provisória. | Não analisam nem resolvem. |
+| **ADM** | Cadastros, configurações, auditoria, relatórios, pedidos sobre dados, senha provisória e leitura das ocorrências. | Não muda status; não edita ocorrência de outra pessoa. |
+
+Ninguém edita o histórico nem gera senha provisória para si mesmo. A direção não gera senha para contas de ADM.
 
 ## 4. Máquina de estados
 
 | Estado | Significado | Próxima ação permitida |
 |---|---|---|
-| **REGISTRADA** | Ocorrência criada e aguardando análise. | COORDENADOR: → EM_ANALISE |
-| **EM_ANALISE** | Ocorrência em análise pela coordenação. | COORDENADOR: → RESOLVIDA + observação |
-| **RESOLVIDA** | Tratamento concluído pela coordenação. | DIRETOR: → ENCERRADA + observação |
-| **ENCERRADA** | Encerramento institucional formal. | Nenhuma; somente leitura. |
+| **REGISTRADA** | Criada, aguardando análise. | Coordenação: → EM_ANALISE |
+| **EM_ANALISE** | Em análise. | Coordenação: → RESOLVIDA |
+| **RESOLVIDA** | Tratamento concluído. | Direção: → ENCERRADA, ou devolver → EM_ANALISE com motivo |
+| **ENCERRADA** | Encerramento formal. | Nenhuma mudança de status. |
 
-## 5. Regras essenciais do MVP
+## 5. Regras essenciais
 
-1. A autenticação utiliza JWT e senhas armazenadas em hash com bcrypt.
-2. O RBAC é aplicado no backend; ocultar opções na interface não é considerado mecanismo de segurança.
-3. Usuários, turmas e alunos são cadastrados sem auto-cadastro.
-4. Uma ocorrência exige aluno, categoria, prioridade, descrição com no mínimo 10 caracteres, autor e data definidos pelo backend.
-5. O status inicial de uma ocorrência é sempre REGISTRADA.
-6. Existem exatamente quatro estados oficiais e três transições; nenhuma etapa pode ser pulada.
-7. O histórico é automático, append-only e não possui rota de edição ou exclusão. Tentativa de edição/exclusão do histórico deve resultar em HTTP 405.
-8. Ocorrências ENCERRADAS são somente leitura.
-9. Os dados devem ser persistidos em PostgreSQL e sobreviver a reinicializações.
-10. A validação de entrada é feita com Zod, incluindo suporte adequado à acentuação em português do Brasil.
+1. A autenticação usa sessão em cookie revogável e senhas com bcrypt.
+2. As permissões são aplicadas no servidor.
+3. Usuários, turmas e alunos são cadastrados por pessoas autorizadas e são desativados, não excluídos.
+4. Uma ocorrência exige ao menos um aluno ativo e com turma, categoria, prioridade, bimestre e descrição; a interface também exige o local.
+5. Toda ocorrência nasce REGISTRADA, com autor e data definidos pelo servidor.
+6. Há quatro estados e quatro transições; nenhuma etapa pode ser pulada.
+7. O histórico aceita apenas inclusões; tentar editá-lo pela API resulta em HTTP 405.
+8. Em uma ocorrência ENCERRADA, o relato e o status não mudam, salvo a anonimização.
+9. Registro idêntico do mesmo autor, para o mesmo aluno e a mesma categoria, em até cinco minutos, é recusado.
+10. Em produção, os dados são gravados em PostgreSQL.
+11. As entradas são validadas com Zod.
 
 ## 6. Termos que devem ser evitados
 
@@ -220,8 +267,6 @@ Conjunto fechado de estados permitidos para uma ocorrência. São apenas: **REGI
 
 ## 7. Escopo resumido
 
-**Obrigatório:** autenticação, RBAC, cadastros institucionais, registro de ocorrências, máquina de estados, histórico imutável, reincidência por aluno, PostgreSQL e validação de entrada.
+**No sistema:** autenticação, permissões, cadastros, registro de ocorrências com um ou mais alunos, máquina de estados, histórico, ciência do responsável, avisos por e-mail quando configurados, relatórios e exportações, auditoria, recursos da LGPD e publicação na web, instalável como aplicativo pelo navegador.
 
-**Desejável:** dashboard, filtros, notas e faltas, notificações internas, relatórios, auditoria, observações/encaminhamentos e deploy público.
-
-**Fora de escopo:** aplicativo mobile nativo, multi-escola, integrações externas, comunicação com pais, BI complexo, IA embarcada e uso do aluno como usuário operacional.
+**Fora do escopo:** notas e faltas (retiradas na versão 3.4), aplicativo móvel nativo, várias escolas na mesma instalação, integração automática com sistemas externos, conta para alunos ou responsáveis e IA no produto.
