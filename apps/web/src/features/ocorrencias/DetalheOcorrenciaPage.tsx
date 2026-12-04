@@ -277,7 +277,7 @@ export function DetalheOcorrenciaPage() {
               <PrioridadeBadge prioridade={ocorrencia.prioridade} />
             </div>
           </Card>
-          <Card title="O que você pode fazer">
+          <Card title="O que você pode fazer" data-guia="acoes">
             {actions.length > 0 ? (
               <div className="page-grid">
                 <label className="ui-field">
@@ -361,7 +361,7 @@ export function DetalheOcorrenciaPage() {
           <p className="muted">Local: {ocorrencia.local || "Não informado"}</p>
           <p className="muted">Testemunhas: {ocorrencia.testemunhas || "Não informado"}</p>
         </Card>
-        <Card title="Histórico">
+        <Card title="Histórico" data-guia="historico">
           <ol className="timeline">
             {historico.map((item) => (
               <li key={item.id}>
@@ -442,14 +442,14 @@ function CartaoCiencia({ responsaveis, copiado, ...acoes }: CienciaProps & { res
   if (responsaveis.length === 1) {
     const unico = responsaveis[0]!;
     return (
-      <Card title="Ciência do responsável">
+      <Card title="Ciência do responsável" data-guia="ciencia">
         <Ciencia {...acoes} ciencia={unico} copiado={copiado === unico.alunoId} />
       </Card>
     );
   }
   const confirmados = responsaveis.filter((r) => r.cienciaEm).length;
   return (
-    <Card title="Ciência dos responsáveis">
+    <Card title="Ciência dos responsáveis" data-guia="ciencia">
       <p className="muted">
         {confirmados} de {responsaveis.length} confirmaram. Cada responsável tem o próprio link e vê só o nome do próprio aluno.
       </p>

@@ -27,7 +27,7 @@ export function ResumoConviva({ ocorrenciaId }: { ocorrenciaId: string }) {
   }
 
   return (
-    <Card title="Registro na Conviva">
+    <Card title="Registro na Conviva" data-guia="conviva">
       <p className="muted">Resumo sem nomes, para colar no registro oficial. A cópia fica na auditoria.</p>
       <label className="categorias-lista__papel">
         <input type="checkbox" checked={comRelato} onChange={(e) => setComRelato(e.target.checked)} />

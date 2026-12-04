@@ -1,9 +1,14 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { useAuth } from "../../app/providers";
+import { ehDemo } from "../../features/demo/sessao";
 import { Aviso } from "../ui/Aviso";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import "./layout.css";
+
+// So baixa para quem entra na conta demonstracao.
+const Demonstracao = lazy(() => import("../../features/demo/Demonstracao").then((m) => ({ default: m.Demonstracao })));
 
 const CHAVE_MENU = "polar_menu_recolhido";
 // Mesmo corte do layout.css: abaixo dele o menu vira gaveta.
@@ -34,6 +39,8 @@ export function AppShell() {
   // "Recolhido" e escolha do computador; na gaveta do celular o menu sempre aparece inteiro.
   const collapsed = preferenciaRecolhido && !celular;
   const { pathname } = useLocation();
+  const { user } = useAuth();
+  const demo = ehDemo(user);
 
   // No celular a gaveta cobre a tela: ao escolher uma pagina ela tem de sair da frente.
   useEffect(() => setOpen(false), [pathname]);
@@ -67,12 +74,18 @@ export function AppShell() {
   }
 
   return (
-    <div className={`app-shell ${open ? "is-open" : ""} ${collapsed ? "is-collapsed" : ""}`.trim()}>
+    <div className={`app-shell ${open ? "is-open" : ""} ${collapsed ? "is-collapsed" : ""} ${demo ? "app-shell--demo" : ""}`.trim()}>
       <Sidebar collapsed={collapsed} onToggle={alternarMenu} />
       <button type="button" className="app-shell__backdrop" aria-label="Fechar menu" tabIndex={-1} onClick={fechar} />
       <div className="app-shell__content">
         <Topbar aberto={open} onMenu={() => setOpen((value) => !value)} />
-        <main className="app-shell__main" id="conteudo">
+        {demo ? (
+          <Suspense fallback={null}>
+            <Demonstracao />
+          </Suspense>
+        ) : null}
+        {/* Na demonstracao, trocar de perfil recomeca a tela. */}
+        <main className="app-shell__main" id="conteudo" key={demo ? user?.id : undefined}>
           <Outlet />
         </main>
       </div>
