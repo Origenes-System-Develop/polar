@@ -616,3 +616,19 @@ textarea:focus-visible {
     box-shadow: none;
   }
 }
+
+/* Convite para a conta demonstracao na tela de entrada. */
+.login-demo {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 2px dashed var(--color-warning);
+  border-radius: var(--radius-lg);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+}
+
+.login-demo p {
+  margin: 0;
+  font-size: 0.875rem;
+}

@@ -8,6 +8,7 @@ import { MarcaPolar } from "../../components/ui/Marca";
 import { ApiError } from "../../services/api";
 import type { DadosPublicosEscola } from "../../services/domain";
 import { getEscolaPublica } from "../../services/school.service";
+import { DEMO_EMAIL, DEMO_SENHA, ehDemo } from "../demo/sessao";
 import { loginRequest } from "./auth.service";
 
 export function LoginPage() {
@@ -27,15 +28,20 @@ export function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    void entrar(email, senha);
+  }
+
+  async function entrar(comEmail: string, comSenha: string) {
     setError("");
     setLoading(true);
     try {
-      const result = await loginRequest(email, senha);
+      const result = await loginRequest(comEmail, comSenha);
       setAuthenticatedUser(result.user);
+      // A demonstracao sempre comeca no inicio, venha de onde vier.
       const nextPath =
-        typeof location.state === "object" && location.state && "from" in location.state
+        !ehDemo(result.user) && typeof location.state === "object" && location.state && "from" in location.state
           ? String(location.state.from)
           : "/";
       navigate(nextPath);
@@ -117,6 +123,16 @@ export function LoginPage() {
               {loading ? "Entrando..." : "Entrar"}
             </Button>
           </form>
+
+          <div className="login-demo">
+            <strong>Quer só experimentar?</strong>
+            <p>
+              Conta de demonstração, com dados inventados e um guia passo a passo. E-mail {DEMO_EMAIL}, senha {DEMO_SENHA}.
+            </p>
+            <Button variant="secondary" disabled={loading} onClick={() => void entrar(DEMO_EMAIL, DEMO_SENHA)}>
+              Entrar na conta demonstração
+            </Button>
+          </div>
 
           <p className="login-access__help">
             {porEmail ? (

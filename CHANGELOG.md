@@ -9,6 +9,12 @@ das versões foram conferidos no histórico do Git. Cada versão tem uma
 
 ## [Não lançado]
 
+### Adicionado
+
+- Conta demonstração (`demo@polar.demo`, senha `demo`), com botão na tela de entrada. Roda inteira no navegador,
+  com dados inventados: nada vai ao servidor nem ao banco. Troca entre professor, coordenação, direção e
+  administração e tem um guia que escurece a tela, destaca o ponto da vez e explica cada passo.
+
 ## [v3.4] - 2026-11-30
 
 **Ao atualizar uma instalação da v3.3:** aplicar o `database/schema.sql` no banco antes de publicar o código e

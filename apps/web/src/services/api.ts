@@ -1,3 +1,5 @@
+import { pedidoDaDemonstracao } from "../features/demo/sessao";
+
 // A API vive sob /api em qualquer ambiente, na mesma origem da interface: em producao a Vercel
 // serve o build estatico e encaminha /api/* para a funcao; em desenvolvimento o Vite faz o mesmo
 // pelo proxy (vite.config.ts).
@@ -25,6 +27,12 @@ export function clearSession(): void {
 }
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  // Conta demonstracao: respondida no proprio navegador, sem tocar no servidor.
+  if (pedidoDaDemonstracao(path, options.body, localStorage.getItem(USER_KEY))) {
+    const { responderDemo } = await import("../features/demo/api");
+    return (await responderDemo(path, options)) as T;
+  }
+
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "application/json");
 
