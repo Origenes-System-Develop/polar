@@ -211,7 +211,7 @@ export function NovaOcorrenciaPage() {
       ) : null}
       <form onSubmit={handleSubmit} noValidate>
         <Card className="form-unico">
-        <section className="form-bloco">
+        <section className="form-bloco" data-guia="envolvidos">
           <h2 className="form-bloco__titulo">Quem está envolvido</h2>
           <AlunosEnvolvidos
             alunos={alunos}
@@ -227,7 +227,7 @@ export function NovaOcorrenciaPage() {
           />
         </section>
 
-        <section className="form-bloco">
+        <section className="form-bloco" data-guia="aconteceu">
           <h2 className="form-bloco__titulo">O que aconteceu</h2>
           <Escolha
             legend="Categoria"
@@ -287,7 +287,7 @@ export function NovaOcorrenciaPage() {
           ) : null}
         </section>
 
-        <section className="form-bloco">
+        <section className="form-bloco" data-guia="prioridade">
           <h2 className="form-bloco__titulo">Prioridade e período</h2>
           <div className="form-grid">
             <Escolha
@@ -303,7 +303,7 @@ export function NovaOcorrenciaPage() {
           </div>
         </section>
 
-        <section className="form-bloco">
+        <section className="form-bloco" data-guia="onde">
           <h2 className="form-bloco__titulo">Onde</h2>
           <div className="form-grid">
             <Input label="Local" required value={form.local} onChange={(event) => setField("local", event.target.value)} error={errors.local} placeholder="Exemplo: pátio, sala 12" />
@@ -316,7 +316,7 @@ export function NovaOcorrenciaPage() {
           </div>
         </section>
 
-        <div className="actions-row">
+        <div className="actions-row" data-guia="registrar">
           <Button type="submit" disabled={submitting} icon={<Save size={18} />}>
             {submitting ? "Salvando..." : editando ? "Salvar alterações" : "Registrar"}
           </Button>

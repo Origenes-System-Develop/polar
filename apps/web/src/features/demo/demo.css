@@ -1,0 +1,178 @@
+.demo-barra {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-6);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+  border-bottom: 2px solid var(--color-warning);
+}
+
+.demo-barra p {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.demo-barra p strong {
+  color: var(--color-warning);
+  letter-spacing: 0.04em;
+}
+
+.demo-barra p span {
+  font-size: 0.8rem;
+}
+
+.demo-barra__perfis,
+.demo-barra__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.demo-barra button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.demo-barra button:hover {
+  background: var(--color-hover);
+}
+
+.demo-barra button[aria-pressed="true"] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Ao rolar ate um destaque, ele nao para debaixo da barra. */
+.app-shell--demo :is(.ui-card, [data-guia], .providencias, .grid-4, .page-grid, .ui-table, .ui-choice, .ui-field) {
+  scroll-margin-top: 80px;
+}
+
+.guia-sombra {
+  position: fixed;
+  z-index: 1000;
+  background: rgba(8, 12, 20, 0.66);
+}
+
+.guia-sombra--toda {
+  inset: 0;
+}
+
+.guia-anel {
+  position: fixed;
+  z-index: 1001;
+  pointer-events: none;
+  border: 3px solid #ffd24a;
+  border-radius: var(--radius-md);
+  animation: guia-pulso 1.6s ease-in-out infinite;
+}
+
+@keyframes guia-pulso {
+  50% {
+    box-shadow: 0 0 0 6px rgba(255, 210, 74, 0.35);
+  }
+}
+
+.guia-balao {
+  position: fixed;
+  z-index: 1002;
+  width: min(360px, calc(100vw - 28px));
+  max-height: calc(100vh - 28px);
+  overflow: auto;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+}
+
+.guia-balao--centro {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(480px, calc(100vw - 28px));
+}
+
+.guia-balao--canto {
+  right: 14px;
+  bottom: 14px;
+}
+
+.guia-balao h2 {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: 1.15rem;
+}
+
+.guia-balao p {
+  margin: 0 0 var(--space-3);
+}
+
+.guia-balao .guia-balao__contagem {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-primary-text);
+}
+
+.guia-balao .guia-balao__dica {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.guia-balao__acoes,
+.guia-balao__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.guia-balao__rodape {
+  justify-content: flex-end;
+  margin-top: var(--space-2);
+}
+
+.guia-balao__rodape button {
+  border: 0;
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guia-anel {
+    animation: none;
+  }
+}
+
+@media print {
+  .demo-barra,
+  .guia-sombra,
+  .guia-anel,
+  .guia-balao {
+    display: none;
+  }
+}
