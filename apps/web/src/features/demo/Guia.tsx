@@ -22,15 +22,22 @@ function visivel(elemento: Element): DOMRect | null {
   return caixa.width > 0 && caixa.height > 0 ? caixa : null;
 }
 
-// A janela aberta tem prioridade sobre o alvo; listas suspensas entram no mesmo destaque.
-function medir(seletor: string | undefined): { elemento: Element | null; caixa: Caixa | null } {
+// A janela aberta tem prioridade sobre o alvo; listas suspensas entram no mesmo destaque. Em janela
+// estreita o menu fica recolhido: antes de um item dele, o destaque vai para o botao que abre o menu.
+function medir(seletor: string | undefined): { elemento: Element | null; caixa: Caixa | null; abrirMenu: boolean } {
   const janela = document.querySelector(".ui-modal");
-  const elemento = janela ?? (seletor ? document.querySelector(seletor) : null);
+  let elemento = janela ?? (seletor ? document.querySelector(seletor) : null);
+  const botaoMenu = document.querySelector(".topbar__menu");
+  const abrirMenu = Boolean(
+    !janela && elemento?.closest(".sidebar") && botaoMenu && visivel(botaoMenu) && !document.querySelector(".app-shell.is-open")
+  );
+  if (abrirMenu) elemento = botaoMenu;
   const base = elemento && visivel(elemento);
-  if (!elemento || !base) return { elemento: null, caixa: null };
+  if (!elemento || !base) return { elemento: null, caixa: null, abrirMenu: false };
   const partes = [base, ...Array.from(document.querySelectorAll(".ui-select__lista")).map(visivel).filter((r): r is DOMRect => r !== null)];
   return {
     elemento,
+    abrirMenu,
     caixa: {
       top: Math.max(0, Math.min(...partes.map((r) => r.top)) - FOLGA),
       left: Math.max(0, Math.min(...partes.map((r) => r.left)) - FOLGA),
@@ -70,6 +77,7 @@ export function Guia({ indice, perfil, onIr, onTrocarPerfil, onFechar, onRecomec
   const rolado = useRef<{ indice: number; elemento: Element | null }>({ indice: -1, elemento: null });
   const [caixa, setCaixa] = useState<Caixa | null>(null);
   const [pronto, setPronto] = useState(false);
+  const [noMenu, setNoMenu] = useState(false);
   const [lugar, setLugar] = useState<{ top: number; left: number } | null>(null);
 
   const ultimo = indice === ROTEIRO.length - 1;
@@ -105,6 +113,7 @@ export function Guia({ indice, perfil, onIr, onTrocarPerfil, onFechar, onRecomec
       }
       setCaixa((atual) => (JSON.stringify(atual) === JSON.stringify(nova) ? atual : nova));
       setPronto(passo.pronto?.() ?? true);
+      setNoMenu(medida.abrirMenu);
     }
     conferir();
     const relogio = window.setInterval(conferir, 150);
@@ -148,7 +157,8 @@ export function Guia({ indice, perfil, onIr, onTrocarPerfil, onFechar, onRecomec
         </p>
         <h2 aria-live="polite">{passo.titulo}</h2>
         <p>{outroPerfil ? `Este passo é de outro perfil. Volte para ${rotuloDe(passo.perfil)} para continuar.` : passo.texto}</p>
-        {deAcao ? <p className="guia-balao__dica">Faça na área destacada. O guia avança sozinho.</p> : null}
+        {noMenu ? <p className="guia-balao__dica">Primeiro abra o menu, no botão destacado.</p> : null}
+        {deAcao && !noMenu ? <p className="guia-balao__dica">Faça na área destacada. O guia avança sozinho.</p> : null}
         <div className="guia-balao__acoes">
           {outroPerfil ? <Button onClick={() => onTrocarPerfil(passo.perfil)}>Ir para {rotuloDe(passo.perfil)}</Button> : null}
           {perdido && destino !== pathname ? <Button onClick={() => navigate(destino!)}>Me leve até lá</Button> : null}
