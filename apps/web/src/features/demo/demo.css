@@ -67,6 +67,14 @@
   scroll-margin-top: 80px;
 }
 
+/* Janela estreita: a barra do topo do Polar (com o botao do menu) e que fica presa. */
+@media (max-width: 980px) {
+  .demo-barra {
+    position: static;
+    padding: var(--space-2) var(--space-4);
+  }
+}
+
 .guia-sombra {
   position: fixed;
   z-index: 1000;
